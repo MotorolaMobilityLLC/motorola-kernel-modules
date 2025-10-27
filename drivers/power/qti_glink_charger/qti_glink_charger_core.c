@@ -83,6 +83,11 @@ struct charger_info {
 	int chrg_pmax_mw;
 	int chrg_present;
 	bool chrg_otg_enabled;
+	int usb_online;
+	int wls_online;
+	int wls_tx_enabled;
+	int icm_sm_st;
+	int chrg_stat;
 };
 
 struct pmic_info {
@@ -227,6 +232,11 @@ struct msb_dev_info
     u32  chg_en;
     u32  chg_st;
     u32  chg_fault;
+    u32  ce_en;
+    u32  battfet_dis;
+    u32  jeita_en;
+    u32  vbus_gd;
+    u32  input_det;
 };
 
 struct qti_charger {
@@ -649,12 +659,12 @@ static int qti_charger_get_batt_info(void *data, struct mmi_battery_info *batt_i
 	chg->batt_info.batt_soc = info.batt_soc / 100;
 	chg->batt_info.batt_temp = info.batt_temp / 100;
 	chg->batt_info.batt_status = info.batt_status;
+	chg->batt_info.batt_soh = info.batt_soh;
 	chg->batt_info.batt_full_uah = info.batt_full_uah;
 	chg->batt_info.batt_design_uah = info.batt_design_uah;
 	chg->batt_info.batt_chg_counter = info.batt_chg_counter;
 	chg->batt_info.batt_fv_mv = info.batt_fv_uv / 1000;
 	chg->batt_info.batt_fcc_ma = info.batt_fcc_ua / 1000;
-	chg->batt_info.batt_soh = info.batt_soh;
 	memcpy(batt_info, &chg->batt_info, sizeof(struct mmi_battery_info));
 
 	if (batt_status != chg->batt_info.batt_status) {
@@ -663,6 +673,7 @@ static int qti_charger_get_batt_info(void *data, struct mmi_battery_info *batt_i
 
 	return rc;
 }
+
 #if defined(WIRELESS_CPS4035B) || defined(WIRELESS_CPS4019)
 void qti_wireless_charge_dump_info(struct qti_charger *chg, struct wls_dump wls_info)
 {
@@ -758,44 +769,49 @@ void qti_wireless_charge_dump_info(struct qti_charger *chg, struct wls_dump wls_
 #endif
 
 #if defined(MSB_DEV)
-void qti_msb_dev_info(struct qti_charger *chg, struct msb_dev_info msb_dev)
+void qti_msb_dump_info(struct qti_charger *chg, struct msb_dev_info msb_dev)
 {
-	mmi_info(chg, "msb dev info : usb_iin: %dma, usb_vout: %dmv, usb_suspend: %d, "
-		"batt_fcc: %dma, batt_fv: %dmv, chg_en: %d,  chg_fault: 0x%x, chg_st: 0x%x",
+	mmi_info(chg, "msb dump info : usb_iin: %dma, usb_vout: %dmv, batt_fcc: %dma, batt_fv: %dmv, jeita_en %d",
 		msb_dev.usb_iin,
 		msb_dev.usb_vout,
-		msb_dev.usb_suspend,
 		msb_dev.batt_fcc,
 		msb_dev.batt_fv,
+		msb_dev.jeita_en);
+
+	mmi_info(chg, "msb dump info : chg_en: %d, chg_fault: 0x%x, chg_st: 0x%x, vbus_gd: %d, input_det: %d, "
+				"usb_suspend: %d, ce_en %d, battfet_dis %d",
 		msb_dev.chg_en,
 		msb_dev.chg_fault,
-		msb_dev.chg_st);
+		msb_dev.chg_st,
+		msb_dev.vbus_gd,
+		msb_dev.input_det,
+		msb_dev.usb_suspend,
+		msb_dev.ce_en,
+		msb_dev.battfet_dis);
 }
 #endif
 
 #if defined(SWITCHEDCAP_DUMP)
 void qti_switched_dump_info(struct qti_charger *chg, struct switched_dev_info switched_info)
 {
-	mmi_info(chg, "switchedcap dump info [0x%02x-%d]: chg_en %d, work_mode 0x%x, int_stat 0x%x, "
-			"ibat_ma %d, ibus_ma %d, vbus_mv %d, vout_mv %d, vac_mv %d, vbat_mv %d, "
-			"vusb_mv %d, vwpc_mv %d, die_temp %d",
-			switched_info.chip_id, switched_info.chg_role, switched_info.chg_en, switched_info.work_mode,
-			switched_info.int_stat, switched_info.ibat_ma, switched_info.ibus_ma, switched_info.vbus_mv,
-			switched_info.vout_mv, switched_info.vac_mv, switched_info.vbat_mv, switched_info.vusb_mv,
-			switched_info.vwpc_mv, switched_info.die_temp);
+	mmi_info(chg, "switchedcap dump info [0x%04x]-[%d]: chg_en %d, work_mode %d, ovpgate %d, manual_mode %d, otg_en %d, "
+							"int_stat %d, ibus_ma %d, ibat_ma %d",
+					switched_info.chip_id, switched_info.chg_role, switched_info.chg_en, switched_info.work_mode,
+					switched_info.ovpgate, switched_info.manual, switched_info.otg_en, switched_info.int_stat,
+					switched_info.ibus_ma, switched_info.ibat_ma);
+	mmi_info(chg, "switchedcap dump info [0x%04x]-[%d]: vbus_mv %d, vout_mv %d, vac_mv %d, vbat_mv %d, vusb_mv %d, vwpc_mv %d, die_temp %d",
+					switched_info.chip_id, switched_info.chg_role, switched_info.vbus_mv, switched_info.vout_mv, switched_info.vac_mv,
+					switched_info.vbat_mv, switched_info.vusb_mv, switched_info.vwpc_mv, switched_info.die_temp);
 }
 #endif
 
 #if defined(FUELGUAGE_DUMP)
 void qti_fg_charge_dump_info(struct qti_charger *chg, struct fg_dump fg_info)
 {
-
-	mmi_info(chg, "FG dump info: WORK_MODE: 0x%x, SOC: %d, VOLTAGE_MV: %dmV, CURRENT_MA: %dmA, "
-		"TEMP: %d, CYCLE_COUNT: %d, REMAINING_CAPACITY: %d, FULL_CAPACITY: %d",
-		fg_info.work_mode, fg_info.current_ma, fg_info.voltage_mv, fg_info.soc,
-		fg_info.temperature, fg_info.cycle_count,
-		fg_info.remaining_capacity, fg_info.full_capacity);
-
+	mmi_info(chg, "FG dump info: mode = 0x%02x, voltage = %dmv, current = %dma, soc = %d, temp = %d, cutoff_vol = %dmv\n",
+		fg_info.work_mode, fg_info.voltage_mv, fg_info.current_ma, fg_info.soc, fg_info.temperature, fg_info.cutoff_vol_mv);
+	mmi_info(chg, "FG dump info: soh = %d, cycle = %d, full_mah = %d, design_mah %d, chg_counter = %d\n",
+		fg_info.soh, fg_info.cycle_count, fg_info.full_capacity, fg_info.design_capacity, fg_info.chg_counter);
 }
 #endif
 
@@ -956,10 +972,16 @@ static int qti_charger_get_chg_info(void *data, struct mmi_charger_info *chg_inf
 	chg->chg_info.lpd_present = chg->lpd_info.lpd_present;
 	memcpy(chg_info, &chg->chg_info, sizeof(struct mmi_charger_info));
 
+	mmi_info(chg, "Thermal: primary_limit_level = %d, primary_fcc_ma = %d, secondary_limit_level = %d, thermal_secondary_fcc_ma = %d",
+			chg->curr_thermal_primary_level, chg->thermal_primary_fcc_ua,
+			chg->curr_thermal_secondary_level, chg->thermal_secondary_fcc_ua);
+
 	rc = qti_charger_read(chg, OEM_PROP_PMIC_INFO,
 				&pmic_info,
 				sizeof(struct pmic_info));
-	qti_pmic_charge_dump_info(chg, pmic_info);
+	if (!rc) {
+		qti_pmic_charge_dump_info(chg, pmic_info);
+	}
 
 	if (chg->wls_psy){
 		qti_charger_read(chg, OEM_PROP_WLS_DUMP_INFO,
@@ -973,7 +995,7 @@ static int qti_charger_get_chg_info(void *data, struct mmi_charger_info *chg_inf
 	qti_charger_read(chg, OEM_PROP_MSB_DEV_INFO,
 				&msb_dev,
 				sizeof(struct msb_dev_info));
-	qti_msb_dev_info(chg, msb_dev);
+	qti_msb_dump_info(chg, msb_dev);
 #endif
 
 #if defined(SWITCHEDCAP_DUMP)
@@ -992,9 +1014,6 @@ static int qti_charger_get_chg_info(void *data, struct mmi_charger_info *chg_inf
 	qti_fg_charge_dump_info(chg, fg_info);
 #endif
 
-    mmi_info(chg, "Thermal: primary_limit_level = %d, primary_fcc_ma = %d, secondary_limit_level = %d, thermal_secondary_fcc_ma = %d",
-            chg->curr_thermal_primary_level, chg->thermal_primary_fcc_ua,
-            chg->curr_thermal_secondary_level, chg->thermal_secondary_fcc_ua);
 	bm_ulog_print_log(OEM_BM_ULOG_SIZE);
 
 	return rc;

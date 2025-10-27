@@ -113,7 +113,10 @@ enum mmi_charger_sku_type
 struct switched_dev_info
 {
 	bool chg_en;
-	u8 chip_id;
+	bool ovpgate;
+	bool manual;
+	bool otg_en;
+	s32 chip_id;
 	u8 chg_role;
 	u8 work_mode;
 	u8 int_stat;
@@ -137,10 +140,13 @@ struct fg_dump {
 	u8 work_mode;
 	u16 soc;
 	u16 voltage_mv;
+	u16 cutoff_vol_mv;
 	s16 current_ma;
 	s16 temperature;
+	u16 soh;
 	u16 cycle_count;
-	u32 remaining_capacity;
+	u32 chg_counter;
+	u32 design_capacity;
 	u32 full_capacity;
 };
 

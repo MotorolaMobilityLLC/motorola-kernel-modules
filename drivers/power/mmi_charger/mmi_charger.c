@@ -1616,39 +1616,55 @@ static int mmi_get_cur_thermal_level(struct mmi_charger_chip *chip, int *val)
 	return ret;
 }
 
-static void mmi_get_charger_info(struct mmi_charger_chip *chip,
+static void mmi_get_battery_info(struct mmi_charger_chip *chip,
 				struct mmi_charger *charger)
 {
 	struct mmi_battery_info *batt_info = &charger->batt_info;
-	struct mmi_charger_info *chg_info = &charger->chg_info;
-	int thermal_level = 0;
 
-	mmi_get_cur_thermal_level(chip, &thermal_level);
 	charger->driver->get_batt_info(charger->driver->data, batt_info);
-	charger->driver->get_chg_info(charger->driver->data, chg_info);
-	mmi_info(chip, "[C:%s]: batt_mv %d, batt_ma %d, batt_soc %d,"
-		" batt_temp %d, batt_status %d, batt_sn %s, batt_fv_mv %d,"
-		" batt_fcc_ma %d\n",
+	mmi_info(chip, "Batt_dev[%s]: batt_mv %d, batt_ma %d, batt_soc %d,"
+		" batt_temp %d, batt_status %d, batt_soh %d\n",
 		charger->driver->name,
 		batt_info->batt_mv,
 		batt_info->batt_ma,
 		batt_info->batt_soc,
 		batt_info->batt_temp,
 		batt_info->batt_status,
+		batt_info->batt_soh);
+	mmi_info(chip, "Batt_dev[%s]: batt_full_uah %d, batt_design_uah %d,"
+		" batt_chg_counter %d, batt_sn %s, batt_fv_mv %d, batt_fcc_ma %d\n",
+		charger->driver->name,
+		batt_info->batt_full_uah,
+		batt_info->batt_design_uah,
+		batt_info->batt_chg_counter,
 		batt_info->batt_sn,
 		batt_info->batt_fv_mv,
 		batt_info->batt_fcc_ma);
+}
+
+static void mmi_get_charger_info(struct mmi_charger_chip *chip,
+				struct mmi_charger *charger)
+{
+	struct mmi_charger_info *chg_info = &charger->chg_info;
+	int thermal_level = 0;
+
+	mmi_get_cur_thermal_level(chip, &thermal_level);
+	charger->driver->get_chg_info(charger->driver->data, chg_info);
 	mmi_info(chip, "[C:%s]: chrg_present %d, chrg_type %d, chrg_pmax_mw %d,"
-		" chrg_mv %d, chrg_ma %d, chrg_otg_enabled %d, thermal_level %d\n",
+		" chrg_mv %d, chrg_ma %d, usb_in %d, wls_in %d, wls_tx %d, chrg_otg_enabled %d, thermal_level %d, icm_sm_st %d, chrg_stat %d\n",
 		charger->driver->name,
 		chg_info->chrg_present,
 		chg_info->chrg_type,
 		chg_info->chrg_pmax_mw,
 		chg_info->chrg_mv,
 		chg_info->chrg_ma,
+		chg_info->usb_online,
+		chg_info->wls_online,
+		chg_info->wls_tx_enabled,
 		chg_info->chrg_otg_enabled,
-		thermal_level);
-
+		thermal_level,
+		chg_info->icm_sm_st,
+		chg_info->chrg_stat);
 }
 
 static void mmi_update_charger_status(struct mmi_charger_chip *chip,
@@ -2427,6 +2443,7 @@ static void mmi_charger_heartbeat_work(struct work_struct *work)
 
 	mutex_lock(&chip->charger_lock);
 	list_for_each_entry(charger, &chip->charger_list, list) {
+		mmi_get_battery_info(chip, charger);
 		mmi_get_charger_info(chip, charger);
 		mmi_update_charger_profile(chip, charger);
 		mmi_reset_charger_configure(chip, charger);

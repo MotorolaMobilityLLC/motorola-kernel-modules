@@ -80,6 +80,11 @@ struct mmi_charger_info {
 	int chrg_pmax_mw;
 	int chrg_present;
 	bool chrg_otg_enabled;
+	int usb_online;
+	int wls_online;
+	int wls_tx_enabled;
+	int icm_sm_st;
+	int chrg_stat;
 	int lpd_present;
 	int vbus_present;
 };

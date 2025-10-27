@@ -114,6 +114,7 @@ static unsigned char config_profile_info[SIZE_OF_PROFILE] = {
 	0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x94,
 };
 */
+
 struct cw_battery {
 	struct i2c_client *client;
 
@@ -138,10 +139,14 @@ struct cw_battery {
 	long cw_current;
 	int  cycle;
 	int  soh;
+	int  raw_soh;
 	int  fw_version;
 	int  fcc_design;
+	int  raw_counter;
 	int  fcc_uah;
+	int  raw_fcc_uah;
 	int  ui_full;
+	int  ui_full_now;
 	int  ntc_exist;
 	int  batt_status;
 	bool present;
@@ -476,6 +481,7 @@ static int cw_get_capacity(struct cw_battery *cw_bat)
 #ifndef DYNAMIC_UPDATE_UI_FULL
 	ui_soc = ((soc_h * 256 + soc_l) * 100)/ (ui_100 * 256);
 	remainder = (((soc_h * 256 + soc_l) * 100 * 100) / (ui_100 * 256)) % 100;
+	cw_bat->ui_full_now = ui_100;
 #else
 	if (ui_full_pre == 0) {
 		ret = cw_get_ui_full(cw_bat, &ui_full_temp);
@@ -510,9 +516,10 @@ static int cw_get_capacity(struct cw_battery *cw_bat)
 	ui_full_pre = ui_full_temp;
 	ui_soc = ((soc_h * 256 + soc_l) * 100)/ (ui_full_pre * 256);
 	remainder = (((soc_h * 256 + soc_l) * 100 * 100) / (ui_full_pre * 256)) % 100;
+	cw_bat->ui_full_now = ui_full_pre;
 #endif
 
-	if (ui_soc >= 100){
+	if (ui_soc > 100){
 		cw_printk("CW2015[%d]: UI_SOC = %d larger 100!!!!\n", __LINE__, ui_soc);
 		ui_soc = 100;
 	}
@@ -683,8 +690,9 @@ static int cw_get_soh(struct cw_battery *cw_bat)
 	if (ret < 0)
 		return ret;
 
-	soh = min(reg_val + CW2217B_SOH_COMPENSATION_VAL, 100);
+	cw_bat->raw_soh = reg_val;
 
+	soh = min(reg_val + CW2217B_SOH_COMPENSATION_VAL, 100);
 	cw_bat->soh = soh;
 
 	return 0;
@@ -736,13 +744,25 @@ static int cw_get_fw_version(struct cw_battery *cw_bat)
 static unsigned int cw_get_charge_counter(struct cw_battery *cw_bat)
 {
 	int charge_counter;
-	int full_capacity;
+	int full_capacity, raw_full_capacity;
 
 	full_capacity = (cw_bat->fcc_design * cw_bat->soh * 1000) / 100;
 	charge_counter = div_s64(full_capacity * cw_bat->ui_soc, 100);
 	cw_bat->fcc_uah = full_capacity;
 
+	raw_full_capacity = (cw_bat->fcc_design * cw_bat->raw_soh * 1000) / 100;
+	cw_bat->raw_counter = div_s64(raw_full_capacity * cw_bat->raw_soc, 100);
+	cw_bat->raw_fcc_uah = raw_full_capacity;
+
 	return charge_counter;
+}
+
+static void cw_fg_dump_info(struct cw_battery *cw_bat)
+{
+	cw_printk("FG dump info: voltage = %dmv, current = %ldma, soc = %d, ui_full = %d, temp = %d\n",
+		cw_bat->voltage, cw_bat->cw_current, cw_bat->raw_soc, cw_bat->ui_full_now, cw_bat->temp);
+	cw_printk("FG dump info: soh = %d, cycle = %d, full_mah = %d, design_mah = %d, chg_counter= %d\n",
+		cw_bat->raw_soh, cw_bat->cycle, cw_bat->raw_fcc_uah / 1000, cw_bat->fcc_design, cw_bat->raw_counter);
 }
 
 static int cw_update_data(struct cw_battery *cw_bat)
@@ -750,15 +770,13 @@ static int cw_update_data(struct cw_battery *cw_bat)
 	int ret = 0;
 
 	ret += cw_get_voltage(cw_bat);
+	ret += cw_get_current(cw_bat);
 	ret += cw_get_capacity(cw_bat);
 	ret += cw_get_temp(cw_bat);
-	ret += cw_get_current(cw_bat);
-	ret += cw_get_cycle_count(cw_bat);
 	ret += cw_get_soh(cw_bat);
+	ret += cw_get_cycle_count(cw_bat);
 	ret += cw_get_charge_counter(cw_bat);
-	cw_printk("vol = %d  current = %ld cap = %d temp = %d raw_soc = %d age=%d, cycle = %d\n",
-		cw_bat->voltage, cw_bat->cw_current, cw_bat->ui_soc, cw_bat->temp, cw_bat->raw_soc, cw_bat->soh, cw_bat->cycle);
-
+	cw_fg_dump_info(cw_bat);
 	return ret;
 }
 
@@ -1251,7 +1269,8 @@ static int cw_battery_get_property(struct power_supply *psy,
 		val->intval = cw_bat->ui_soc;
 		break;
 	case POWER_SUPPLY_PROP_HEALTH:
-		val->intval= POWER_SUPPLY_HEALTH_GOOD;
+		cw_get_soh(cw_bat);
+		val->intval= cw_bat->soh;
 		break;
 	case POWER_SUPPLY_PROP_PRESENT:
 		if (cw_bat->voltage <= 0)

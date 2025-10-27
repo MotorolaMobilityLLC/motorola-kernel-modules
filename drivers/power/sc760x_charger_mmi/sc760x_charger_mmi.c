@@ -978,7 +978,7 @@ static int sc760x_charger_get_property(struct power_supply *psy,
 		break;
 
 	case POWER_SUPPLY_PROP_HEALTH:
-		val->intval = POWER_SUPPLY_HEALTH_GOOD;
+		val->intval = chg->batt_info.batt_soh;
 		break;
 
 	case POWER_SUPPLY_PROP_VOLTAGE_NOW:
@@ -1568,6 +1568,9 @@ static int sc760x_charger_get_batt_info(void *data, struct mmi_battery_info *bat
 	rc = power_supply_get_property(chg->fg_psy, POWER_SUPPLY_PROP_STATUS, &val);
 	if (!rc)
 		chg->batt_info.batt_status = val.intval;
+	rc = power_supply_get_property(chg->fg_psy, POWER_SUPPLY_PROP_HEALTH, &val);
+	if (!rc)
+		chg->batt_info.batt_soh = val.intval;
 	rc = power_supply_get_property(chg->fg_psy, POWER_SUPPLY_PROP_CHARGE_FULL, &val);
 	if (!rc)
 		chg->batt_info.batt_full_uah = val.intval;
@@ -1585,6 +1588,8 @@ static int sc760x_charger_get_batt_info(void *data, struct mmi_battery_info *bat
 		chg->batt_info.batt_status = POWER_SUPPLY_STATUS_DISCHARGING;
 	}
 
+	chg->batt_info.batt_fcc_ma = MIN_VAL(chg->chg_cfg.target_fcc, chg->sc->thermal_fcc_ua / 1000);
+	chg->batt_info.batt_fv_mv = chg->chg_cfg.target_fv;
 	memcpy(batt_info, &chg->batt_info, sizeof(struct mmi_battery_info));
 	if (chg->paired_batt_info.batt_soc == 0 &&
 	    chg->paired_batt_info.batt_mv < EMPTY_BATTERY_VBAT) {
@@ -1617,6 +1622,9 @@ static int sc760x_charger_get_chg_info(void *data, struct mmi_charger_info *chg_
 
 	chg->chg_info.chrg_present = state.online;
 	chg->chg_info.chrg_pmax_mw = 0;
+	chg->chg_info.usb_online = state.usb_online;
+	chg->chg_info.wls_online = state.wls_online;
+	chg->chg_info.chrg_stat = work_mode;
 
 	memcpy(chg_info, &chg->chg_info, sizeof(struct mmi_charger_info));
 
