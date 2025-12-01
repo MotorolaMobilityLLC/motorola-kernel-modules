@@ -881,7 +881,7 @@ static int cw_init(struct cw_battery *cw_bat)
 		return ret;
 	}
 
-	if (ret == CW2217_PROFILE_NEED_UPDATE) {
+	if (ret > 0) {
 		cw_printk("cw2217 need update firmware!\n");
 		ret = cw_config_start_ic(cw_bat);
 		if (ret < 0)

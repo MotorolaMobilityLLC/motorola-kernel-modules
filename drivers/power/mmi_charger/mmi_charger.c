@@ -80,7 +80,7 @@ static char *charge_rate[] = {
 	"None", "Normal", "Weak", "Turbo", "Turbo_30W", "Hyper"
 };
 
-#define MAX_NUM_TEMP_ZONE 10
+#define MAX_NUM_TEMP_ZONE 15
 enum mmi_temp_zones {
 	ZONE_FIRST = 0,
 	/* states 0-9 are reserved for zones */
