@@ -85,6 +85,16 @@ struct charger_info {
 	bool chrg_otg_enabled;
 };
 
+struct pmic_info {
+	int pmic_vph_uv;
+	int pmic_vbatt_uv;
+	int pmic_ibatt_ua;
+	int aicl_result_ma;
+	int icl_result_ma;
+	int vfloat_mv;
+	int pmic_suspend_st;
+};
+
 struct charger_profile_info {
 	int fg_iterm;
         int chrg_iterm;
@@ -789,6 +799,19 @@ void qti_fg_charge_dump_info(struct qti_charger *chg, struct fg_dump fg_info)
 }
 #endif
 
+void qti_pmic_charge_dump_info(struct qti_charger *chg, struct pmic_info pmic_info)
+{
+	mmi_info(chg, "PMIC dump info: pmic_vph_mv %d, pmic_vbatt_mv %d, pmic_ibatt_ma %d, "
+		"pmic_suspend_st %d, vfloat_mv %d, aicl_result_ma %d, icl_result_ma %d\n",
+		pmic_info.pmic_vph_uv / 1000,
+		pmic_info.pmic_vbatt_uv / 1000,
+		pmic_info.pmic_ibatt_ua / 1000,
+		pmic_info.pmic_suspend_st,
+		pmic_info.vfloat_mv,
+		pmic_info.aicl_result_ma,
+		pmic_info.icl_result_ma);
+}
+
 static void qti_encrypt_authentication(struct qti_charger *chg)
 {
 	int i = 0, ret = 0;
@@ -837,6 +860,7 @@ static int qti_charger_get_chg_info(void *data, struct mmi_charger_info *chg_inf
 	struct qti_charger *chg = data;
 	struct charger_info info;
 	struct wls_dump wls_info;
+	struct pmic_info pmic_info;
 #if defined(MSB_DEV)
 	struct msb_dev_info msb_dev;
 #endif
@@ -931,6 +955,11 @@ static int qti_charger_get_chg_info(void *data, struct mmi_charger_info *chg_inf
 	chg->chg_info.chrg_otg_enabled = info.chrg_otg_enabled;
 	chg->chg_info.lpd_present = chg->lpd_info.lpd_present;
 	memcpy(chg_info, &chg->chg_info, sizeof(struct mmi_charger_info));
+
+	rc = qti_charger_read(chg, OEM_PROP_PMIC_INFO,
+				&pmic_info,
+				sizeof(struct pmic_info));
+	qti_pmic_charge_dump_info(chg, pmic_info);
 
 	if (chg->wls_psy){
 		qti_charger_read(chg, OEM_PROP_WLS_DUMP_INFO,
