@@ -953,6 +953,12 @@ static int qti_charger_get_chg_info(void *data, struct mmi_charger_info *chg_inf
 	chg->chg_info.chrg_ma = info.chrg_ua / 1000;
 	chg->chg_info.chrg_type = info.chrg_type;
 	chg->chg_info.chrg_pmax_mw = info.chrg_pmax_mw;
+	chg->chg_info.usb_online = info.usb_online;
+	chg->chg_info.wls_online = info.wls_online;
+	chg->chg_info.wls_tx_enabled = info.wls_tx_enabled;
+	chg->chg_info.icm_sm_st = info.icm_sm_st;
+	chg->chg_info.chrg_stat = info.chrg_stat;
+
 	if (chg->chg_info.chrg_present != info.chrg_present && !info.chrg_present) {
 		qti_encrypt_authentication(chg);
 	}
