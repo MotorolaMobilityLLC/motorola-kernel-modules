@@ -1,5 +1,8 @@
 # add -Wall to try to catch everything we can.
 EXTRA_CFLAGS += -Wall
+ifneq ($(filter m y,$(CHANGE_STACK_FRAME_SIZE)),)
+EXTRA_CFLAGS += -Wframe-larger-than=4096
+endif
 EXTRA_CFLAGS += \
 		-I$(ANDROID_BUILD_TOP)/motorola/kernel/modules/include
 
@@ -52,11 +55,17 @@ ifneq ($(filter m y,$(CONFIG_GOODIX_ESD_ENABLE)),)
 endif
 
 ifneq ($(filter m y,$(CONFIG_TARGET_BUILD_FACROTY)),)
+ifeq ($(filter m y,$(CONFIG_BUILD_KERNEL_VARIANT_PERF)),)
     EXTRA_CFLAGS += -DGTP_SAVE_IN_CSV
+endif
 endif
 
 ifneq ($(filter m y,$(CONFIG_GTP_LAST_TIME)),)
     EXTRA_CFLAGS += -DCONFIG_GTP_LAST_TIME
+endif
+
+ifneq ($(filter m y,$(CONFIG_GTP_STYLUS_VSYNC)),)
+    EXTRA_CFLAGS += -DCONFIG_GTP_STYLUS_VSYNC
 endif
 
 ifneq ($(filter m y,$(CONFIG_GTP_DDA_STYLUS)),)
@@ -96,8 +105,20 @@ ifneq ($(filter m y,$(CONFIG_GTP_ENABLE_TOUCH_PALM_BY_ID)),)
     EXTRA_CFLAGS += -DCONFIG_ENABLE_GTP_PALM_CANCEL_BY_ID
 endif
 
+ifneq ($(filter m y,$(CONFIG_GTP_MULTI_CONFIG)),)
+    EXTRA_CFLAGS += -DCONFIG_GTP_MULTI_CONFIG
+endif
+
 ifneq ($(filter m y,$(CONFIG_INPUT_GTP_PASSIVE_PEN_NOTIFIER)),)
 	EXTRA_CFLAGS += -DGTP_PEN_NOTIFIER
+endif
+
+ifneq ($(filter m y,$(CONFIG_TOUCH_HARDWARE_STATUS)),)
+    EXTRA_CFLAGS += -DCONFIG_GTP_HARDWARE_STATUS
+endif
+
+ifneq ($(filter m y,$(CONFIG_TOUCHCLASS_MMI_FORCE_ENTER_STANDBY)),)
+    EXTRA_CFLAGS += -DCONFIG_TOUCHCLASS_MMI_FORCE_ENTER_STANDBY
 endif
 
 ifneq ($(findstring _factory,$(TARGET_PRODUCT)),)
@@ -126,6 +147,8 @@ else ifneq ($(filter ctwo%, $(USE_TARGET_PRODUCT)), )
         EXTRA_CFLAGS += -DPRODUCT_CTWO
 else ifneq ($(filter arcfox%, $(USE_TARGET_PRODUCT)), )
         EXTRA_CFLAGS += -DPRODUCT_ARCFOX
+else ifneq ($(filter eiger%, $(USE_TARGET_PRODUCT)), )
+        EXTRA_CFLAGS += -DPRODUCT_EIGER
 else ifneq ($(filter bronco, $(USE_TARGET_PRODUCT)), )
         EXTRA_CFLAGS += -DPRODUCT_BRONCO
 else ifneq ($(filter felix, $(USE_TARGET_PRODUCT)), )
@@ -148,8 +171,21 @@ else ifneq ($(filter malmo%, $(USE_TARGET_PRODUCT)), )
         EXTRA_CFLAGS += -DPRODUCT_MALMO
 else ifneq ($(filter tank%, $(USE_TARGET_PRODUCT)), )
         EXTRA_CFLAGS += -DPRODUCT_TANK
+else ifneq ($(filter leap%, $(USE_TARGET_PRODUCT)), )
+        EXTRA_CFLAGS += -DPRODUCT_LEAP
+else ifneq ($(filter mona%, $(USE_TARGET_PRODUCT)), )
+        EXTRA_CFLAGS += -DPRODUCT_MONA
+else ifneq ($(filter roadstr%, $(USE_TARGET_PRODUCT)), )
+        EXTRA_CFLAGS += -DPRODUCT_ROADSTR
+else ifneq ($(filter marvel%, $(USE_TARGET_PRODUCT)), )
+        EXTRA_CFLAGS += -DPRODUCT_MARVEL
+else ifneq ($(filter lhotse%, $(USE_TARGET_PRODUCT)), )
+        EXTRA_CFLAGS += -DPRODUCT_LHOTSE
 endif
 $(warning "william EXTRA_CFLAGS = $(EXTRA_CFLAGS)")
 
 KBUILD_EXTRA_SYMBOLS += $(CURDIR)/$(KBUILD_EXTMOD)/../touchscreen_mmi/$(GKI_OBJ_MODULE_DIR)/Module.symvers
 KBUILD_EXTRA_SYMBOLS += $(CURDIR)/$(KBUILD_EXTMOD)/../../../mmi_info/$(GKI_OBJ_MODULE_DIR)/Module.symvers
+ifneq ($(filter m y, $(CONFIG_INPUT_GTP_PASSIVE_PEN_NOTIFIER)),)
+KBUILD_EXTRA_SYMBOLS += $(CURDIR)/$(KBUILD_EXTMOD)/../../../misc/hall/$(GKI_OBJ_MODULE_DIR)/Module.symvers
+endif
