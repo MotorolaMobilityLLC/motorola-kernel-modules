@@ -183,6 +183,7 @@ struct fts_ts_platform_data {
     u32 reset_gpio_flags;
     u32 cs_gpio;
     u32 cs_gpio_flags;
+    u32 iovcc_gpio;
     bool have_key;
     u32 key_number;
     u32 keys[FTS_MAX_KEYS];
@@ -330,6 +331,9 @@ struct fts_ts_data {
     atomic_t post_suspended;
 #ifdef CONFIG_ENABLE_FTS_PALM_CANCEL
     bool palm_on;
+#endif
+#ifdef CONFIG_TOUCHCLASS_MMI_FORCE_ENTER_STANDBY
+       bool force_stowed_mode;
 #endif
 };
 
