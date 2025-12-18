@@ -44,9 +44,18 @@ ifneq ($(filter m y,$(CONFIG_TOUCHCLASS_MMI_IRQ_ON_ONCE)),)
 	EXTRA_CFLAGS += -DCONFIG_TOUCHCLASS_MMI_IRQ_ON_ONCE
 endif
 
+ifneq ($(filter m y,$(CONFIG_TOUCHCLASS_MMI_FORCE_ENTER_STANDBY)),)
+	EXTRA_CFLAGS += -DCONFIG_TOUCHCLASS_MMI_FORCE_ENTER_STANDBY
+endif
+
 obj-m := touchscreen_mmi.o
 touchscreen_mmi-objs := touchscreen_mmi_class.o touchscreen_mmi_panel.o touchscreen_mmi_notif.o touchscreen_mmi_gesture.o
 
 KBUILD_EXTRA_SYMBOLS += $(CURDIR)/$(KBUILD_EXTMOD)/../../../sensors/$(GKI_OBJ_MODULE_DIR)/Module.symvers
 KBUILD_EXTRA_SYMBOLS += $(CURDIR)/$(KBUILD_EXTMOD)/../../../mmi_relay/$(GKI_OBJ_MODULE_DIR)/Module.symvers
-KBUILD_EXTRA_SYMBOLS += $(CURDIR)/../../kernel/msm-$(MODULE_KERNEL_VERSION)/Module.symvers
+ifeq ($(filter m y,$(CONFIG_BUILD_FOR_ANDROID_V)),)
+    KBUILD_EXTRA_SYMBOLS += $(CURDIR)/../../kernel/msm-$(MODULE_KERNEL_VERSION)/Module.symvers
+endif
+ifneq ($(filter m y, $(CONFIG_DRM_DYNAMIC_REFRESH_RATE)),)
+KBUILD_EXTRA_SYMBOLS += $(OUT_DIR)/../../vendor/qcom/opensource/display-drivers/msm/Module.symvers
+endif

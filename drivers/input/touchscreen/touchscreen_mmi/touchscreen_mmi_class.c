@@ -341,6 +341,9 @@ static ssize_t gesture_show(struct device *dev,
 static ssize_t gesture_store(struct device *dev,
 			struct device_attribute *attr, const char *buf, size_t size)
 {
+#ifdef CONFIG_TOUCHCLASS_MMI_FORCE_ENTER_STANDBY
+	int ret = 0;
+#endif
 	struct ts_mmi_dev *touch_cdev = dev_get_drvdata(dev);
 	unsigned int value = 0;
 	int err = 0;
@@ -383,6 +386,12 @@ static ssize_t gesture_store(struct device *dev,
 	}
 	mutex_unlock(&touch_cdev->extif_mutex);
 	dev_info(dev, "%s: gesture_mode_type = 0x%02x \n", __func__, touch_cdev->gesture_mode_type);
+
+#ifdef CONFIG_TOUCHCLASS_MMI_FORCE_ENTER_STANDBY
+	if (touch_cdev->gesture_mode_type == 0x0) {
+		TRY_TO_CALL(force_enter_standby_mode);
+	}
+#endif
 
 	return size;
 }
@@ -1099,7 +1108,11 @@ static int __init touchscreens_init(void)
 		pr_info("touchscreen_class: moto touchscreen already exist!\n");
 		return 0;
 	}
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6,6,0)
+	touchscreens_class = class_create("touchscreen");
+#else
 	touchscreens_class = class_create(THIS_MODULE, "touchscreen");
+#endif
 	if (IS_ERR(touchscreens_class)) {
 		error = PTR_ERR(touchscreens_class);
 		touchscreens_class = NULL;
