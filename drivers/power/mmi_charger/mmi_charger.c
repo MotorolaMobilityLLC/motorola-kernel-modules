@@ -97,6 +97,11 @@ struct mmi_temp_zone {
         int fcc_norm_ma;
 };
 
+struct mmi_max_fv_zone {
+        int cycle;
+        int fv_max_mv;
+};
+
 enum mmi_chrg_step {
 	STEP_MAX,
 	STEP_NORM,
@@ -156,13 +161,16 @@ struct mmi_charger_profile {
 	int shutdown_empty_vbat_mv;
 
 	int fg_iterm;
-        int chrg_iterm;
-        int max_fv_mv;
+	int chrg_iterm;
+	int max_fv_mv;
 	int max_fcc_ma;
-        int vfloat_comp_mv;
-        int demo_fv_mv;
-        int num_temp_zones;
-        struct mmi_temp_zone *temp_zones;
+	int vfloat_comp_mv;
+	int demo_fv_mv;
+	bool long_cycle_en;
+	int num_max_fv_zones;
+	struct mmi_max_fv_zone *max_fv_zones;
+	int num_temp_zones;
+	struct mmi_temp_zone *temp_zones;
 	int num_ffc_zones;
 	struct mmi_ffc_zone *ffc_zones;
 };
@@ -1168,10 +1176,55 @@ static int mmi_get_charger_profile(struct mmi_charger_chip *chip,
 	if (rc)
 		charger->profile.max_fcc_ma = 4400;
 
+
 	rc = of_property_read_u32(node, "mmi,demo-fv-mv",
 				  &charger->profile.demo_fv_mv);
 	if (rc)
 		charger->profile.demo_fv_mv = 4000;
+
+	charger->profile.long_cycle_en = of_property_read_bool(node,
+						"mmi,support-batt-long-cycle");
+
+	if (charger->profile.long_cycle_en) {
+		if (of_find_property(node, "mmi,max-fv-zones", &byte_len)) {
+			if ((byte_len / sizeof(u32)) % 2) {
+				mmi_err(chip, "[C:%s]: DT error wrong mmi max_fv zones\n",
+					charger->driver->name);
+				return -ENODEV;
+			}
+
+			charger->profile.max_fv_zones = (struct mmi_max_fv_zone *)
+					devm_kzalloc(chip->dev, byte_len, GFP_KERNEL);
+
+			if (charger->profile.max_fv_zones == NULL)
+				return -ENOMEM;
+
+			charger->profile.num_max_fv_zones =
+					byte_len / sizeof(struct mmi_max_fv_zone);
+
+			rc = of_property_read_u32_array(node,
+					"mmi,max-fv-zones",
+					(u32 *)charger->profile.max_fv_zones,
+					byte_len / sizeof(u32));
+			if (rc < 0) {
+				mmi_err(chip, "[C:%s]: Couldn't read mmi max_fv zones, rc = %d\n",
+					charger->driver->name, rc);
+				devm_kfree(chip->dev, charger->profile.max_fv_zones);
+				charger->profile.max_fv_zones = NULL;
+				return rc;
+			}
+
+			mmi_info(chip, "[C:%s]: mmi max_fv zones: Num: %d\n",
+				charger->driver->name,
+				charger->profile.num_temp_zones);
+			for (i = 0; i < charger->profile.num_max_fv_zones; i++) {
+				mmi_info(chip, "[C:%s]: mmi max_fv zones: Zone %d, Cycle %d, Max_fv %dmv\n",
+					charger->driver->name, i,
+					charger->profile.max_fv_zones[i].cycle,
+					charger->profile.max_fv_zones[i].fv_max_mv);
+			}
+		}
+	}
 
 	if (of_find_property(node, "mmi,mmi-temp-zones", &byte_len)) {
 		if ((byte_len / sizeof(u32)) % 4) {
@@ -1287,6 +1340,7 @@ static void mmi_update_charger_profile(struct mmi_charger_chip *chip,
 	int temp;
 	int num_zones;
 	struct mmi_ffc_zone *zones;
+	struct mmi_battery_info *batt_info = &charger->batt_info;
 
 	if (!chip) {
 		pr_err("called before chg valid!\n");
@@ -1303,6 +1357,17 @@ static void mmi_update_charger_profile(struct mmi_charger_chip *chip,
 			charger->profile.chrg_iterm = charger->profile.noffc_chrg_iterm_35_45c;
 			pr_info("enter mmi_update_charger_profile with temp:%d, chrg_iterm:%d, noffc_chrg_iterm_35_45c:%d\n", temp, charger->profile.chrg_iterm, charger->profile.noffc_chrg_iterm_35_45c);
 		}
+
+		if (charger->profile.long_cycle_en) {
+			for (i = 0; i < charger->profile.num_max_fv_zones; i++) {
+				if (batt_info->batt_cycle < charger->profile.max_fv_zones[i].cycle) {
+					charger->profile.max_fv_mv = charger->profile.max_fv_zones[i].fv_max_mv;
+					mmi_info(chip, "mmi_update_charger_profile[C: %s]: select idx = %d in long cycle, batt_cycle %d, max fv %d",
+						charger->driver->name, i, batt_info->batt_cycle, charger->profile.max_fv_mv);
+					break;
+				}
+			}
+		}
 		return;
 	}
 
@@ -1310,7 +1375,7 @@ static void mmi_update_charger_profile(struct mmi_charger_chip *chip,
 	num_zones = charger->profile.num_ffc_zones;
 	zones = charger->profile.ffc_zones;
 	while (i < num_zones && temp > zones[i++].temp);
-	zones = i > 0? &zones[i - 1] : NULL;
+	zones = i > 0 ? &zones[i - 1] : NULL;
 	if (zones) {
 		charger->profile.max_fv_mv = zones->fv;
 		charger->profile.fg_iterm = zones->fg_iterm;
@@ -1321,6 +1386,7 @@ static void mmi_update_charger_profile(struct mmi_charger_chip *chip,
 			charger->profile.fg_iterm,
 			charger->profile.chrg_iterm);
 	}
+
 }
 
 static int mmi_find_colder_temp_zone(int pres_zone, int vbat,

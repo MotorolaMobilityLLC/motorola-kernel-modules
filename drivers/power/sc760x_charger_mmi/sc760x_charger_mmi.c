@@ -981,6 +981,10 @@ static int sc760x_charger_get_property(struct power_supply *psy,
 		val->intval = chg->batt_info.batt_soh;
 		break;
 
+	case POWER_SUPPLY_PROP_CYCLE_COUNT:
+		val->intval = chg->batt_info.batt_cycle;
+		break;
+
 	case POWER_SUPPLY_PROP_VOLTAGE_NOW:
 		val->intval = state.vbat_adc;
 		break;
@@ -1571,6 +1575,9 @@ static int sc760x_charger_get_batt_info(void *data, struct mmi_battery_info *bat
 	rc = power_supply_get_property(chg->fg_psy, POWER_SUPPLY_PROP_HEALTH, &val);
 	if (!rc)
 		chg->batt_info.batt_soh = val.intval;
+	rc = power_supply_get_property(chg->fg_psy, POWER_SUPPLY_PROP_CYCLE_COUNT, &val);
+	if (!rc)
+		chg->batt_info.batt_cycle = val.intval;
 	rc = power_supply_get_property(chg->fg_psy, POWER_SUPPLY_PROP_CHARGE_FULL, &val);
 	if (!rc)
 		chg->batt_info.batt_full_uah = val.intval;
