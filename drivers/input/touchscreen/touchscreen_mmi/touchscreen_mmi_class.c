@@ -388,8 +388,13 @@ static ssize_t gesture_store(struct device *dev,
 	dev_info(dev, "%s: gesture_mode_type = 0x%02x \n", __func__, touch_cdev->gesture_mode_type);
 
 #ifdef CONFIG_TOUCHCLASS_MMI_FORCE_ENTER_STANDBY
-	if (touch_cdev->gesture_mode_type == 0x0) {
-		TRY_TO_CALL(force_enter_standby_mode);
+	/* hal call this function twice to set the single/double tap, so we handle the gesture after double tap event */
+	if (value > 0x21) {
+		if (touch_cdev->gesture_mode_type == 0x0) {
+			TRY_TO_CALL(force_enter_standby_mode);
+		} else {
+			TRY_TO_CALL(exit_standby_mode);
+		}
 	}
 #endif
 

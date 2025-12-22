@@ -697,6 +697,44 @@ exit:
 	mutex_unlock(&ts_data->mode_lock);
 	return ret;
 }
+
+static int fts_mmi_exit_standby_mode(struct device *dev)
+{
+	struct fts_ts_data *ts_data;
+	int ret = 0;
+
+	GET_TS_DATA(dev);
+
+	mutex_lock(&ts_data->mode_lock);
+	if (ts_data->set_mode.stowed == 0x0) {
+		FTS_INFO("Not in stowed mode");
+		goto exit;
+	}
+
+	if (ts_data->force_stowed_mode == false) {
+		FTS_INFO("Not force stowed mode by touch");
+		goto exit;
+	}
+
+	if ((atomic_read(&ts_data->post_suspended) == 0x01) && ts_data->gesture_support) {
+		ret = fts_write_reg(FTS_REG_POWER_MODE, FTS_REG_POWER_MODE_ACTIVE);
+		if (ret < 0) {
+			FTS_ERROR("Failed to exit stowed mode");
+			goto exit;
+		}
+		ts_data->set_mode.stowed = 0x00;
+		ts_data->force_stowed_mode = false;
+		FTS_INFO("Success exit stowed mode");
+	} else {
+		FTS_INFO("Skip exit stowed mode post_suspended:%d, gesture_support:%d",
+			atomic_read(&ts_data->post_suspended), ts_data->gesture_support);
+		goto exit;
+	}
+
+exit:
+	mutex_unlock(&ts_data->mode_lock);
+	return ret;
+}
 #endif
 
 static int fts_mmi_extend_attribute_group(struct device *dev, struct attribute_group **group)
@@ -757,7 +795,8 @@ static struct ts_mmi_methods fts_mmi_methods = {
 	.post_suspend = fts_mmi_post_suspend,
 
 #ifdef CONFIG_TOUCHCLASS_MMI_FORCE_ENTER_STANDBY
-    .force_enter_standby_mode = fts_mmi_force_enter_standby_mode,
+	.force_enter_standby_mode = fts_mmi_force_enter_standby_mode,
+	.exit_standby_mode = fts_mmi_exit_standby_mode,
 #endif
 };
 
