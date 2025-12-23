@@ -335,6 +335,9 @@ struct fts_ts_data {
 #ifdef CONFIG_TOUCHCLASS_MMI_FORCE_ENTER_STANDBY
        bool force_stowed_mode;
 #endif
+#ifdef CONFIG_FTS_HARDWARE_STATUS
+       u8 open_status;
+#endif
 };
 
 enum _FTS_BUS_TYPE {
