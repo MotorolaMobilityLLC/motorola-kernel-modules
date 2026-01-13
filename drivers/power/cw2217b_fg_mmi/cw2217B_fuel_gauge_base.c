@@ -693,8 +693,12 @@ static int cw_get_soh(struct cw_battery *cw_bat)
 	cw_bat->raw_soh = reg_val;
 
 	soh = min(reg_val + CW2217B_SOH_COMPENSATION_VAL, 100);
-	cw_bat->soh = soh;
 
+	ret = cw_get_cycle_count(cw_bat);
+	if (!ret && (cw_bat->cycle < 50)) {
+		soh = 100;
+	}
+	cw_bat->soh = soh;
 	return 0;
 }
 
@@ -761,8 +765,8 @@ static void cw_fg_dump_info(struct cw_battery *cw_bat)
 {
 	cw_printk("FG dump info: voltage = %dmv, current = %ldma, soc = %d, ui_full = %d, temp = %d\n",
 		cw_bat->voltage, cw_bat->cw_current, cw_bat->raw_soc, cw_bat->ui_full_now, cw_bat->temp);
-	cw_printk("FG dump info: soh = %d, cycle = %d, full_mah = %d, design_mah = %d, chg_counter= %d\n",
-		cw_bat->raw_soh, cw_bat->cycle, cw_bat->raw_fcc_uah / 1000, cw_bat->fcc_design, cw_bat->raw_counter);
+	cw_printk("FG dump info: soh = %d, ui_soh = %d, cycle = %d, full_mah = %d, design_mah = %d, chg_counter= %d\n",
+		cw_bat->raw_soh, cw_bat->soh, cw_bat->cycle, cw_bat->raw_fcc_uah / 1000, cw_bat->fcc_design, cw_bat->raw_counter);
 }
 
 static int cw_update_data(struct cw_battery *cw_bat)
@@ -773,8 +777,8 @@ static int cw_update_data(struct cw_battery *cw_bat)
 	ret += cw_get_current(cw_bat);
 	ret += cw_get_capacity(cw_bat);
 	ret += cw_get_temp(cw_bat);
-	ret += cw_get_soh(cw_bat);
 	ret += cw_get_cycle_count(cw_bat);
+	ret += cw_get_soh(cw_bat);
 	ret += cw_get_charge_counter(cw_bat);
 	cw_fg_dump_info(cw_bat);
 	return ret;
@@ -1269,8 +1273,7 @@ static int cw_battery_get_property(struct power_supply *psy,
 		val->intval = cw_bat->ui_soc;
 		break;
 	case POWER_SUPPLY_PROP_HEALTH:
-		cw_get_soh(cw_bat);
-		val->intval= cw_bat->soh;
+		val->intval= POWER_SUPPLY_HEALTH_GOOD;
 		break;
 	case POWER_SUPPLY_PROP_PRESENT:
 		if (cw_bat->voltage <= 0)
