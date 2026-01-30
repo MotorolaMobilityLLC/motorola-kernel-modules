@@ -88,6 +88,7 @@ struct mmi_charger_info {
 	int chrg_stat;
 	int lpd_present;
 	int vbus_present;
+	bool otg_limited;
 };
 
 struct mmi_charger_cfg {
