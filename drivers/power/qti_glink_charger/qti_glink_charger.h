@@ -99,15 +99,6 @@ enum wls_notify_event {
   NOTIFY_EVENT_WLS_RX_DEV_INFO_UPDATE,
 };
 
-enum typec_reset_type
-{
-    TYPEC_RESET_ROLE_DEFAULT = 0,
-    TYPEC_RESET_ROLE_TRY_SNK = 1,
-    TYPEC_RESET_ROLE_TRY_SRC = 2,
-    TYPEC_RESET_ROLE_SNK_ONLY = 3,
-    TYPEC_RESET_ROLE_SRC_ONLY = 4,
-};
-
 enum mmi_charger_sku_type
 {
 	MMI_CHARGER_SKU_PRC = 0x01,

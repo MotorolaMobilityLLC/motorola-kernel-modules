@@ -74,7 +74,6 @@ enum {
 	NOTIFY_EVENT_TYPE_POWER_WATT_DESIGN,
 	NOTIFY_EVENT_TYPE_CHG_REAL_TYPE,
 	NOTIFY_EVENT_TYPE_BATTERY_SOH,
-	NOTIFY_EVENT_TYPE_OTG_STATUS,
 };
 
 static char *charge_rate[] = {
@@ -280,7 +279,6 @@ struct mmi_charger_chip {
 
 	int			heartbeat_dischg_ms;
 	uint32_t		ibat_calc_alignment_time;
-	bool			otg_enabled;
 };
 
 static int mmi_vote(struct mmi_vote *vote, const char *voter,
@@ -385,8 +383,6 @@ static ssize_t state_sync_store(struct device *dev,
 					NOTIFY_EVENT_TYPE_POWER_WATT_DESIGN);
 		mmi_notify_charger_event(this_chip,
 					NOTIFY_EVENT_TYPE_CHG_REAL_TYPE);
-		mmi_notify_charger_event(this_chip,
-					NOTIFY_EVENT_TYPE_OTG_STATUS);
 		mutex_unlock(&this_chip->charger_lock);
 		cancel_delayed_work(&this_chip->heartbeat_work);
 		schedule_delayed_work(&this_chip->heartbeat_work,
@@ -2053,11 +2049,6 @@ static void mmi_notify_charger_event(struct mmi_charger_chip *chip, int type)
 				"POWER_SUPPLY_STATE_OF_HEALTH=%d",
 				chip->state_of_health);
 			break;
-		case NOTIFY_EVENT_TYPE_OTG_STATUS:
-			scnprintf(event_string, CHG_SHOW_MAX_SIZE,
-				"POWER_SUPPLY_OTG_STATUS=%d",
-				chip->otg_enabled);
-			break;
 		default:
 			mmi_err(chip, "Invalid notify event type %d\n", type);
 			kfree(event_string);
@@ -2296,8 +2287,6 @@ static void mmi_update_battery_status(struct mmi_charger_chip *chip)
 	bool vbus_present = false;
 	bool lpd_present = false;
 	int power_watt = 0;
-	bool chrg_otg_enabled = false;
-	bool otg_limited = false;
 
 	mutex_lock(&chip->battery_lock);
 	list_for_each_entry(charger, &chip->charger_list, list) {
@@ -2370,10 +2359,6 @@ static void mmi_update_battery_status(struct mmi_charger_chip *chip)
 			vbus_present = true;
 		if (!lpd_present && charger->chg_info.lpd_present)
 			lpd_present = true;
-		if (!chrg_otg_enabled && charger->chg_info.chrg_otg_enabled)
-			chrg_otg_enabled = true;
-		if (!otg_limited && charger->chg_info.otg_limited)
-			otg_limited = true;
 	}
 
 	soc = mmi_combine_battery_soc(chip);
@@ -2457,14 +2442,6 @@ static void mmi_update_battery_status(struct mmi_charger_chip *chip)
 		mmi_info(chip, "charger real type is %d\n", real_charger_type);
 	}
 
-	if (chip->otg_enabled != chrg_otg_enabled) {
-		mmi_changed = true;
-		mmi_info(chip, "OTG status transit: %d -> %d\n",
-			chip->otg_enabled, chrg_otg_enabled);
-		chip->otg_enabled = chrg_otg_enabled;
-		mmi_notify_charger_event(chip, NOTIFY_EVENT_TYPE_OTG_STATUS);
-	}
-
 	list_for_each_entry(battery, &chip->battery_list, list) {
 		if (batt_health == POWER_SUPPLY_HEALTH_UNKNOWN) {
 			batt_health = battery->health;
@@ -2481,12 +2458,6 @@ static void mmi_update_battery_status(struct mmi_charger_chip *chip)
 		mmi_changed = true;
 		chip->combo_health = batt_health;
 		chip->combo_temp = batt_temp;
-	}
-
-	if (otg_limited) {
-		mmi_info(chip, "Check otg status after 5s\n");
-		schedule_delayed_work(&chip->heartbeat_work,
-				      msecs_to_jiffies(5000));
 	}
 
 	if (mmi_changed) {

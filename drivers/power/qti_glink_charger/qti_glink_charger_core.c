@@ -311,9 +311,6 @@ struct qti_charger {
 	struct notifier_block		wls_nb;
 	struct dentry		*debug_root;
 	struct power_supply		*batt_psy;
-
-	u32				otg_boost_limit_vph_mv;
-	u32				otg_boost_recover_vph_mv;
 };
 
 static struct qti_charger *this_chip = NULL;
@@ -894,9 +891,6 @@ static int qti_charger_get_chg_info(void *data, struct mmi_charger_info *chg_inf
 	int prev_lpd = 0;
 	static bool lpd_ulog_triggered = false;
 	static bool otg_ulog_triggered = false;
-	u32 vph_mv = 0;
-	unsigned int reset_type = 0;
-	static bool otg_boost_limited = false;
 
 	rc = qti_charger_read(chg, OEM_PROP_CHG_INFO,
 				&info,
@@ -993,37 +987,6 @@ static int qti_charger_get_chg_info(void *data, struct mmi_charger_info *chg_inf
 				sizeof(struct pmic_info));
 	if (!rc) {
 		qti_pmic_charge_dump_info(chg, pmic_info);
-	}
-
-	if (chg->otg_boost_limit_vph_mv > 0 &&
-	    chg->otg_boost_recover_vph_mv > 0) {
-
-		vph_mv = pmic_info.pmic_vph_uv / 1000;
-		if (!otg_boost_limited && info.chrg_otg_enabled && vph_mv <= chg->otg_boost_limit_vph_mv) {
-			reset_type = TYPEC_RESET_ROLE_SNK_ONLY;
-			rc = qti_charger_set_property(OEM_PROP_TYPEC_RESET,
-					&reset_type,
-					sizeof(reset_type));
-			if (!rc) {
-				otg_boost_limited = true;
-				mmi_warn(chg,
-					"OTG boost limited for low vph: %dmV\n", vph_mv);
-			}
-		} else if (otg_boost_limited && chg->lpd_info.lpd_cid == 0) {
-			otg_boost_limited = false;
-			mmi_warn(chg, "OTG boost recovered for otg cable removal\n");
-		} else if (otg_boost_limited && vph_mv > chg->otg_boost_recover_vph_mv) {
-			otg_boost_limited = false;
-			reset_type = TYPEC_RESET_ROLE_TRY_SNK;
-			rc = qti_charger_set_property(OEM_PROP_TYPEC_RESET,
-					&reset_type,
-					sizeof(reset_type));
-			if (!rc) {
-				mmi_warn(chg,
-					"OTG boost recovered for normal vph: %dmV\n", vph_mv);
-			}
-		}
-		chg->chg_info.otg_limited = otg_boost_limited;
 	}
 
 	if (chg->wls_psy){
@@ -4100,22 +4063,6 @@ static int qti_charger_parse_dt(struct qti_charger *chg)
 	chg->num_thermal_secondary_levels = len;
 	chg->thermal_secondary_fcc_ua = chg->profile_info.max_fcc_ua;
 	chg->thermal_secondary_levels[0] = chg->thermal_secondary_levels[1];
-
-	rc = of_property_read_u32(node,
-				"otg-boost-limit-vph-mv",
-				&chg->otg_boost_limit_vph_mv);
-	rc += of_property_read_u32(node,
-				"otg-boost-recover-vph-mv",
-				&chg->otg_boost_recover_vph_mv);
-	if (rc || chg->otg_boost_limit_vph_mv >= chg->otg_boost_recover_vph_mv) {
-		chg->otg_boost_limit_vph_mv = 0;
-		chg->otg_boost_recover_vph_mv = 0;
-		mmi_warn(chg, "Invalid otg boost limit vph threshold\n");
-	} else {
-		mmi_warn(chg, "otg boost limit vph threshold: %d-%dmV",
-			chg->otg_boost_limit_vph_mv, chg->otg_boost_recover_vph_mv);
-	}
-
 
 	pr_info("Parse mmi,thermal-secondary-mitigation successfully, num_secondary_levels %d\n", chg->num_thermal_secondary_levels);
 	return 0;
