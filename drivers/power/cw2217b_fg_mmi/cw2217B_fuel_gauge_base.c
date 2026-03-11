@@ -679,7 +679,7 @@ static int cw_get_cycle_count(struct cw_battery *cw_bat)
  * by default. Its range is 0x00 to 0x64, indicating 0 to 100%. This register will be clear after enters shutdown
  * mode.
  */
-#define CW2217B_SOH_COMPENSATION_VAL 6
+#define CW2217B_SOH_COMPENSATION_VAL 9
 static int cw_get_soh(struct cw_battery *cw_bat)
 {
 	int ret;
