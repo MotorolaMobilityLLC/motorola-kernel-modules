@@ -1,0 +1,14 @@
+&i2c_8 {									// i2c总线num
+	status = "okay";
+	aw933xx_cap@12 {
+		compatible = "awinic,aw933xx_cap";
+		reg = <0x12>;						// i2c从机地址，7bit
+		interrupt-parent = < &tlmm >;
+		interrupts = <&tlmm 48 0>;			// 中断引脚配置
+		irq-gpio = <&tlmm 48 0>;			// 中断引脚配置
+		channel_use_flag = <0x1fff>;			// 通道使用表示
+		cap-num = < 0 >;					// 设备num， 固定为0
+	//	aw_cap,wear_open_enable;			//使能自学习功能
+		status = "okay";
+	};
+};
