@@ -23,6 +23,10 @@
 #include <linux/regulator/consumer.h>
 #include <linux/power_supply.h>
 #include <linux/decompress/mm.h>
+#include <linux/pinctrl/consumer.h>
+#include <linux/gpio/consumer.h>
+#include <linux/fs.h>    
+#include <linux/fcntl.h> 
 
 enum aw933xx_cs_2_irq {
 	AW933XX_CS2_IRQ = 2,

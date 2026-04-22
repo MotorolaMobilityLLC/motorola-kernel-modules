@@ -52,7 +52,11 @@ static const struct aw933xx_para_info g_aw933xx_para_info = {
 };
 
 static struct aw933xx_irq_cfg g_aw933xx_irq_cfg = {
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 12, 0))
+	.flags = GPIOD_IN | GPIOD_OUT_HIGH,
+#else
 	.flags = GPIOF_DIR_IN | GPIOF_INIT_HIGH,
+#endif
 	.irq_flags = IRQF_TRIGGER_LOW | IRQF_ONESHOT,
 	.handler = NULL,
 	.thread_fn = NULL,
@@ -190,7 +194,9 @@ static int32_t aw933xx_i2c_write(struct i2c_client *i2c, uint16_t reg_addr16, ui
 static int32_t aw933xx_flash_write(struct aw933xx_cap *p_cap, struct aw933xx_flash_data *data)
 {
 	struct file *filp;
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5,19,0)
 	mm_segment_t old_fs;
+#endif
 	loff_t pos = 0;
 	int ret;
 
@@ -200,8 +206,10 @@ static int32_t aw933xx_flash_write(struct aw933xx_cap *p_cap, struct aw933xx_fla
 		return PTR_ERR(filp);
 	}
 
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5,19,0)
 	old_fs = get_fs();
 	set_fs(KERNEL_DS);
+#endif
 
 	//write data
 	ret = kernel_write(filp, data, sizeof(*data), &pos);
@@ -213,7 +221,9 @@ static int32_t aw933xx_flash_write(struct aw933xx_cap *p_cap, struct aw933xx_fla
 		ret = 0;
 	}
 
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5,19,0)
 	set_fs(old_fs);
+#endif
 	filp_close(filp, NULL);
 
 	return ret;
@@ -223,7 +233,9 @@ static int32_t aw933xx_flash_read(struct aw933xx_cap *p_cap, struct aw933xx_flas
 {
 
 	struct file *filp;
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5,19,0)
 	mm_segment_t old_fs;
+#endif
 	loff_t pos = 0;
 	int ret;
 
@@ -232,9 +244,10 @@ static int32_t aw933xx_flash_read(struct aw933xx_cap *p_cap, struct aw933xx_flas
 		AWLOGE(p_cap->dev, "Failed to open file: %ld\n", PTR_ERR(filp));
 		return PTR_ERR(filp);
 	}
-
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5,19,0)
 	old_fs = get_fs();
 	set_fs(KERNEL_DS);
+#endif
 
 	ret = kernel_read(filp, data, sizeof(*data), &pos);
 	if (ret != sizeof(*data)) {
@@ -244,7 +257,9 @@ static int32_t aw933xx_flash_read(struct aw933xx_cap *p_cap, struct aw933xx_flas
 		ret = 0;
 	}
 
+#if LINUX_VERSION_CODE < KERNEL_VERSION(5,19,0)
 	set_fs(old_fs);
+#endif
 	filp_close(filp, NULL);
 
 	return ret;
@@ -3292,8 +3307,11 @@ static int32_t aw933xx_init(struct aw933xx_cap *p_cap)
 
 	return AW_OK;
 }
-
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 6, 30))
+static int32_t aw933xx_i2c_probe(struct i2c_client *i2c )
+#else
 static int32_t aw933xx_i2c_probe(struct i2c_client *i2c, const struct i2c_device_id *id)
+#endif
 {
 	int32_t ret = 0;
 	struct aw933xx_cap *p_cap = NULL;
@@ -3308,7 +3326,7 @@ static int32_t aw933xx_i2c_probe(struct i2c_client *i2c, const struct i2c_device
 	// 2. apply memory
 	p_cap = devm_kzalloc(&i2c->dev, sizeof(struct aw933xx_cap), GFP_KERNEL);
 	if (p_cap == NULL) {
-		ret = -AW_ERR;
+		ret = -ENOMEM;
 		return ret;
 	}
 
@@ -3366,7 +3384,11 @@ static void aw933xx_i2c_shutdowm(struct i2c_client *i2c)
 	aw933xx_mode_set(p_cap, p_cap->pm_info->shutdown_set_mode);
 }
 
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0))
+static void aw933xx_i2c_remove(struct i2c_client *i2c)
+#else
 static int32_t aw933xx_i2c_remove(struct i2c_client *i2c)
+#endif
 {
 
 	struct aw933xx_cap *p_cap = i2c_get_clientdata(i2c);
@@ -3384,7 +3406,9 @@ static int32_t aw933xx_i2c_remove(struct i2c_client *i2c)
 
 	AWLOGE(p_cap->dev, "%s ok!", __func__);
 
+#if (LINUX_VERSION_CODE < KERNEL_VERSION(6, 1, 0))
 	return 0;
+#endif
 }
 
 const struct of_device_id aw933xx_dt_match[] = {

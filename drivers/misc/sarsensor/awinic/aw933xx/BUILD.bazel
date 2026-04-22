@@ -1,0 +1,14 @@
+load("//soc-repo:kleaf-scripts/moto/moto_modules_define.bzl", "moto_ddk_module")
+
+moto_ddk_module(
+    name = "aw933xx_sar",
+    srcs = [
+        "aw933xx.h",
+        "aw933xx_bin.h",
+        "aw933xx_reg.h",
+        "aw933xx_bin.c",
+        "aw933xx.c",
+    ],
+    deps_ext = [
+    ],
+)
