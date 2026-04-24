@@ -1,0 +1,33 @@
+load("//soc-repo:kleaf-scripts/moto/moto_modules_define.bzl", "moto_ddk_module")
+
+moto_ddk_module(
+    name = "vl53lb",
+    srcs = glob([
+        "bare_driver/*.c",
+        "bare_driver/core/src/*.c",
+        "bare_driver/hap/api/src/*.c",
+        "bare_driver/hap/vl53lb_hip/src/*.c",
+        "bare_driver/hap/vl53lb_tap/src/*.c",
+        "bare_driver/hap/vl53lb_timing_dither_max/src/*.c",
+        "**/*.h",
+    ]) + [
+        "platform/platform.c",
+        "vl53lb_module.c",
+    ],
+    out = "vl53lb.ko",
+    includes = [
+        ".",
+        "bare_driver",
+        "bare_driver/config",
+        "bare_driver/core/inc",
+        "bare_driver/hap/api/inc",
+        "bare_driver/hap/platform/inc",
+        "bare_driver/hap/vl53lb_hip/inc",
+        "bare_driver/hap/vl53lb_tap/inc",
+        "bare_driver/hap/vl53lb_timing_dither_max/inc",
+        "bare_driver/platform/inc",
+    ],
+    local_defines = [
+        "VL53LB_TIMING_DITHER_MAX_ENABLED",
+    ],
+)

@@ -1,0 +1,29 @@
+cc_binary {
+    name: "vl53lb_test",
+    vendor: true,
+    srcs: [
+        "*.c",
+        "cjson/cJSON.c",
+    ],
+    local_include_dirs: [
+        "cjson",
+    ],
+    include_dirs: [
+        "motorola/kernel/modules/drivers/input/misc/vl53lb",
+    ],
+    cflags: [
+        "-Wall",
+        "-Werror",
+        "-Wno-format",
+        "-O0",
+        "-g0",
+        "-include android/log.h",
+        "-DLOGI(t,...)=__android_log_print(ANDROID_LOG_INFO,t,__VA_ARGS__)",
+        "-DLOGE(t,...)=__android_log_print(ANDROID_LOG_ERROR,t,__VA_ARGS__)",
+    ],
+    shared_libs: [
+        "liblog",
+        "libc",
+        "libm",
+    ],
+}

@@ -1,0 +1,114 @@
+/**
+ *
+ * Copyright (c) 2026 STMicroelectronics.
+ * All rights reserved.
+ *
+ * This software is licensed under terms that can be found in the LICENSE file
+ * in the root directory of this software component.
+ *
+ ******************************************************************************
+ */
+
+/**
+ * @file  vl53lb_regs.h
+ * @brief registers addresses
+ */
+
+#ifndef VL53LB_REGS_H_
+#define VL53LB_REGS_H_
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define GO2HOST_STATUS__DEVICE_ID           0x0000U
+#define GO2HOST_STATUS__DEVICE_BOOT_STATUS  0x0005U
+#define GO2HOST_STATUS__SYSTEM_STATUS       0x0006U
+#define GO2HOST_MCU__ENABLE                 0x000BU
+#define GO2HOST_GPIO__DAISY_CHAIN_MODE_EN   0x000CU
+#define GO2HOST_GPIO__DAISY_CHAIN_GPIO_GATE 0x000DU
+#define GO2HOST_VDDIO__MANUAL_REG_CTRL      0x0014U
+#define GO2HOST_ANA__REG_BYPASS_MODE_CTRL   0x0017U
+
+#define GO2HOST_POWER__MANUAL_RETENTION   0x0010U
+#define GO2HOST_UI__RESULT_END_ADDR       0x001DU
+#define GO2HOST_INT__RANGE_START_STOP     0x0020U
+#define GO2CFG_MCU_PATCH__COPY_ENABLE_GO2 0x0060U
+#define GO2CFG_MCU__DEBUG_MODES           0x0087U
+#define GO2CFG_VCSEL_TIMING__TDITHER_MAX  0x00A0U
+
+#define GO2CFG_HIST_PIPE_CFG__HIST_MODE            0x00ACU
+#define GO2CFG_HIST_PIPE_CFG__RATE_FRACTIONAL_BITS 0x00DFU
+#define GO2CFG_NOTIFICATION__MODE                  0x0129U
+#define GO2CFG_THRESHOLD__MODE                     0x012AU
+#define GO2CFG_THRESHOLD__DISTANCE_UPPER           0x012BU
+#define GO2CFG_THRESHOLD__DISTANCE_LOWER           0x012DU
+#define GO2CFG_THRESHOLD__PK_RATE_UPPER            0x012FU
+#define GO2CFG_THRESHOLD__PK_RATE_LOWER            0x0133U
+#define GO2CFG_THRESHOLD__SNR_CONFIDENCE_THRESHOLD 0x0137U
+
+#define GO2CFG_TIMING__REQ_FRAME_RATE    0x013BU
+#define GO2CFG_TIMING__REQ_TINT          0x013DU
+#define GO2CFG_UI__RANGE_MODE            0x0141U
+#define GO2CFG_UI__REPORT_MODE           0x0142U
+#define GO2CFG_UI__RESULT_PACKET_ENABLES 0x0143U
+#define GO2CFG_UI__SRAM_RAW_HIST_COPY_EN 0x0144U
+#define GO2CFG__SPARE_0                  0x01A3U
+#define GO2GPIO_GPIO2__GO2_TEST_MUX_IN   0x0203U
+#define GO1DBG__HOST_FULL_ACCESS_CTRL    0x0800U
+#define GO1CRM_CLK_GATES_EN_1            0x0861U
+#define GO1CRM_FAST_OSC_CTRL_0           0x0868U
+
+#define GO1HISTRM_INT_MAP__SPARE_0                          0x1000U
+#define GO1HISTRM_INT_MAP__REF_AMBIENT_EVENTS_AFE_9         0x1040U
+#define GO1HISTRM_INT_MAP__RTN_AMBIENT_EVENTS_AFE_0         0x1050U
+#define GO1HISTRM_REF_HISTO__REF_AMBIENT_COUNTER            0x1098U
+#define GO1HISTRM_RTN_HISTO__RTN_AMBIENT_COUNTER            0x10FCU
+#define GO1RSLRO_SRAM__INT_MAP_REF_CRC                      0x1280U
+#define GO1RSLRO_SRAM__INT_MAP_RTN_CRC                      0x1281U
+#define GO1RSLRO_SRAM__HISTO_REF_CRC                        0x1282U
+#define GO1RSLRO_SRAM__HISTO_RTN_CRC                        0x1283U
+#define GO1RSLRO_HISTO_META_DATA__BIN_WIDTH_MM              0x1284U
+#define GO1RSLRO_HISTO_META_DATA__CRC                       0x129AU
+#define GO1RSLRO_RNG_META_DATA__STATUS                      0x129BU
+#define GO1RSLRO_RNG_META_DATA__ERROR_CODE                  0x129CU
+#define GO1RSLRO_RNG_META_DATA__WARN_CODE                   0x129DU
+#define GO1RSLRO_RNG_META_DATA__STREAM_COUNT                0x129EU
+#define GO1RSLRO_RNG_META_DATA__TIME_STAMP_START            0x129FU
+#define GO1RSLRO_RNG_META_DATA__TIME_STAMP_END              0x12A3U
+#define GO1RSLRO_RNG_META_DATA__TIME_STAMP_FREQUENCY        0x12A7U
+#define GO1RSLRO_RNG_META_DATA__SILICON_TEMP_DEGC_START     0x12A9U
+#define GO1RSLRO_RNG_META_DATA__SILICON_TEMP_DEGC_END       0x12AAU
+#define GO1RSLRO_RNG_META_DATA__CRC                         0x12ABU
+#define GO1RSLRO_RTN_HIST_RANGE__MEDIAN_RANGE_MM            0x12ACU
+#define GO1RSLRO_RTN_HIST_RANGE__MEDIAN_RANGE_SNR           0x12AEU
+#define GO1RSLRO_RTN_HIST_RANGE__MEDIAN_RANGE_SOURCE        0x12B0U
+#define GO1RSLRO_RTN_HIST_RANGE__MIN_RANGE_MM               0x12B1U
+#define GO1RSLRO_RTN_HIST_RANGE__MIN_RANGE_CONFIDENCE       0x12B3U
+#define GO1RSLRO_RTN_HIST_RANGE__PEAK_RATE_MCPS_PER_SPAD    0x12B5U
+#define GO1RSLRO_RTN_HIST_RANGE__AMBIENT_RATE_MCPS_PER_SPAD 0x12B9U
+#define GO1RSLRO_RTN_HIST_RANGE__EFFECTIVE_SPADS            0x12BDU
+#define GO1RSLRO_RTN_HIST_RANGE__RATE_FRACTIONAL_BITS       0x12BFU
+#define GO1RSLRO_RTN_HIST_RANGE__CRC                        0x12C0U
+#define GO1RSLRO_REF_HIST_RANGE__MEDIAN_RANGE_SNR           0x12C1U
+#define GO1RSLRO_REF_HIST_RANGE__CRC                        0x12CFU
+#define GO1RSLRO_PHASE__RTN_MEDIAN_PHASE                    0x12D0U
+#define GO1RSLRO_PHASE__CRC                                 0x12E0U
+#define GO1RSLRO_INT_MAP__REF_AMBIENT_RATE_MCPS_AFE_9       0x12E1U
+#define GO1RSLRO_INT_MAP__CRC                               0x134FU
+
+#define GO1_NVM_CTRL__PDN        0x16DAU
+#define GO1_NVM_CTRL__TURN_ON    0x16DBU
+#define GO1_NVM_CTRL__ADDR       0x16E1U
+#define GO1_NVM_CTRL__FRC        0x16E3U
+#define GO1_NVM_CTRL__READ_WRITE 0x16EAU
+#define GO1_NVM_CTRL__GO         0x16EBU
+#define GO1_NVM_CTRL__DONE       0x16EFU
+#define GO1_NVM_CTRL__DATAOUT    0x16F5U
+#define GO1_NVM_CTRL__DED        0x16FBU
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* VL53LB_REGS_H_ */

@@ -1,0 +1,330 @@
+/* SPDX-License-Identifier: GPL-2.0-only OR BSD-3-Clause */
+/**
+ ******************************************************************************
+ * @file    vl53lb.h
+ * @brief   Public user-space interface definitions for the VL53LB dTOF driver.
+ ******************************************************************************
+ * @attention
+ *
+ * Copyright (c) 2026 STMicroelectronics.
+ * All rights reserved.
+ *
+ * This software is licensed under terms that can be found in the LICENSE file
+ * in the root directory of this software component.
+ * If no LICENSE file comes with this software, it is provided AS-IS.
+ *
+ ******************************************************************************
+ */
+
+#ifndef VL53LB_H_
+#define VL53LB_H_
+
+/*
+ * Remap standard EV_ABS codes (ABS_*) to VL53LB-specific semantic axes.
+ *
+ * These aliases are used when reporting VL53LB measurement data via the
+ * input subsystem. Each macro corresponds to one EV_ABS axis:
+ *
+ *  - ABS_TIMESTAMP_SEC      : Measurement timestamp, seconds part.
+ *  - ABS_TIMESTAMP_USEC     : Measurement timestamp, microseconds part.
+ *
+ *  - ABS_OBJ0_DIST_SIGMA    : Object 0 distance [31:16] and range_sigma [15: 0].
+ *  - ABS_OBJ1_DIST_SIGMA    : Object 1 distance [31:16] and range_sigma [15: 0].
+ *
+ *  - ABS_OBJ0_NEAR_FAR      : Object 0 near limit [31:16] and far limit [15: 0].
+ *  - ABS_OBJ1_NEAR_FAR      : Object 1 near limit [31:16] and far limit [15: 0].
+ *
+ *  - ABS_OBJ0_SIGNAL_RATE   : Object 0 signal rate (MCPS).
+ *                             Fixed-point: value / (1 << rtn_rate_fractional_bits).
+ *  - ABS_OBJ1_SIGNAL_RATE   : Object 1 signal rate (MCPS).
+ *                             Fixed-point: value / (1 << rtn_rate_fractional_bits).
+ *  - ABS_AMBIENT_RATE       : Ambient rate (MCPS).
+ *                             Fixed-point: value / (1 << rtn_rate_fractional_bits).
+ *  - ABS_SPAD_COUNT_STATUS  : SPAD count and range status packed value.
+ *                             [31:16] spad_count
+ *                             [15: 8] range_status of object 1
+ *                             [ 7: 0] range_status of object 0
+ *  - ABS_XC_SC_OBJ_NUM_ROI  : Packed value with    [23:16] xtalk_change
+ *                             [15: 8] stream_count [ 7: 6] num_obj
+ *                             [ 5: 2] roi_num      [ 1: 0] roi_status
+ *  - ABS_DMAX_FRAC_BITS     : DMAX and fractional bits packed value.
+ *                             [31:16] dmax         [15: 0] rtn_rate_fractional_bits
+ *  - ABS_XTALK_VALUE        : Crosstalk value (cps per SPAD).
+ *  - ABS_FLUSH              : Flush event indicator.
+ */
+#define ABS_TIMESTAMP_SEC ABS_HAT0X
+#define ABS_TIMESTAMP_USEC ABS_HAT0Y
+#define ABS_OBJ0_DIST_SIGMA ABS_HAT1X
+#define ABS_OBJ1_DIST_SIGMA ABS_HAT2X
+#define ABS_OBJ0_NEAR_FAR ABS_HAT1Y
+#define ABS_OBJ1_NEAR_FAR ABS_HAT2Y
+#define ABS_OBJ0_SIGNAL_RATE ABS_HAT3X
+#define ABS_OBJ1_SIGNAL_RATE ABS_HAT3Y
+#define ABS_AMBIENT_RATE ABS_THROTTLE
+#define ABS_SPAD_COUNT_STATUS ABS_RUDDER
+#define ABS_XC_SC_OBJ_NUM_ROI ABS_WHEEL
+#define ABS_DMAX_FRAC_BITS ABS_GAS
+#define ABS_XTALK_VALUE ABS_BRAKE
+#define ABS_FLUSH ABS_PRESSURE
+
+/* Fixed-point scale factors for converting measurement fields to float.
+ * Each factor represents 2^(number_of_fractional_bits) used as divisor
+ * when interpreting the corresponding fixed-point value.
+ *
+ * Example:
+ *   float distance_mm = (float)distance_mm / RANGE_SCALE_FACTOR;
+ */
+#define RANGE_SCALE_FACTOR (1u << 2u)
+#define SNR_SCALE_FACTOR (1u << 4u)
+#define SIGMA_SCALE_FACTOR (1u << 6u)
+#define SPAD_SCALE_FACTOR (1u << 8u)
+
+/**
+ * struct vl53lb_range_timing - Ranging timing configuration.
+ * @range_rate_hz:       Ranging rate in Hz (measurements per second).
+ *                       From 1Hz to 60Hz.
+ * @integration_time_us: Integration time in microseconds per measurement.
+ *                       From 10us to  1000000 / range_rate_hz.
+ */
+struct vl53lb_range_timing {
+	__u16 range_rate_hz;
+	__u32 integration_time_us;
+};
+
+/**
+ * struct detection_thd - Distance threshold configuration.
+ * @distance_low_mm:     Lower distance threshold in millimetres.
+ * @distance_high_mm:    Upper distance threshold in millimetres.
+ * @distance_check_mode: Distance check mode.
+ *                       0 = IN_WINDOW, 1 = OUT_OF_WINDOW, 2 = LESS_OR_EQUAL_MIN,
+ *                       3 = GREATER_THAN_MAX, 4 = EQUAL_MIN, 5 = NOT_EQUAL_MIN,
+ *                       6 = NO_TARGET, Others = disable threshold check.
+ */
+struct detection_thd {
+	__u16 distance_low_mm;
+	__u16 distance_high_mm;
+	__u8 distance_check_mode;
+};
+
+/**
+ * enum vl53lb_param_id - Parameter identifiers for IOCTL get/set operations.
+ * @RANGE_MODE:     Ranging mode (e.g. 0 = Continuous mode, 1 = Autonomous mode).
+ * @DISTANCE_MODE:  Distance mode (e.g. 0 = SHORT, 1 = MEDIUM, 2 = LONG).
+ * @RANGE_TIMING:   Ranging timing (rate + integration time).
+ * @DETECTION_THD:  Distance-based detection threshold.
+ * @SIGNAL_THD:     Signal threshold (reserved / driver-specific).
+ * @SIGMAL_THD:     Sigma threshold (reserved / driver-specific).
+ */
+enum vl53lb_param_id {
+	RANGE_MODE = 0,
+	DISTANCE_MODE = 1,
+	RANGE_TIMING = 2,
+	DETECTION_THD = 3,
+	SIGNAL_THD = 4,
+	SIGMA_THD = 5,
+};
+
+/**
+ * struct vl53lb_param - Generic parameter container for IOCTL operations.
+ * @id: Parameter ID selecting which union member in @u is valid.
+ * @u.range_mode:    Ranging mode value (0 = Continuous mode, 1 = Autonomous mode).
+ * @u.distance_mode: Distance mode value.
+ * @u.range_timing:  Ranging timing configuration.
+ * @u.detection_thd: Distance threshold configuration.
+ * @u.signal_thd:    Signal threshold.
+ * @u.sigma:         Sigma threshold.
+ */
+struct vl53lb_param {
+	enum vl53lb_param_id id;
+	union {
+		__u8 range_mode;
+		__u8 distance_mode;
+		struct vl53lb_range_timing range_timing;
+		struct detection_thd detection_thd;
+		__u16 signal_thd;
+		__u16 sigma;
+	} u;
+};
+
+/**
+ * struct vl53lb_target_data - Per-target range data.
+ * @range_status:               Target status code defined by the VL53LB HAP.
+ *                              0 ~ 4 = INVALID, 5 = VALID, 6 = VALID_1ST_RNG,
+ *                              9 = VALID_MERGED_PULSE, 17 = VALID_PILE_UP,
+ *                              19 = VALID_CLIPPED, 20 = VALID_XTALK.
+ * @distance_mm:                Measured distance in millimetres.
+ * @range_mm_min:               Estimated minimum distance of the range
+ *                               interval in millimetres.
+ * @range_mm_max:               Estimated maximum distance of the range
+ *                               interval in millimetres.
+ * @range_sigma_mm:             Estimated range uncertainty (sigma) in
+ *                               millimetres.
+ * @signal_rate_mcps_per_spad:  Peak signal rate in mega counts per second
+ *                               per SPAD (fixed point per HAP definition).
+ * @range_snr:                  Signal-to-noise ratio for the target (unit
+ *                               as defined by the HAP results structure).
+ */
+struct vl53lb_target_data {
+	__u8 range_status;
+	__s16 distance_mm;
+	__s16 range_mm_min;
+	__s16 range_mm_max;
+	__u16 range_sigma_mm;
+	__u32 signal_rate_mcps_per_spad;
+	__u16 range_snr;
+};
+
+/**
+ * struct vl53lb_range_data - Range result data reported to user space.
+ * @time_stamp_us:              Timestamp in microseconds (system time).
+ * @stream_count:               Frame/stream counter provided by device.
+ * @ambient_rate_mcps_per_spad: Ambient rate (MCPS) per SPAD (fixed‑point,
+ *                               see @rtn_rate_fractional_bits).
+ * @rtn_rate_fractional_bits:   Number of fractional bits used for rate
+ *                               fields in this result.
+ * @spad_count:                 Effective SPAD count used for the measurement.
+ * @dmax:                       Estimated maximum range (DMAX) in millimetres.
+ * @xtalk_change:               Crosstalk-change flag; when non-zero indicates
+ *                               that a new internal xtalk value has been
+ *                               computed since the last report.
+ * @xtalk_value:                Current crosstalk value in cps/SPAD.
+ * @num_obj:                    Number of valid targets stored in @target[]
+ *                               (0..ARRAY_SIZE(target)).
+ * @target:                     Per-target result array; only the first
+ *                               @num_obj entries are valid.
+ */
+struct vl53lb_range_data {
+	__u64 time_stamp_us;
+	__u8 stream_count;
+	__u32 ambient_rate_mcps_per_spad;
+	__u16 rtn_rate_fractional_bits;
+	__u16 spad_count;
+	__u16 dmax;
+	__u8 xtalk_change;
+	__u32 xtalk_value;
+	__u8 num_obj;
+	struct vl53lb_target_data target[8];
+};
+
+/**
+ * struct vl53lb_xtalk_cali - Crosstalk calibration parameters and outputs.
+ * @in_distance_mode:  Input: distance mode used for calibration
+ *                      (0 = SHORT, 1 = MEDIUM, 2 = LONG).
+ * @out_xtalk_value:   Output: calibrated xtalk in cps per SPAD (scaled integer).
+ * @out_cal_buf:       Output: encoded crosstalk calibration buffer
+ *                      (RATE_AND_SHAPE, size = 30 bytes).
+ * @out_char_buf:      Output: encoded crosstalk characterization buffer
+ *                      (full characterization, size = 448 bytes).
+ */
+struct vl53lb_xtalk_cali {
+	__u8 in_distance_mode;
+	__u32 out_xtalk_value;
+	__u8 out_cal_buf[30];
+	__u8 out_char_buf[448];
+};
+
+/**
+ * struct vl53lb_xtalk_data - Crosstalk calibration data per distance mode.
+ * @is_xtalk: Per-distance-mode validity flags; for each distance mode index
+ *             (0 = SHORT, 1 = MEDIUM, 2 = LONG) this entry is true if a
+ *             valid xtalk calibration buffer is present in @cal_buf.
+ * @cal_buf:  Per-distance-mode encoded crosstalk calibration buffers,
+ *             one 30-byte buffer per distance mode (same indexing as @is_xtalk).
+ */
+struct vl53lb_xtalk_data {
+	bool is_xtalk[3];
+	__u8 cal_buf[3][30];
+};
+
+/*
+ * IOCTL command definitions
+ */
+
+/**
+ * IOCTL_SENSOR_INIT - Initialize the VL53LB sensor.
+ *
+ * Direction: write-only
+ * Argument : u32 (driver-specific, e.g. GPIO vs register control).
+ */
+#define IOCTL_SENSOR_INIT _IOW('a', 0x01, __u32)
+
+/**
+ * IOCTL_RANGING - Start or stop ranging.
+ *
+ * Direction: write-only
+ * Argument : u32 (0 = stop, non-zero = start).
+ */
+#define IOCTL_RANGING _IOW('a', 0x02, __u32)
+
+/**
+ * IOCTL_GET_ENABLED - Get current ranging enabled state.
+ *
+ * Direction: read-only
+ * Argument : u32 (0 = disabled, 1 = enabled).
+ */
+#define IOCTL_GET_ENABLED _IOR('a', 0x03, __u32)
+
+/**
+ * IOCTL_GET_RESULT - Get the latest measurement result.
+ *
+ * Direction: read-only
+ * Argument : struct vl53lb_range_data
+ */
+#define IOCTL_GET_RESULT _IOR('a', 0x04, struct vl53lb_range_data)
+
+/**
+ * IOCTL_GET_PARAM - Get a configuration parameter.
+ *
+ * Direction: read-only
+ * Argument : struct vl53lb_param
+ */
+#define IOCTL_GET_PARAM _IOR('a', 0x05, struct vl53lb_param)
+
+/**
+ * IOCTL_SET_PARAM - Set a configuration parameter.
+ *
+ * Direction: write-only
+ * Argument : struct vl53lb_param
+ */
+#define IOCTL_SET_PARAM _IOW('a', 0x06, struct vl53lb_param)
+
+/**
+ * IOCTL_GET_UID - Get the unique sensor ID.
+ *
+ * Direction: read-only
+ * Argument : u64
+ */
+#define IOCTL_GET_UID _IOR('a', 0x07, __u64)
+
+/**
+ * IOCTL_XTALK_CALI - Run crosstalk calibration and retrieve results.
+ *
+ * Direction: read/write
+ * Argument : struct vl53lb_xtalk_cali
+ */
+#define IOCTL_XTALK_CALI _IOWR('a', 0x08, struct vl53lb_xtalk_cali)
+
+/**
+ * IOCTL_SET_DELAY - Set polling delay in milliseconds.
+ *
+ * Direction: write-only
+ * Argument : u32 polling time in ms (must be non-zero).
+ */
+#define IOCTL_SET_DELAY _IOW('a', 0x09, __u32)
+
+/**
+ * IOCTL_FLUSH - Flush pending results / notify clients.
+ *
+ * Direction: no argument.
+ */
+#define IOCTL_FLUSH _IO('a', 0x0a)
+
+/**
+ * IOCTL_SET_XTALK - Set crosstalk calibration data for all distance modes.
+ *
+ * Direction: write-only
+ * Argument : struct vl53lb_xtalk_data
+ */
+#define IOCTL_SET_XTALK _IOW('a', 0x0b, struct vl53lb_xtalk_data)
+
+#endif /* VL53LB_H_ */

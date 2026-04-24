@@ -1,0 +1,184 @@
+/*******************************************************************************
+* @file    vl53lb_hip_maths_defs.h
+* @author  IMG Software Team
+* @brief   VL53LB Host Algo Processing
+********************************************************************************
+* @attention
+*
+* Copyright (c) 2026 STMicroelectronics
+* All rights reserved.
+*
+* This software is licensed under terms that can be found in the LICENSE file
+* in the root directory of this software component.
+*
+*******************************************************************************/
+
+#ifndef __VL53LB_HIP_MATHS_DEFS_H__
+#define __VL53LB_HIP_MATHS_DEFS_H__
+
+#include "vl53lb_hap_types.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define VL53LB_DEF__HIP_HIST_BIN_EVENTS__SZ_BITS \
+	((uint32_t) 24U)
+#define VL53LB_DEF__HIP_HIST_BIN_EVENTS__MAX \
+	((uint32_t) ((1U << VL53LB_DEF__HIP_HIST_BIN_EVENTS__SZ_BITS) - 1U))
+#define VL53LB_DEF__HIP_AMB_EVENTS_PER_BIN__INTEGER_BITS \
+	((uint32_t) 23U)
+#define VL53LB_DEF__HIP_AMB_EVENTS_PER_BIN__FRAC_BITS \
+	((uint32_t) 4U)
+#define VL53LB_DEF__HIP_AMB_EVENTS_PER_BIN__SZ_BITS \
+	((uint32_t) (VL53LB_DEF__HIP_AMB_EVENTS_PER_BIN__INTEGER_BITS + VL53LB_DEF__HIP_AMB_EVENTS_PER_BIN__FRAC_BITS))
+#define VL53LB_DEF__HIP_AMB_EVENTS_PER_BIN__UNITY \
+	((uint32_t) (1U << VL53LB_DEF__HIP_AMB_EVENTS_PER_BIN__FRAC_BITS))
+#define VL53LB_DEF__HIP_AMB_EVENTS_PER_BIN__INVALID \
+	((uint32_t) ((1U << VL53LB_DEF__HIP_AMB_EVENTS_PER_BIN__SZ_BITS) - 1U))
+#define VL53LB_DEF__HIP_AMB_EVENTS_PER_BIN__MIN \
+	((uint32_t) 0U)
+#define VL53LB_DEF__HIP_AMB_EVENTS_PER_BIN__MAX \
+	((uint32_t) (VL53LB_DEF__HIP_AMB_EVENTS_PER_BIN__INVALID - 1U))
+#define VL53LB_DEF__HIP_MAX_XTALK_SHAPE_BINS \
+	((uint32_t) 72U)
+#define VL53LB_DEF__HIP_XTALK_SHAPE_LUT_FRAC_BITS \
+	((uint32_t) 8U)
+#define VL53LB_DEF__HIP_XTALK_SHAPE_LUT_MAX_SIZE \
+	((uint32_t) 8U)
+#define VL53LB_DEF__HIP_XTALK_SHAPE_LEAKY_SIZE \
+	((uint32_t) 2U)
+#define VL53LB_DEF__HIP_XTALK_SHAPE_VALUE_MAX \
+	((uint32_t) 16383U)
+#define VL53LB_DEF__HIP_XTALK_SHAPE_VALUE_FRAC_BITS \
+	((uint32_t) 14U)
+#define VL53LB_DEF__HIP_XTALK_SHAPE_VALUE_UNITY \
+	((uint32_t) (1U << VL53LB_DEF__HIP_XTALK_SHAPE_VALUE_FRAC_BITS))
+#define VL53LB_DEF__HIP_CORR_IP_FILTER_SIZE \
+	((uint32_t) 5U)
+#define VL53LB_DEF__HIP_CORR_IP_FILTER_FRAC_BITS \
+	((uint32_t) 10U)
+#define VL53LB_DEF__HIP_CORR_IP_FILTER_UNITY \
+	((uint32_t) (1U << VL53LB_DEF__HIP_CORR_IP_FILTER_FRAC_BITS))
+#define VL53LB_DEF__HIP_CORR_CACHE_SIZE \
+	((uint32_t) (2U * VL53LB_DEF__HIP_CORR_IP_FILTER_SIZE))
+#define VL53LB_DEF__HIP_CORR_CACHE_FRAC_BITS \
+	((uint32_t) 0U)
+#define VL53LB_DEF__HIP_CORR_OP_DATA_MAX \
+	((uint32_t) 268435455U)
+#define VL53LB_DEF__HIP_CORR_OP_DATA_SIZE \
+	((uint32_t) 3U)
+#define VL53LB_DEF__HIP_SCALE_FACTOR_MAX \
+	((uint32_t) 65535U)
+#define VL53LB_DEF__HIP_SCALE_FACTOR_FRAC_BITS \
+	((uint32_t) 12U)
+#define VL53LB_DEF__HIP_SCALE_FACTOR_UNITY \
+	((uint32_t) (1U << VL53LB_DEF__HIP_SCALE_FACTOR_FRAC_BITS))
+#define VL53LB_DEF__HIP_MAX_WINDOWS \
+	((uint32_t) 2U)
+#define VL53LB_DEF__HIP_SNR__INTEGER_BITS \
+	((uint32_t) 12U)
+#define VL53LB_DEF__HIP_SNR__FRAC_BITS \
+	((uint32_t) 4U)
+#define VL53LB_DEF__HIP_SNR__SZ_BITS \
+	((uint32_t) (VL53LB_DEF__HIP_SNR__INTEGER_BITS + VL53LB_DEF__HIP_SNR__FRAC_BITS))
+#define VL53LB_DEF__HIP_SNR__UNITY \
+	((uint32_t) (1U << VL53LB_DEF__HIP_SNR__FRAC_BITS))
+#define VL53LB_DEF__HIP_SNR__INVALID \
+	((uint32_t) ((1U << VL53LB_DEF__HIP_SNR__SZ_BITS) - 1U))
+#define VL53LB_DEF__HIP_SNR__MAX \
+	((uint32_t) (VL53LB_DEF__HIP_SNR__INVALID - 1U))
+#define VL53LB_DEF__HIP_SNR__MIN \
+	((uint32_t) 0U)
+
+#define VL53LB_DEF__HIP_EDGE_CONFIDENCE__MAX_XTALK_SZ_BITS \
+	((uint32_t) 23U)
+#define VL53LB_DEF__HIP_EDGE_CONFIDENCE__MAX_XTALK_EVENTS \
+	((uint32_t) ((1U << VL53LB_DEF__HIP_EDGE_CONFIDENCE__MAX_XTALK_SZ_BITS) - 1U))
+
+#define VL53LB_DEF__HIP_EDGE_CONFIDENCE__MAX_AMB_SZ_BITS \
+	((uint32_t) 26U)
+#define VL53LB_DEF__HIP_EDGE_CONFIDENCE__MAX_AMB_EVENTS \
+	((uint32_t) ((1U << VL53LB_DEF__HIP_EDGE_CONFIDENCE__MAX_AMB_SZ_BITS) - 1U))
+#define VL53LB_DEF__HIP_EDGE_CONFIDENCE__MAX_SIG_SZ_BITS \
+	((uint32_t) 24U)
+#define VL53LB_DEF__HIP_EDGE_CONFIDENCE__MAX_SIG_EVENTS \
+	((uint32_t) ((1U << VL53LB_DEF__HIP_EDGE_CONFIDENCE__MAX_SIG_SZ_BITS) - 1U))
+#define VL53LB_DEF__HIP_EDGE_CONFIDENCE__INTEGER_BITS \
+	((uint32_t) 12U)
+#define VL53LB_DEF__HIP_EDGE_CONFIDENCE__FRAC_BITS \
+	((uint32_t) 4U)
+#define VL53LB_DEF__HIP_EDGE_CONFIDENCE__SZ_BITS \
+	((uint32_t) (VL53LB_DEF__HIP_EDGE_CONFIDENCE__INTEGER_BITS + VL53LB_DEF__HIP_EDGE_CONFIDENCE__FRAC_BITS))
+#define VL53LB_DEF__HIP_EDGE_CONFIDENCE__UNITY \
+	((uint32_t) (1U << VL53LB_DEF__HIP_EDGE_CONFIDENCE__FRAC_BITS))
+#define VL53LB_DEF__HIP_EDGE_CONFIDENCE__INVALID \
+	((uint32_t) ((1U << VL53LB_DEF__HIP_EDGE_CONFIDENCE__SZ_BITS) - 1U))
+#define VL53LB_DEF__HIP_EDGE_CONFIDENCE__MAX \
+	((uint32_t) (VL53LB_DEF__HIP_EDGE_CONFIDENCE__INVALID - 1U))
+#define VL53LB_DEF__HIP_EDGE_CONFIDENCE__MIN \
+	((uint32_t) 0U)
+#define VL53LB_DEF__HIP_24B_RATE_MCPS__INTEGER_BITS \
+	((uint32_t) 12U)
+#define VL53LB_DEF__HIP_24B_RATE_MCPS__FRAC_BITS \
+	((uint32_t) 12U)
+#define VL53LB_DEF__HIP_24B_RATE_MCPS__SZ_BITS \
+	((uint32_t) 24U)
+#define VL53LB_DEF__HIP_24B_RATE_MCPS__MIN \
+	((uint32_t) 0U)
+#define VL53LB_DEF__HIP_24B_RATE_MCPS__MAX \
+	((uint32_t) 16777215U)
+#define VL53LB_DEF__HIP_30B_RATE_MCPS__INTEGER_BITS \
+	((uint32_t) 18U)
+#define VL53LB_DEF__HIP_30B_RATE_MCPS__FRAC_BITS \
+	((uint32_t) 12U)
+#define VL53LB_DEF__HIP_30B_RATE_MCPS__SZ_BITS \
+	((uint32_t) 30U)
+#define VL53LB_DEF__HIP_30B_RATE_MCPS__MIN \
+	((uint32_t) 0U)
+#define VL53LB_DEF__HIP_30B_RATE_MCPS__MAX \
+	((uint32_t) 1073741823U)
+#define VL53LB_DEF__HIP_RATE_MCPS_PER_SPAD__INTEGER_BITS \
+	((uint32_t) 18U)
+#define VL53LB_DEF__HIP_RATE_MCPS_PER_SPAD__FRAC_BITS \
+	((uint32_t) 12U)
+#define VL53LB_DEF__HIP_RATE_MCPS_PER_SPAD__SZ_BITS \
+	((uint32_t) 30U)
+#define VL53LB_DEF__HIP_RATE_MCPS_PER_SPAD__MIN \
+	((uint32_t) 0U)
+#define VL53LB_DEF__HIP_RATE_MCPS_PER_SPAD__MAX \
+	((uint32_t) 1073741823U)
+#define VL53LB_DEF__HIP_PHASE__INTEGER_BITS \
+	((uint32_t) 8U)
+#define VL53LB_DEF__HIP_PHASE__FRAC_BITS \
+	((uint32_t) 10U)
+#define VL53LB_DEF__HIP_PHASE__SZ_BITS \
+	((uint32_t) (VL53LB_DEF__HIP_PHASE__INTEGER_BITS + VL53LB_DEF__HIP_PHASE__FRAC_BITS))
+#define VL53LB_DEF__HIP_PHASE__UNITY \
+	((uint32_t) (1U << VL53LB_DEF__HIP_PHASE__FRAC_BITS))
+#define VL53LB_DEF__HIP_PHASE__ROUND \
+	((uint32_t) (VL53LB_DEF__HIP_PHASE__UNITY  >>  1U))
+#define VL53LB_DEF__HIP_PHASE__INVALID \
+	((uint32_t) ((1U << VL53LB_DEF__HIP_PHASE__SZ_BITS) - 1U))
+#define VL53LB_DEF__HIP_PHASE__MAX \
+	((uint32_t) (VL53LB_DEF__HIP_PHASE__INVALID - 1U))
+#define VL53LB_DEF__HIP_PHASE__MIN \
+	((uint32_t) 0U)
+#define VL53LB_DEF__HIP_RANGE_MM__INTEGER_BITS \
+	((uint32_t) 16U)
+#define VL53LB_DEF__HIP_RANGE_MM__FRAC_BITS \
+	((uint32_t) 2U)
+#define VL53LB_DEF__HIP_RANGE_MM__SZ_BITS \
+	((uint32_t) 18U)
+#define VL53LB_DEF__HIP_RANGE_MM__MIN \
+	((int32_t) -131072)
+#define VL53LB_DEF__HIP_RANGE_MM__MAX \
+	((int32_t) 131071)
+#define VL53LB_DEF__HIP_INVALID_BIN_LOCATION \
+	((int32_t) 255)
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif
