@@ -2499,6 +2499,17 @@ static int init_irq_gpio(Self self)
         return PTR_ERR(self->gpio);
     }
 
+    if (self->irq_id <= 0) {
+        int irq = gpiod_to_irq(self->gpio);
+        if (irq > 0) {
+            self->irq_id = irq;
+            LOG_INF("Manual mapping: gpio to irq=%d", self->irq_id);
+        } else {
+            LOG_ERR("gpiod_to_irq failed: %d", irq);
+            return irq;
+        }
+    }
+
     return 0;
 }
 
@@ -3127,8 +3138,8 @@ static int sx9377_probe(struct i2c_client *client)
 
     self->irq_disabled = 0;
     ret = request_threaded_irq(self->irq_id, NULL, smtc_irq_isr,
-    IRQF_TRIGGER_LOW | IRQF_ONESHOT,
-    self->dev->driver->name, self);
+                               IRQF_TRIGGER_LOW | IRQF_ONESHOT,
+                               self->dev->driver->name, self);
     if (ret){
         LOG_ERR("Failed to request irq= %d", self->irq_id);
         goto FREE_SYS_NODES;
@@ -3154,7 +3165,7 @@ FREE_SYS_NODES:
 
     for (phid=0; phid<NUM_PHASES; phid++)
     {
-            phase = &self->phases[phid];
+        phase = &self->phases[phid];
         if (phase->usage == MAIN){
             LOG_DBG("%s", phase->name);
             if (!IS_ERR_OR_NULL(phase->sensor_class.dev))
@@ -3162,7 +3173,16 @@ FREE_SYS_NODES:
             input_unregister_device(phase->input);
         }
     }
-        device_unregister(self->class_dev);
+    device_unregister(self->class_dev);
+
+    g_capsense_refcount--;
+    if (g_capsense_class_ptr && g_capsense_refcount <= 0) {
+        LOG_INF("Refcount is 0, unregistering capsense class");
+        class_unregister(g_capsense_class_ptr);
+        g_capsense_class_ptr = NULL;
+    } else {
+        LOG_INF("Skipping class_unregister. class_ptr=%p, refcount=%d", g_capsense_class_ptr, g_capsense_refcount);
+    }
 
 FREE_PMIC:
     LOG_DBG("FREE_PMIC");
@@ -3220,8 +3240,11 @@ static int sx9377_remove(struct i2c_client *client)
     device_unregister(self->class_dev);
     g_capsense_refcount--;
     if (g_capsense_class_ptr && g_capsense_refcount <= 0) {
+        LOG_INF("Refcount is 0, unregistering capsense class");
         class_unregister(g_capsense_class_ptr);
         g_capsense_class_ptr = NULL;
+    } else {
+        LOG_INF("Skipping class_unregister. class_ptr=%p, refcount=%d", g_capsense_class_ptr, g_capsense_refcount);
     }
 
     if (power_supply->cap_vdd_en) {
