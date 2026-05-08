@@ -6,6 +6,8 @@
 #define AW965XX_DRIVER_VERSION "v0.7.0"
 
 static struct aw_sar *g_p_sar = NULL;
+static struct aw_sar *g_sar_0 = NULL;
+static struct aw_sar *g_sar_1 = NULL;
 
 static void aw965xx_set_cs_as_irq(struct aw_sar *p_sar, int flag);
 
@@ -36,6 +38,10 @@ static int32_t aw965xx_load_reg_bin(struct aw_bin *aw_bin, void *load_bin_para)
 	aw_sar_i2c_write(p_sar->i2c, REG_ENABLE_RAM, RAM_ACCESS_DISABLE);
 	aw965xx_set_cs_as_irq(p_sar, aw965xx->irq_mux);
 
+	if(p_sar->dts_info.sar_num == 0)
+		g_sar_0 = p_sar;
+	else if(p_sar->dts_info.sar_num == 1)
+		g_sar_1 = p_sar;
 	return ret;
 }
 
@@ -442,6 +448,22 @@ static ssize_t name_show(struct device *dev,
 
 static DEVICE_ATTR_RO(name);
 
+static int32_t aw_sar_check_chip_status(struct aw_sar *p_sar)
+{
+	uint8_t cnt = 15;
+	uint32_t val = 0;
+
+	while(cnt > 0) {
+		aw_sar_i2c_read(p_sar->i2c, REG_PST, &val);
+		if(((val >> 24) & 0x3) == 0x3) {
+			return AW_OK;
+		}
+		msleep(10);
+		cnt --;
+	}
+	return -AW_ERR;
+}
+
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 6, 0))
 static ssize_t chip_id_show(struct device *dev,
 		struct device_attribute *attr,
@@ -475,6 +497,7 @@ static ssize_t reset_store(struct device *dev, struct device_attribute *attr, co
 #endif
 {
 	u32 temp = 0;
+	int32_t ret = 0;
 	struct aw965xx *aw965xx = dev_get_drvdata(dev);
 	struct aw_sar *p_sar = NULL;
 
@@ -490,31 +513,35 @@ static ssize_t reset_store(struct device *dev, struct device_attribute *attr, co
 		aw_sar_i2c_write_bits(p_sar->i2c, REG_SCANCTRL0, ~0xff00, 0xff00);
 	}
 
-	if (!strncmp(buf, "flip_near", 9)) {
-		AWLOGI(p_sar->dev, "capsense_reset_store msg:sar%d flip_near", p_sar->dts_info.sar_num);
-		if(p_sar->dts_info.sar_num == 0) {
-			aw_sar_i2c_write_bits(p_sar->i2c, REG_SCANCTRL0, ~0xff00, 0xBf00);
-		} else {
-			aw_sar_i2c_write_bits(p_sar->i2c, REG_SCANCTRL0, ~0xff00, 0xff00);
-		}
-	}
+	if (!strncmp(buf, "flip_near", 9)||!strncmp(buf, "flip_far", 8)) {
+		if(p_sar->dts_info.sar_num == 0 && g_sar_0 != NULL && g_sar_1 !=NULL) {
+			AWLOGD(p_sar->dev, "flip_near or flip_far cali");
+			aw_sar_i2c_write(g_sar_0->i2c, REG_CMD, AW965XX_SLEEP_MODE);
+			aw_sar_i2c_write(g_sar_1->i2c, REG_CMD, AW965XX_SLEEP_MODE);
+			ret = aw_sar_check_chip_status(g_sar_0);
+			if (ret != AW_OK) {
+				AWLOGE(g_sar_0->dev, "sar 0 sleep mode err, chip remain active");
+			}
+			ret = aw_sar_check_chip_status(g_sar_1);
+			if (ret != AW_OK) {
+				AWLOGE(g_sar_1->dev, "sar 1 sleep mode err, chip remain active");
+			}
+			aw_sar_i2c_write_bits(g_sar_0->i2c, REG_SCANCTRL0, ~0xff00, 0xBf00);
+			aw_sar_i2c_write_bits(g_sar_1->i2c, REG_SCANCTRL0, ~0xff00, 0xff00);
 
-	if (!strncmp(buf, "flip_far", 8)) {
-		AWLOGI(p_sar->dev, "capsense_reset_store msg: sar%d flip_far", p_sar->dts_info.sar_num);
-		if(p_sar->dts_info.sar_num == 0) {
-			aw_sar_i2c_write_bits(p_sar->i2c, REG_SCANCTRL0, ~0xff00, 0xBf00);
-		} else {
-			aw_sar_i2c_write_bits(p_sar->i2c, REG_SCANCTRL0, ~0xff00, 0xff00);
+			msleep(p_sar->dts_info.msleep_ms);
+			aw_sar_i2c_write(g_sar_0->i2c, REG_CMD, AW965XX_ACTIVE_MODE);
+			aw_sar_i2c_write(g_sar_1->i2c, REG_CMD, AW965XX_ACTIVE_MODE);
 		}
 	}
 
 	aw_sar_i2c_read(p_sar->i2c, REG_PST, &temp);
 	if (!strncmp(buf, "reset", 5) || !strncmp(buf, "1", 1)) {
 		AWLOGI(p_sar->dev, "capsense_reset_store msg: reset");
-		if (((temp >> 24) & 0x00000003) == 1) {
-			AWLOGE(p_sar->dev, "temp:0X%x", temp);
-			aw_sar_i2c_write_bits(p_sar->i2c, REG_SCANCTRL0, ~0xff, 0xff);
-		}
+		//if (((temp >> 24) & 0x00000003) == 1) {
+		AWLOGE(p_sar->dev, "temp:0X%x", temp);
+		//	aw_sar_i2c_write_bits(p_sar->i2c, REG_SCANCTRL0, ~0xff, 0xff);
+		//}
 	}
 
 	return count;

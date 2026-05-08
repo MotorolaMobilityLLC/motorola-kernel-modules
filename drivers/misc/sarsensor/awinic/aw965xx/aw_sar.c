@@ -245,6 +245,13 @@ int32_t aw_sar_parse_dts_comm(struct device *dev, struct device_node *np, struct
 		AWLOGE(dev, "multiple sar failed!");
 		return -AW_ERR;
 	}
+	p_dts_info->msleep_ms = 1000;
+	val = of_property_read_u32(np, "msleep-ms", &p_dts_info->msleep_ms);
+	AWLOGI(dev, "msleep_ms = %d", p_dts_info->msleep_ms);
+	if (val != 0) {
+		AWLOGE(dev, "get sar active time failed!");
+		return -AW_ERR;
+	}
 
 	p_dts_info->irq_gpio = of_get_named_gpio(np, "irq-gpio", 0);
 	if (p_dts_info->irq_gpio < 0) {

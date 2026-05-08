@@ -126,6 +126,7 @@ struct aw_channels_info {
 
 struct aw_sar_dts_info {
 	uint32_t sar_num;
+	uint32_t msleep_ms;
 	int32_t irq_gpio;
 	uint32_t channel_use_flag;
 	bool use_regulator_flag;

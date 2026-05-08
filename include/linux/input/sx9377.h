@@ -35,13 +35,14 @@ typedef enum{
 #define REG_DIF_PH0		0x8250
 #define REG_OFF_PH0		0x802C
 
-#define REG_DBG_SEL         0x8274
-#define REG_DLT_VAR         0x8284
-#define REG_RAW_DATA        0x8280
+#define REG_DBG_SEL         0x8294
+#define REG_DLT_VAR         0x82A4
+#define REG_RAW_DATA        0x82A0
 
 //=================================================================================================
 //Chip specific defination
 #define SMTC_SX937X
+#define SMTC_CHIP_ID 			0x9377
 #define NUM_PHASES              8
 #define SMTC_CHIP_NAME          "sx9377"
 #define SMTC_DRIVER_NAME        "smtc_sx9377"

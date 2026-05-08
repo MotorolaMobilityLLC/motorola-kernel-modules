@@ -74,6 +74,7 @@
 #define NUM_IRQ_BITS            8
 #define ESD_CHECK_INTERVAL_NOR  10  //seconds
 #define ESD_CHECK_INTERVAL_ERR  2   //seconds
+#define ESD_CHECK_INTERVAL_MAX  10*60   //seconds
 #define NUM_RETRY_ON_I2C_ERR    5   //times
 #define SLEEP_BETWEEN_RETRY     10  //seconds
 
@@ -168,10 +169,11 @@ typedef struct variables_s
     u16 reading_reg;
     int tcmd_read_flag; /* used for dump specified register*/
     u16 tcmd_read_reg; /* record reg address which want to read*/
+    int read_reg_addr; // for reading register at debug
+    u32 read_reg_val;
     u32 irq_mask;
     u32 phen_reg_val;
     int cfg_forete_detected;
-    bool esd_reinit_on;
 }variables_t, *variables_p;
 
 typedef struct power_supply_s
@@ -189,6 +191,16 @@ typedef struct debug_s
     bool log_hex_data;
     bool simulate_i2c_err;
 }debug_t, *debug_p;
+
+typedef struct esd_recovery_s
+{
+    bool reinit_on;
+    int check_interval;
+    int useful_update_idx;
+    u32 ph_useful[NUM_PHASES][ESD_FAIL_CHECK_TIMES];
+    int i2c_error_times;
+    struct delayed_work worker;
+}esd_recovery_t, *esd_recovery_p;
 
 typedef struct self_s
 {
@@ -208,25 +220,16 @@ typedef struct self_s
     variables_t variables;
     debug_t dbg_flag;
     moto_data_t moto_data;
+    esd_recovery_t esd;
     power_supply_t power_supply;
-    s8 main_map_ref[NUM_PHASES];
     /*Each bit represents whether its correspoding phase is used for(1) this runction or not(0)
     for example: main_phases=0x5=0b0101, means PHASE 2 and 0 are used as the main phase*/
     u16 main_phases;
     u16 ref_phases;
+    s8 main_map_ref[NUM_PHASES];
     phase_t phases[NUM_PHASES];
-    int register_read_addr;
-    u32 register_read_val;
 
     struct mutex phen_lock;
-
-#if CFG_ESD_RECOVERY
-    int esd_check_interval;
-    struct delayed_work esd_worker;
-    int useful_update_idx;
-    u32 ph_useful[NUM_PHASES][ESD_FAIL_CHECK_TIMES];
-    int i2c_error_times;
-#endif
 
     char irq_disabled;
     void (*irq_handler[NUM_IRQ_BITS])(struct self_s* self);
@@ -617,6 +620,49 @@ static int read_and_clear_irq(Self self, u32 *irq_src)
     return ret;
 }
 
+static int probe_i2c_addr(Self self, u32 *chip_id_out)
+{
+    int ret;
+    u32 chip_id;
+    u8 i2c_addr, idx;
+    struct i2c_client *i2c_client = self->client;
+    u8 all_addrs[3] = {0x20, 0x28, 0x2C};
+
+    for (idx=0; idx<3; idx++)
+    {
+        i2c_addr = all_addrs[idx];
+        i2c_client->addr = i2c_addr;
+        ret = smtc_i2c_read(self, REG_WHOAMI, &chip_id);
+        if (ret < 0){
+            LOG_INF("Failed to probe %s at i2c addr= 0x%X", SMTC_CHIP_NAME, i2c_addr);
+            continue;
+        }
+
+        chip_id = smtc_get_chip_id(chip_id);
+        if (chip_id != self->chip_id){
+            LOG_WRN("Read chip id= 0x%X doesn't equal the expected=0x%X at i2c addr= 0x%X",
+                chip_id, REG_WHOAMI, i2c_addr);
+            continue;
+        }
+
+        LOG_INF("Probed chip id=0x%X at i2c addr= 0x%X", chip_id, i2c_addr);
+        ret = smtc_i2c_write(self, REG_WHOAMI, 0xDE);
+        if (ret<0){
+            LOG_ERR("Failed to reset %s at i2c addr= 0x%X", SMTC_CHIP_NAME, i2c_addr);
+            continue;
+        }
+
+        LOG_INF("Probe sx%X at i2c addr= 0x%X", chip_id, i2c_addr);
+        if (chip_id_out != NULL){
+            *chip_id_out = chip_id;
+        }
+        return 0;
+    }
+
+    LOG_ERR("Failed to probe smtc %s on all addr={0x20, 0x28, 0x2C}", SMTC_CHIP_NAME);
+    return -EIO;
+}
+
 static int check_hardware(Self self)
 {
     int ret=0, retry=1;
@@ -626,7 +672,10 @@ RETRY:
     ret = smtc_i2c_read(self, REG_WHOAMI, &chip_id);
     if(ret < 0){
         LOG_ERR("Failed to read chip id. ret= %d.", ret);
-        return ret;
+        ret = probe_i2c_addr(self, &chip_id);
+        if (ret<0){
+            return ret;
+        }
     }
     LOG_INF("chip_id=0x%X", chip_id);
     chip_id = smtc_get_chip_id(chip_id);
@@ -962,6 +1011,11 @@ SUB_OUT:
 static int reset_and_init_chip_esd(Self self)
 {
     int ret = 0;
+#ifdef CONFIG_CAPSENSE_FLIP_CAL
+	int i;
+	u32 temp = 0;
+	moto_data_p moto_data = &self->moto_data;
+#endif
     LOG_INF("Enter");
 
     disable_irq(self->irq_id);
@@ -975,6 +1029,26 @@ static int reset_and_init_chip_esd(Self self)
     if(ret){goto SUB_OUT;}
 
 #ifdef CONFIG_CAPSENSE_FLIP_CAL
+	if (moto_data->phone_flip_update_regs) {
+		smtc_i2c_read(self, REG_PHEN, &temp);
+		temp &= 0x000000FF;
+
+		if (moto_data->phone_flip_state == moto_data->phone_flip_open_val) {
+			for (i = 0; i < moto_data->num_flip_open_regs; i++) {
+				if (moto_data->flip_open_regs[i].addr == REG_PHEN) {
+					moto_data->flip_open_regs[i].val &= 0xFFFFFF00;
+					moto_data->flip_open_regs[i].val |= temp;
+				}
+			}
+		} else {
+			for (i = 0; i < moto_data->num_flip_closed_regs; i++) {
+				if (moto_data->flip_close_regs[i].addr == REG_PHEN) {
+					moto_data->flip_close_regs[i].val &= 0xFFFFFF00;
+					moto_data->flip_close_regs[i].val |= temp;
+				}
+			}
+		}
+	}
     update_flip_regs(self, self->moto_data.phone_flip_state);
 #endif
 
@@ -1028,6 +1102,7 @@ static void smtc_log_dbg_data(Self self, int phid, PROX_STATUS state)
     phase_p phase;
     u32 use_hex, avg_hex, dif_hex, dlt_hex;
     s32 main_use, main_raw, avg, diff, ref_ph, ref_use, dlt_var;
+    u8 i2c_addr = self->client->addr;
 
     smtc_i2c_read(self, REG_RAW_DATA, &reg_val);
     main_raw = (s32)reg_val>>10;
@@ -1058,14 +1133,14 @@ static void smtc_log_dbg_data(Self self, int phid, PROX_STATUS state)
     }
 
     pr_info(
-    "%sSMTC_DBG PH=%d DIFF=%d PH%d_USE=%d RAW=%d USE=%d AVG=%d STATE=%d OFF=%d DLT=%d SMTC_END\n",
-    get_log_time(),
+    "%sSMTC_DBG_%X PH=%d DIFF=%d PH%d_USE=%d RAW=%d USE=%d AVG=%d STATE=%d OFF=%d DLT=%d SMTC_END\n",
+    get_log_time(), i2c_addr,
     phid, diff, ref_ph, ref_use, main_raw, main_use, avg, state, off, dlt_var);
 
     if (self->dbg_flag.log_hex_data){
         pr_info(
-        "%sSMTC_HEX PH=%d USE=0x%X AVG=0x%X DIF=0x%X DLT=0x%X SMTC_END\n",
-        get_log_time(),
+        "%sSMTC_HEX_%X PH=%d USE=0x%X AVG=0x%X DIF=0x%X DLT=0x%X SMTC_END\n",
+        get_log_time(), i2c_addr,
         phid, use_hex, avg_hex, dif_hex, dlt_hex);
     }
 }
@@ -1079,6 +1154,7 @@ static void log_raw_data(Self self)
     u32 reg_val, dbg_ph, dcap;
     s32 useful, average, diff, ref_ph, ref_use;
     PROX_STATUS ph_prox_state[NUM_PHASES];
+    u8 i2c_addr = self->client->addr;
 
     smtc_i2c_read(self, REG_PROX_STATUS, &reg_val);
     LOG_DBG("prox_state= 0x%X", reg_val);
@@ -1116,9 +1192,9 @@ static void log_raw_data(Self self)
         }
 
         pr_info(
-        "%sSMTC_DAT PH=%d DIFF=%d PH%d_USE=%d USE=%d AVG=%d STATE=%d OFF=%d CAP=%d SMTC_END\n",
-        get_log_time(),
-        phid, diff, ref_ph, ref_use, useful, average, state, offset, dcap);
+        "%sSMTC_DAT_%X PH=%d DIFF=%d PH%d_USE=%d USE=%d AVG=%d STATE=%d OFF=%d CAP=%d.%d SMTC_END\n",
+        get_log_time(), i2c_addr,
+        phid, diff, ref_ph, ref_use, useful, average, state, offset, dcap/100, dcap%100);
     }
 
     smtc_log_dbg_data(self, dbg_ph, ph_prox_state[dbg_ph]);
@@ -1132,10 +1208,10 @@ static int smtc_enable_phases(Self self, u32 phases)
     LOG_INF("phases=0x%X", phases);
 
 #if CFG_ESD_RECOVERY
-    if (self->variables.esd_reinit_on)
+    if (self->esd.reinit_on)
     {
-        cancel_delayed_work_sync(&self->esd_worker);
-        schedule_delayed_work(&self->esd_worker,
+        cancel_delayed_work_sync(&self->esd.worker);
+        schedule_delayed_work(&self->esd.worker,
             msecs_to_jiffies(ESD_CHECK_INTERVAL_NOR*1000));
     }
 #endif
@@ -1164,26 +1240,26 @@ static ssize_t api_name##_store(struct device *dev, \
 #if CFG_ESD_RECOVERY
 static void cfg_esd_recovery(Self self, bool enable)
 {
-    variables_p variables = &self->variables;
+    esd_recovery_p esd = &self->esd;
     if (enable)
     {
-        if (variables->esd_reinit_on){
+        if (esd->reinit_on){
             LOG_WRN("ESD recovery is already enabled");
         }else{
             LOG_INF("Enable ESD recovery");
-            variables->esd_reinit_on = true;
-            schedule_delayed_work(&self->esd_worker,
+            esd->reinit_on = true;
+            schedule_delayed_work(&esd->worker,
                 msecs_to_jiffies(ESD_CHECK_INTERVAL_NOR*1000));
         }
     }
     else
     {
-        if (!variables->esd_reinit_on){
+        if (!esd->reinit_on){
             LOG_WRN("ESD recovery is already disabled");
         }else{
             LOG_INF("Disable ESD recovery");
-            variables->esd_reinit_on = false;
-            cancel_delayed_work_sync(&self->esd_worker);
+            esd->reinit_on = false;
+            cancel_delayed_work_sync(&esd->worker);
         }
     }
 }
@@ -1623,27 +1699,31 @@ DEVICE_ATTR_STORE(tcmd_reg)
 DEVICE_ATTR_SHOW(register_read)
 {
     Self self = dev_get_drvdata(dev);
+    variables_p var = &self->variables;
     DEPRECATED_WRN(reg_read_show);
-    return sprintf(buf, "Register 0x%X=0x%08X\n", self->register_read_addr, self->register_read_val);
+    return sprintf(buf, "Register 0x%X=0x%08X\n", var->read_reg_addr, var->read_reg_val);
 }
 
 //=================================================================================================
 DEVICE_ATTR_STORE(register_read)
 {
-    int nirq_state = 0;
+    u32 nirq_state = 0;
     Self self = dev_get_drvdata(dev);
+    variables_p var = &self->variables;
+
     DEPRECATED_WRN("reg_read_store");
 
-    if (sscanf(buf, "%x", &self->register_read_addr) != 1)
+    if (sscanf(buf, "%x", &var->read_reg_addr) != 1)
     {
         LOG_ERR(" The number of data are wrong\n");
         return -EINVAL;
     }
 
-    smtc_i2c_read(self, self->register_read_addr, &self->register_read_val);
-    nirq_state = read_and_clear_irq(self, NULL);
+    smtc_i2c_read(self, var->read_reg_addr, &var->read_reg_val);
+    read_and_clear_irq(self, &nirq_state);
 
-    LOG_INF("Register 0x%X=0x%08X nirq_state(%d)\n", self->register_read_addr, self->register_read_val, nirq_state);
+    LOG_INF("Register 0x%X=0x%08X nirq_state(%d)",
+        var->read_reg_addr, var->read_reg_val, nirq_state);
     return count;
 }
 
@@ -1664,6 +1744,10 @@ DEVICE_ATTR_STORE(reset)
 {
     u32 phen = 0;
     Self self = dev_get_drvdata(dev);
+#ifdef CONFIG_CAPSENSE_FLIP_CAL
+    int i;
+    moto_data_p moto_data = &self->moto_data;
+#endif
 
     if (!count){
         LOG_ERR("Invalid count= %zu", count);
@@ -1678,6 +1762,53 @@ DEVICE_ATTR_STORE(reset)
             calibrate(self);
         }
     }
+    else if (!strncmp(buf, "cal", 3)) {
+        LOG_INF("capsense_reset_store msg: cal");
+        if (phen & 0xFF) {
+            LOG_INF("manual cailibrate");
+            calibrate(self);
+        }
+    }
+
+#ifdef CONFIG_CAPSENSE_FLIP_CAL
+    if (!strncmp(buf, "flip_near", 9)) {
+        LOG_INF("capsense_reset_store msg: flip_near");
+        if (self->esd.reinit_on) {
+            LOG_INF("flip state close");
+            moto_data->phone_flip_state = !moto_data->phone_flip_open_val;
+        }
+
+        phen &= 0x000000FF;
+        if (moto_data->phone_flip_update_regs) {
+            for (i = 0; i < moto_data->num_flip_closed_regs; i++) {
+                if (moto_data->flip_close_regs[i].addr == REG_PHEN) {
+                    moto_data->flip_close_regs[i].val &= 0xFFFFFF00;
+                    moto_data->flip_close_regs[i].val |= phen;
+                }
+            }
+        }
+        update_flip_regs(self, !moto_data->phone_flip_open_val);
+    }
+
+    if (!strncmp(buf, "flip_far", 8)) {
+        LOG_INF("capsense_reset_store msg: flip_far");
+        if (self->esd.reinit_on) {
+            LOG_INF("flip state open");
+            moto_data->phone_flip_state = moto_data->phone_flip_open_val;
+        }
+
+        phen &= 0x000000FF;
+        if (moto_data->phone_flip_update_regs) {
+            for (i = 0; i < moto_data->num_flip_open_regs; i++) {
+                if (moto_data->flip_open_regs[i].addr == REG_PHEN) {
+                    moto_data->flip_open_regs[i].val &= 0xFFFFFF00;
+                    moto_data->flip_open_regs[i].val |= phen;
+                }
+            }
+        }
+        update_flip_regs(self, moto_data->phone_flip_open_val);
+    }
+#endif
 
     return count;
 }
@@ -1802,12 +1933,11 @@ DEVICE_ATTR_STORE(manual_calibrate)
 //=================================================================================================
 DEVICE_ATTR_SHOW(fac_raw)
 {
-    u16 reg_addr;
+    u16 reg_addr = REG_DIF_PH0;
     u32 uData;
     int phid=0, count=0, ret=0;
     s32 diff;
     Self self = dev_get_drvdata(dev);
-    reg_addr = REG_DIF_PH0;
     u8 data[NUM_PHASES*4] = {0};
 
     for(phid =0; phid<8; phid++)
@@ -2436,7 +2566,7 @@ static int parse_dts(Self self)
     int ret;
     const char *reg_group_name;
     u32 dev_id;
-    variables_p variables = &self->variables;
+    esd_recovery_p esd = &self->esd;
     struct device_node *of_node = self->client->dev.of_node;
 
     if (of_node == NULL){
@@ -2466,8 +2596,8 @@ static int parse_dts(Self self)
     if (ret < 0){return ret;}
 #endif
 
-    variables->esd_reinit_on = of_property_read_bool(of_node, "esd-reinit-on");
-    LOG_DBG("cfg_esd_recovery= %d", variables->esd_reinit_on);
+    esd->reinit_on = of_property_read_bool(of_node, "esd-reinit-on");
+    LOG_DBG("cfg_esd_recovery= %d", esd->reinit_on);
 
     if(of_property_read_u32(of_node, "reg-ver", &self->reg_ver)){
         LOG_ERR("Failed to read reg-ver from dts.");
@@ -2529,39 +2659,39 @@ static int capsensor_set_enable(struct sensors_classdev *sensors_cdev,
     bool all_main_disabled = true;
     int phid = 0;
     u32 phen;
-        phase_p phase_c = container_of(sensors_cdev, phase_t, sensor_class);
-        Self self = phase_c->self;
+    phase_p phase = container_of(sensors_cdev, phase_t, sensor_class);
+    Self self = phase->self;
 
     for (phid = 0; phid < NUM_PHASES; phid++)
     {
-            if (&self->phases[phid] == phase_c) {
-                break;
-            }
+        if (&self->phases[phid] == phase) {
+            break;
         }
-        if (phid < NUM_PHASES) {
-            ret = smtc_i2c_read(self, REG_PHEN, &phen);
-            if (ret < 0){
-                LOG_ERR("Failed to read phase enable reg=0x%X, ret=%d", REG_PHEN, ret);
-                return -EIO;
-            }
+    }
+    if (phid < NUM_PHASES) {
+        ret = smtc_i2c_read(self, REG_PHEN, &phen);
+        if (ret < 0){
+            LOG_ERR("Failed to read phase enable reg=0x%X, ret=%d", REG_PHEN, ret);
+            return -EIO;
+        }
 
-            if (enable == 1) {
-                LOG_INF("enable cap sensor=%s phid=%d", sensors_cdev->name, phid);
-                phen |= 0x7F;
-                //enable a phase will trigger a auto compensation
-                //status will be updated by the compensation irq
-                smtc_enable_phases(self, phen);
-            }
-            else if (enable == 0) {
-                LOG_INF("disable cap sensor=%s phid=%d", sensors_cdev->name, phid);
-                phen &= ~(1<<phid);
-                smtc_enable_phases(self, phen);
-                    input_report_abs(phase_c->input, ABS_DISTANCE, -1);
-                    input_sync(phase_c->input);
-            } else {
-                LOG_ERR("Invalid command=%d", enable);
-                return -EINVAL;
-            }
+        if (enable == 1) {
+            LOG_INF("enable cap sensor=%s phid=%d", sensors_cdev->name, phid);
+            phen |= 0x7F;
+            //enable a phase will trigger a auto compensation
+            //status will be updated by the compensation irq
+            smtc_enable_phases(self, phen);
+        }
+        else if (enable == 0) {
+            LOG_INF("disable cap sensor=%s phid=%d", sensors_cdev->name, phid);
+            phen &= ~(1<<phid);
+            smtc_enable_phases(self, phen);
+                input_report_abs(phase->input, ABS_DISTANCE, -1);
+                input_sync(phase->input);
+        } else {
+            LOG_ERR("Invalid command=%d", enable);
+            return -EINVAL;
+        }
     }
 
     //if all chs disabled, then disable all. The main purpose is for disabling REF phase
@@ -2681,39 +2811,42 @@ static void vdd_power_off_on(Self self, bool on)
 static bool check_i2c_error(Self self)
 {
     //return true when an error has been detected and hanlded, else false
+    int ret;
     u32 irq_mask;
     power_supply_p power_supply = &self->power_supply;
+    esd_recovery_p esd = &self->esd;
 
     if (smtc_i2c_read(self, REG_IRQ_MASK, &irq_mask) < 0)
     {
         LOG_ERR("Failed to read I2C");
-        if (!power_supply->eldo_vdd_en)
-        {
-            LOG_ERR("I2C error can only be recovered by the controlable VDD");
-            if (self->esd_check_interval < 60*60){
-                LOG_DBG("Increace the check interval by %d seconds", ESD_CHECK_INTERVAL_NOR);
-                self->esd_check_interval += ESD_CHECK_INTERVAL_NOR;
-            }
-            return true;
-        }
-
-        if(++self->i2c_error_times < 2){
+        if(++self->esd.i2c_error_times < 2){
             LOG_DBG("Change the check interval to %d seconds", ESD_CHECK_INTERVAL_ERR);
-            self->esd_check_interval = ESD_CHECK_INTERVAL_ERR;
+            self->esd.check_interval = ESD_CHECK_INTERVAL_ERR;
             return true;
         }
 
-        //this error can only be recovered by power off/on
-        LOG_WRN("I2C error, power off/on SAR sensor");
-        vdd_power_off_on(self, false);
-        msleep(10);
-        vdd_power_off_on(self, true);
-        msleep(10);
+        if (power_supply->eldo_vdd_en){
+            LOG_WRN("I2C error, power off/on SAR sensor");
+            vdd_power_off_on(self, false);
+            msleep(50);
+            vdd_power_off_on(self, true);
+            msleep(50);
+        }else{
+            ret = probe_i2c_addr(self, NULL);
+            if (ret < 0){
+                if (self->esd.check_interval < ESD_CHECK_INTERVAL_MAX){
+                    LOG_DBG("Increace the check interval by %d seconds", ESD_CHECK_INTERVAL_NOR);
+                    self->esd.check_interval += ESD_CHECK_INTERVAL_NOR;
+                }
+                return true;
+            }
+            msleep(50);
+        }
 
         reset_and_init_chip_esd(self);
-        if (self->esd_check_interval < 60*60){
+        if (self->esd.check_interval < ESD_CHECK_INTERVAL_MAX){
             LOG_DBG("Increace the check interval by %d seconds", ESD_CHECK_INTERVAL_NOR);
-            self->esd_check_interval += ESD_CHECK_INTERVAL_NOR;
+            self->esd.check_interval += ESD_CHECK_INTERVAL_NOR;
         }
 
         return true;
@@ -2725,14 +2858,14 @@ static bool check_i2c_error(Self self)
         LOG_WRN("Register= 0x%X has been reset to default value=0x%X.", REG_IRQ_MASK, irq_mask);
         reset_and_init_chip_esd(self);
 
-        if (self->esd_check_interval < 60*60){
+        if (esd->check_interval < ESD_CHECK_INTERVAL_MAX){
             LOG_DBG("Increace the check interval by %d seconds", ESD_CHECK_INTERVAL_NOR);
-            self->esd_check_interval += ESD_CHECK_INTERVAL_NOR;
+            esd->check_interval += ESD_CHECK_INTERVAL_NOR;
         }
         return true;
     }
 
-    self->i2c_error_times = 0;
+    esd->i2c_error_times = 0;
     return false;
 }
 
@@ -2740,6 +2873,7 @@ static void smtc_esd_recover(Self self)
 {
     int phid=0, idx=0, num_same_val;
     u32 reg_val, phen, tmp_u32;
+    esd_recovery_p esd = &self->esd;
     LOG_DBG("Checking ESD failure");
 
     if (check_i2c_error(self)){
@@ -2752,10 +2886,10 @@ static void smtc_esd_recover(Self self)
     {
         if(phen & 1<<phid){
             smtc_i2c_read(self, REG_USE_PH0 + phid*4, &reg_val);
-            self->ph_useful[phid][self->useful_update_idx] = reg_val;
+            esd->ph_useful[phid][esd->useful_update_idx] = reg_val;
         }
     }
-    self->useful_update_idx = (self->useful_update_idx + 1) % ESD_FAIL_CHECK_TIMES;
+    esd->useful_update_idx = (esd->useful_update_idx + 1) % ESD_FAIL_CHECK_TIMES;
 
     //reset if any phase read the same value by ESD_FAIL_CHECK_TIMES
     for(phid=0; phid<NUM_PHASES; phid++)
@@ -2766,15 +2900,15 @@ static void smtc_esd_recover(Self self)
         {
             if (ESD_FAIL_CHECK_TIMES == 3){
                 LOG_DBG("ph%d useful=[0x%X, 0x%X, 0x%X]",
-                    phid, self->ph_useful[phid][0], self->ph_useful[phid][1], self->ph_useful[phid][2]);
+                    phid, esd->ph_useful[phid][0], esd->ph_useful[phid][1], esd->ph_useful[phid][2]);
             }else{
                 LOG_DBG("ph%d useful=[0x%X, 0x%X, 0x%X, ...]",
-                    phid, self->ph_useful[phid][0], self->ph_useful[phid][1], self->ph_useful[phid][2]);
+                    phid, esd->ph_useful[phid][0], esd->ph_useful[phid][1], esd->ph_useful[phid][2]);
              }
 
             for(idx=1; idx<ESD_FAIL_CHECK_TIMES; idx++)
             {
-                tmp_u32 = self->ph_useful[phid][ESD_FAIL_CHECK_TIMES-1];
+                tmp_u32 = esd->ph_useful[phid][ESD_FAIL_CHECK_TIMES-1];
                 if (tmp_u32 == SATURATED_USEFUL){
                     //Usually happend when gripping the antenna tightly
                     LOG_DBG("ph=%d useful=0x%X is saturated, skip checking this phase",
@@ -2787,14 +2921,14 @@ static void smtc_esd_recover(Self self)
                     break;
                 }
 
-                if(self->ph_useful[phid][idx-1] == self->ph_useful[phid][idx])
+                if(esd->ph_useful[phid][idx-1] == esd->ph_useful[phid][idx])
                 {
                     if (ESD_FAIL_CHECK_TIMES == 3){
                         LOG_INF("ph%d useful=[0x%X, 0x%X, 0x%X]",
-                            phid, self->ph_useful[phid][0], self->ph_useful[phid][1], self->ph_useful[phid][2]);
+                            phid, esd->ph_useful[phid][0], esd->ph_useful[phid][1], esd->ph_useful[phid][2]);
                     }else{
                         LOG_INF("ph%d useful=[0x%X, 0x%X, 0x%X, ...]",
-                            phid, self->ph_useful[phid][0], self->ph_useful[phid][1], self->ph_useful[phid][2]);
+                            phid, esd->ph_useful[phid][0], esd->ph_useful[phid][1], esd->ph_useful[phid][2]);
                     }
 
                     if(++num_same_val >= ESD_FAIL_CHECK_TIMES-1)
@@ -2803,7 +2937,7 @@ static void smtc_esd_recover(Self self)
                         reset_and_init_chip_esd(self);
 
                         LOG_DBG("Increace the check interval by %d seconds", ESD_CHECK_INTERVAL_NOR);
-                        self->esd_check_interval += ESD_CHECK_INTERVAL_NOR;
+                        esd->check_interval += ESD_CHECK_INTERVAL_NOR;
                         return;
                     }
                 }
@@ -2817,21 +2951,22 @@ static void smtc_esd_recover(Self self)
         self->irq_disabled = 0;
     }
 
-    self->esd_check_interval = ESD_CHECK_INTERVAL_NOR;
+    esd->check_interval = ESD_CHECK_INTERVAL_NOR;
     LOG_DBG("ESD check PASSED.");
 }
 
 static void esd_worker_func(struct work_struct *work)
 {
-    Self self = container_of(work, self_t, esd_worker.work);
+    esd_recovery_p esd = container_of(work, esd_recovery_t, worker.work);
+    Self self = container_of(esd, self_t, esd);
 
     LOG_DBG("Enter");
     smtc_esd_recover(self);
 
     LOG_DBG("The next check will be performed in %d seconds",
-        self->esd_check_interval);
-    schedule_delayed_work(&self->esd_worker,
-        msecs_to_jiffies(self->esd_check_interval*1000));
+        esd->check_interval);
+    schedule_delayed_work(&esd->worker,
+        msecs_to_jiffies(esd->check_interval*1000));
 }
 #endif //CFG_ESD_RECOVERY
 
@@ -2843,7 +2978,7 @@ static void init_variables(Self self)
     mutex_init(&self->phen_lock);
     self->irq_disabled = 0;
     self->dbg_flag.log_hex_data = false;
-    self->esd_check_interval = ESD_CHECK_INTERVAL_NOR;
+    self->esd.check_interval = ESD_CHECK_INTERVAL_NOR;
 
     memcpy(self->phases, smtc_phase_table_template, sizeof(self->phases));
     for (i = 0; i < NUM_PHASES; i++) {
@@ -3155,9 +3290,9 @@ static int sx9377_probe(struct i2c_client *client)
     }
     LOG_INF("request_threaded_irq= %d", self->irq_id);
 
-    INIT_DELAYED_WORK(&self->esd_worker, esd_worker_func);
-    if(self->variables.esd_reinit_on) {
-        schedule_delayed_work(&self->esd_worker,
+    INIT_DELAYED_WORK(&self->esd.worker, esd_worker_func);
+    if(self->esd.reinit_on) {
+        schedule_delayed_work(&self->esd.worker,
         msecs_to_jiffies(ESD_CHECK_INTERVAL_NOR*1000));
     }
 
@@ -3227,8 +3362,8 @@ static int sx9377_remove(struct i2c_client *client)
     smtc_i2c_write(self, REG_PHEN, 0x0);
     read_and_clear_irq(self, NULL);
 
-    if (self->variables.esd_reinit_on){
-        cancel_delayed_work_sync(&self->esd_worker);
+    if (self->esd.reinit_on){
+        cancel_delayed_work_sync(&self->esd.worker);
     }
 
 #ifdef CONFIG_CAPSENSE_USB_CAL
@@ -3274,9 +3409,9 @@ static int sx9377_suspend(struct device *dev)
 {
     Self self = dev_get_drvdata(dev);
 
-    if (self->variables.esd_reinit_on){
+    if (self->esd.reinit_on){
         //If we happen to reinitialize during suspend we might fail so wait for it to end
-        cancel_delayed_work_sync(&self->esd_worker);
+        cancel_delayed_work_sync(&self->esd.worker);
     }
 
     disable_irq(self->irq_id);
@@ -3296,8 +3431,8 @@ static int sx9377_resume(struct device *dev)
     enable_irq(self->irq_id);
     smtc_update_status(self);
 
-    if (self->variables.esd_reinit_on){
-        schedule_delayed_work(&self->esd_worker,
+    if (self->esd.reinit_on){
+        schedule_delayed_work(&self->esd.worker,
             msecs_to_jiffies(ESD_CHECK_INTERVAL_ERR*1000));
     }
 
