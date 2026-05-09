@@ -24,8 +24,12 @@
 #include "jiiov_netlink.h"
 // clang-format on
 
+#ifndef NETLINK_ANC
 #define NETLINK_ANC 30
+#endif
+#ifndef USER_PORT
 #define USER_PORT 100
+#endif
 
 static struct sock *gp_netlink_sock = NULL;
 extern struct net init_net;  // by default

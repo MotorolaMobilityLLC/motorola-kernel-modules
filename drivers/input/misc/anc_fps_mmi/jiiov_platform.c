@@ -55,7 +55,9 @@
 
 #ifdef ANC_SUPPORT_NAVIGATION_EVENT
 #include <linux/input.h>
+#ifndef ANC_INPUT_NAME
 #define ANC_INPUT_NAME "jiiov-keys"
+#endif
 #endif
 
 typedef enum {
@@ -104,8 +106,12 @@ typedef struct {
 #define ANC_IOC_SET_PRODUCT_ID _IOW(ANC_IOC_MAGIC, 18, ANC_SENSOR_PRODUCT_INFO)
 #define ANC_IOC_GET_IRQ_PIN_LEVEL _IOR(ANC_IOC_MAGIC, 19, uint8_t)
 
+#ifndef ANC_COMPATIBLE_SW_FP
 #define ANC_COMPATIBLE_SW_FP "jiiov,fingerprint"
+#endif
+#ifndef ANC_DEVICE_NAME
 #define ANC_DEVICE_NAME "jiiov_fp"
+#endif
 
 #ifdef SAMSUNG_PLATFORM
 enum anc_spi_speed {
