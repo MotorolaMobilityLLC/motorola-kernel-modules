@@ -223,6 +223,8 @@ struct mmi_glink_chip {
 	int			upper_limit_capacity;
 	int			lower_limit_capacity;
 
+	int                     shutdown_empty_vbat_mv;
+
 	struct wakeup_source	*mmi_hb_wake_source;
 	struct alarm		heartbeat_alarm;
 	int			heartbeat_interval;

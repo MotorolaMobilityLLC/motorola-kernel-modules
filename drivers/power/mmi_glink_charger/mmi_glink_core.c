@@ -814,6 +814,34 @@ static bool mmi_charger_is_charge_tapered(struct mmi_glink_chip *chip, int taper
 	return is_tapered;
 }
 
+static int mmi_get_bootarg_dt(char *key, char **value, char *prop, char *spl_flag);
+static int mmi_get_bootarg(char *key, char **value);
+static int mmi_get_hw_revision(struct mmi_glink_chip *chip, u16 *hw_rev)
+{
+        char *s = NULL;
+        char androidboot_hwrev_str[RADIO_MAX_LEN];
+        int ret;
+
+        if (mmi_get_bootarg("androidboot.hwrev=", &s) == 0) {
+                if (s != NULL) {
+                        strscpy(androidboot_hwrev_str, s, RADIO_MAX_LEN);
+                        ret = kstrtou16(androidboot_hwrev_str, 16, hw_rev);
+                        if (ret < 0) {
+                                mmi_info(chip, "kstrtou16 error: %d \n", ret);
+                                return -1;
+                        }
+                        mmi_info(chip, "HW revision: 0x%x\n", *hw_rev);
+                        return 0;
+                } else {
+                        mmi_err(chip, "Could not get HW  revision\n");
+                        return -1;
+                }
+        } else {
+                mmi_err(chip, "Could not get hwrev bootarg\n");
+                return -1;
+        }
+}
+
 static void mmi_update_charger_status(struct mmi_glink_chip *chip)
 {
 	enum charging_limit_modes charging_limit_modes;
@@ -828,6 +856,17 @@ static void mmi_update_charger_status(struct mmi_glink_chip *chip)
 	chrg_iterm_ma = batt_host->chrg_iterm_ma;
 	batt_mv = batt_info->batt_uv / 1000;
 
+	if (chip->shutdown_empty_vbat_mv > 0 && chip->shutdown_empty_vbat_mv >= batt_mv) {
+		u16 hw_rev = 0;
+		int rc = -1;
+		if ((rc = mmi_get_hw_revision(chip, &hw_rev)) == 0) {
+			if ( hw_rev == 0xA100 && (chip->factory_mode || chip->factory_version) && (!charger_info->chrg_present)) {
+				chip->empty_vbat_shutdown_triggered = true;
+			}
+		} else {
+			mmi_err(chip, "Fail to get HW revision\n");
+		}
+	}
 	if (chip->enable_charging_limit && chip->factory_version) {
 		charging_limit_modes = status->charging_limit_modes;
 		if ((charging_limit_modes != CHARGING_LIMIT_RUN)
@@ -1514,6 +1553,11 @@ static int mmi_parse_dt(struct mmi_glink_chip *chip)
 			chip->lower_limit_capacity = sku_lower_limit_capacity;
 		}
 	}
+
+	rc = of_property_read_u32(node, "mmi,shutdown-empty-vbat-mv",
+                                  &chip->shutdown_empty_vbat_mv);
+        if (rc)
+                chip->shutdown_empty_vbat_mv = 0;
 
 	rc = of_property_read_u32(node, "mmi,heartbeat-interval",
 				  &chip->heartbeat_interval);
