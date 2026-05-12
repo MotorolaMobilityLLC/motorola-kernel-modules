@@ -1586,11 +1586,19 @@ static int vl53lb_parse_dt(struct device *dev, struct vl53lb_drvdata *drvdata)
 		drvdata->dev_num = -1;
 	}
 
+#ifdef MOT_DRV_VL53LB_TIMING_DESIGN
+	usleep_range(3000, 4000);
+#endif
+
 	gpio_pwr = devm_gpiod_get_optional(dev, "pwr", GPIOD_OUT_HIGH);
 	if (IS_ERR(gpio_pwr))
 		dev_info(dev, "failed to get pwr (%ld)\n", PTR_ERR(gpio_pwr));
 	else if (!gpio_pwr)
 		dev_info(dev, "pwr is not configured\n");
+
+#ifdef MOT_DRV_VL53LB_TIMING_DESIGN
+	usleep_range(4000, 5000);
+#endif
 
 	drvdata->gpio_xshut = devm_gpiod_get_optional(dev, "xshut", GPIOD_OUT_HIGH);
 	if (IS_ERR(drvdata->gpio_xshut)) {
@@ -1599,6 +1607,10 @@ static int vl53lb_parse_dt(struct device *dev, struct vl53lb_drvdata *drvdata)
 	} else if (!drvdata->gpio_xshut) {
 		dev_info(dev, "xshut is not configured\n");
 	}
+
+#ifdef MOT_DRV_VL53LB_TIMING_DESIGN
+	usleep_range(3000, 4000);
+#endif
 
 	drvdata->gpio_sync = devm_gpiod_get_optional(dev, "sync", GPIOD_OUT_HIGH);
 	if (IS_ERR(drvdata->gpio_sync)) {
