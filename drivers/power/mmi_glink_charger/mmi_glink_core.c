@@ -860,7 +860,7 @@ static void mmi_update_charger_status(struct mmi_glink_chip *chip)
 		u16 hw_rev = 0;
 		int rc = -1;
 		if ((rc = mmi_get_hw_revision(chip, &hw_rev)) == 0) {
-			if ( hw_rev == 0xA100 && (chip->factory_mode || chip->factory_version) && (!charger_info->chrg_present)) {
+			if ( hw_rev == 0xA100 && (chip->factory_mode || chip->factory_version) && (!charger_info->chrg_present) && batt_mv > 2000) {
 				chip->empty_vbat_shutdown_triggered = true;
 			}
 		} else {
