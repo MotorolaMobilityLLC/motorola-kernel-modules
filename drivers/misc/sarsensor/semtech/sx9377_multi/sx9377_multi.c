@@ -1319,10 +1319,11 @@ DEVICE_ATTR_STORE(reg_read)
 //=================================================================================================
 DEVICE_ATTR_SHOW(fac_compensation)
 {
-    int i, count=0, ph, shift;
+    int ret, i, phid, count;
     u32 dcap, reg_val = 0;
-    u16 offset;
+    u16 offset, reg_addr;
     Self self = dev_get_drvdata(dev);
+    u8 phases_dcap[NUM_PHASES*4+2] = {0};
 
     for (i=0; i<60; i++)
     {
@@ -1335,23 +1336,30 @@ DEVICE_ATTR_SHOW(fac_compensation)
     }
 
     if (i==60){
-        count = sprintf(buf, "%s", "Compensation did not complete within 3 seconds.");
-        LOG_WRN("%s", buf);
-        return count;
+        LOG_ERR("Compensation did not complete within 3 seconds.");
+        return -EBUSY;
     }else{
-        LOG_INF("chip completed the compensation after waiting for %d ms", i*50);
+        LOG_DBG("chip completed the compensation after waiting for %d ms", i*50);
     }
 
-    for(ph =0; ph < NUM_PHASES; ph++)
-    {
-        shift = ph*4;
-        smtc_i2c_read(self, REG_OFF_PH0 + shift*OFFSET_PH_REG_SHIFT,  &reg_val);
+    for (phid = 0; phid < NUM_PHASES; phid++) {
+        reg_addr = REG_OFF_PH0 + phid*4*OFFSET_PH_REG_SHIFT;
+        ret = smtc_i2c_read(self, reg_addr,  &reg_val);
+        if (ret < 0){
+            return -EIO;
+        }
+        LOG_INF("sx9377 phid=%d, reg_addr:0x%x, val 0x%x", phid, reg_addr, reg_val);
+
         offset = (u16)(reg_val & OFFSET_VAL_MASK);
         dcap = off_to_dcap(offset);
-        count += sprintf(buf+count, "PH%d=%d dcap=%d, ", ph, offset, dcap);
+
+        phases_dcap[phid*2] = (dcap >> 8) &0xFF;
+        phases_dcap[phid*2+1] = dcap &0xFF;
+        LOG_INF("PH%d=[0x%02X, 0x%02X]", phid, phases_dcap[phid*2], phases_dcap[phid*2+1]);
     }
-    count += sprintf(buf+count, "\n");
-    LOG_INF("%s", buf);
+
+    count = sizeof(phases_dcap);
+    memcpy(buf, phases_dcap, count);
     return count;
 }
 //=================================================================================================
@@ -1809,7 +1817,7 @@ DEVICE_ATTR_SHOW(fac_raw)
             LOG_ERR("Failed to read reg=0x%X, ret=%d", reg_addr+phid*4, ret);
             return -EIO;
         }
-        LOG_INF("sx9377 phid=%d, reg_addr:0x%x", phid, reg_addr+phid*4);
+        LOG_INF("sx9377 phid=%d, reg_addr:0x%x, val 0x%x", phid, reg_addr+phid*4, uData);
         diff = (s32)uData>>10;
         data[4 * phid] = (u8)(diff >> 24);
         data[1 + 4 * phid] = (u8)(diff >> 16);
@@ -1821,8 +1829,9 @@ DEVICE_ATTR_SHOW(fac_raw)
                 (1+4*phid), data[1 + 4 * phid],
                 (2+4*phid), data[2 + 4 * phid],
                 (3+4*phid), data[3 + 4 * phid]);
-        count += snprintf(buf+count, PAGE_SIZE - count, "DIFF= %d\n", diff);
     }
+    count = sizeof(data);
+    memcpy(buf, data, count);
 
     return count;
 }
