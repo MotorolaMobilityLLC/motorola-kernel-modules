@@ -86,7 +86,7 @@ static void goodix_thp_esd_on(struct goodix_thp_core *core_data, bool on)
         if (on) {
                 schedule_delayed_work(&core_data->esd_work, GOODIX_ESD_CHECK_INTERVAL);
         } else {
-                cancel_delayed_work(&core_data->esd_work);
+                cancel_delayed_work_sync(&core_data->esd_work);
         }
 
         ts_info(core_data->ts_dev->dev, "ESD %s", on ? "on" : "off");
@@ -3157,6 +3157,7 @@ static int goodix_thp_probe(struct platform_device *pdev)
         //initialize pen action state
         core_data->pen_state = PEN_STATE_NONE;
         INIT_DELAYED_WORK(&core_data->post_resume_work, goodix_ts_mmi_post_resume);
+        goodix_thp_esd_init(core_data);
 
         /* get GPIO resource*/
         r = goodix_thp_gpio_setup(core_data);
@@ -3320,8 +3321,6 @@ static int goodix_thp_probe(struct platform_device *pdev)
             goto err_irq_setup;
         }
 #endif
-
-        goodix_thp_esd_init(core_data);
 
         return 0;
 
