@@ -1039,7 +1039,7 @@ static int gf_probe(struct platform_device *pdev)
 
 	status = request_threaded_irq(gf_dev->irq, NULL, gf_irq,
 			IRQF_TRIGGER_RISING | IRQF_ONESHOT,
-			"gf", gf_dev);
+			"goodix_fp", gf_dev);
 
 	if (status) {
 		pr_err("failed to request IRQ:%d\n", gf_dev->irq);
