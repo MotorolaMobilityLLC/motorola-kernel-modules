@@ -371,12 +371,16 @@ static int goodix_ts_mmi_methods_get_productinfo(struct device *dev, void *cdata
 	GET_GOODIX_DATA(dev);
 	tdev = core_data->ts_dev;
 
-	if (tdev->board_data.chip_type == CHIP_TYPE_9916)
+	if (strlen(tdev->board_data.specified_ic_name) > 0) {
+		strncpy(tdev->board_data.ic_name, tdev->board_data.specified_ic_name,
+			sizeof(tdev->board_data.ic_name));
+	} else if (tdev->board_data.chip_type == CHIP_TYPE_9916) {
 		strncpy(tdev->board_data.ic_name, "gt9916P", sizeof(tdev->board_data.ic_name));
-	else if (tdev->board_data.chip_type == CHIP_TYPE_9966)
+	} else if (tdev->board_data.chip_type == CHIP_TYPE_9966) {
 		strncpy(tdev->board_data.ic_name, "gt9966", sizeof(tdev->board_data.ic_name));
-	else if (tdev->board_data.chip_type == CHIP_TYPE_9615)
+	} else if (tdev->board_data.chip_type == CHIP_TYPE_9615) {
 		strncpy(tdev->board_data.ic_name, "gt9615", sizeof(tdev->board_data.ic_name));
+	}
 
 	return scnprintf(TO_CHARP(cdata), TS_MMI_MAX_VENDOR_LEN, "%s", tdev->board_data.ic_name);
 }

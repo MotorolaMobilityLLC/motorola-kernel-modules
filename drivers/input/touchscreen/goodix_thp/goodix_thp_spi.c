@@ -656,6 +656,18 @@ static int goodix_thp_parse_dt(struct device_node *node,
             board_data->resolution_boost = 1;
         }
 
+        memset(board_data->specified_ic_name, 0, sizeof(board_data->specified_ic_name));
+        r = of_property_read_string(node, "specified-chip-name", &name_tmp);
+        if (!r) {
+                ts_info(dev, "Specified chip name form dt: %s", name_tmp);
+                if (strlen(name_tmp) < sizeof(board_data->specified_ic_name))
+                        strncpy(board_data->specified_ic_name,
+                                name_tmp, sizeof(board_data->specified_ic_name));
+                else
+                        ts_info(dev, "invalid specified-chip-name name length: %ld > %ld",
+                                strlen(name_tmp),
+                                sizeof(board_data->specified_ic_name));
+        }
 
         return 0;
 }
