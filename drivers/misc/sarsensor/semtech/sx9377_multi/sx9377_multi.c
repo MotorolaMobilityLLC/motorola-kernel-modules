@@ -239,7 +239,8 @@ typedef struct self_s
 //=================================================================================================
 // Extra log time
 //=================================================================================================
-#define LOG_CHIP_NAME SMTC_CHIP_NAME "."
+#define LOG_CHIP_NAME SMTC_CHIP_NAME
+#define _I2C_ADDR (self && self->client) ? self->client->addr : 0
 
 #if CFG_EXTRA_LOG_TIME
 #define EXTRA_LOG_DATE_TIME 0
@@ -307,16 +308,16 @@ static char* get_log_time(void)
 }
 #endif //LINUX_VERSION_CODE < KERNEL_VERSION(6, 3, 0)
 
-#define LOG_DBG(fmt, args...)   pr_debug("%s" LOG_CHIP_NAME "%s(%d):" fmt "\n", get_log_time(), __func__, __LINE__, ##args)
-#define LOG_INF(fmt, args...)   pr_info ("%s" LOG_CHIP_NAME "%s(%d):" fmt "\n", get_log_time(), __func__, __LINE__, ##args)
-#define LOG_WRN(fmt, args...)   pr_warn ("%s" LOG_CHIP_NAME "%s(%d):" fmt "\n", get_log_time(), __func__, __LINE__, ##args)
-#define LOG_ERR(fmt, args...)   pr_err  ("%s" LOG_CHIP_NAME "%s(%d):" fmt "\n", get_log_time(), __func__, __LINE__, ##args)
+#define LOG_DBG(fmt, args...)   pr_debug("%s" LOG_CHIP_NAME"_%X " "%s(%d):" fmt "\n", get_log_time(), _I2C_ADDR, __func__, __LINE__, ##args)
+#define LOG_INF(fmt, args...)   pr_info ("%s" LOG_CHIP_NAME"_%X " "%s(%d):" fmt "\n", get_log_time(), _I2C_ADDR, __func__, __LINE__, ##args)
+#define LOG_WRN(fmt, args...)   pr_warn ("%s" LOG_CHIP_NAME"_%X " "%s(%d):" fmt "\n", get_log_time(), _I2C_ADDR, __func__, __LINE__, ##args)
+#define LOG_ERR(fmt, args...)   pr_err  ("%s" LOG_CHIP_NAME"_%X " "%s(%d):" fmt "\n", get_log_time(), _I2C_ADDR, __func__, __LINE__, ##args)
 
 #else //CFG_EXTRA_LOG_TIME
-#define LOG_DBG(fmt, args...)   pr_debug(LOG_CHIP_NAME "%s(%d):" fmt "\n", __func__, __LINE__, ##args)
-#define LOG_INF(fmt, args...)   pr_info (LOG_CHIP_NAME "%s(%d):" fmt "\n", __func__, __LINE__, ##args)
-#define LOG_WRN(fmt, args...)   pr_warn (LOG_CHIP_NAME "%s(%d):" fmt "\n", __func__, __LINE__, ##args)
-#define LOG_ERR(fmt, args...)   pr_err  (LOG_CHIP_NAME "%s(%d):" fmt "\n", __func__, __LINE__, ##args)
+#define LOG_DBG(fmt, args...)   pr_debug(LOG_CHIP_NAME"_%X " "%s(%d):" fmt "\n", _I2C_ADDR, __func__, __LINE__, ##args)
+#define LOG_INF(fmt, args...)   pr_info (LOG_CHIP_NAME"_%X " "%s(%d):" fmt "\n", _I2C_ADDR, __func__, __LINE__, ##args)
+#define LOG_WRN(fmt, args...)   pr_warn (LOG_CHIP_NAME"_%X " "%s(%d):" fmt "\n", _I2C_ADDR, __func__, __LINE__, ##args)
+#define LOG_ERR(fmt, args...)   pr_err  (LOG_CHIP_NAME"_%X " "%s(%d):" fmt "\n", _I2C_ADDR, __func__, __LINE__, ##args)
 #define get_log_time() ""
 #endif //CFG_EXTRA_LOG_TIME
 
@@ -576,7 +577,7 @@ static int calibrate(Self self)
 const char* const IRQ_SRC_NAME[] = {
     "", "", "", "Conv", "Comp", "Far", "Close", "Reset"};
 
-static void print_irq_src(int irq_src)
+static void print_irq_src(Self self, int irq_src)
 {
     int off;
     char msg_buf[64] = {0};
@@ -608,7 +609,7 @@ static int read_and_clear_irq(Self self, u32 *irq_src)
         if (reg_val == 1<<3){
             LOG_DBG("irq_src= 0x%X", reg_val);
         }else{
-            print_irq_src(reg_val);
+            print_irq_src(self, reg_val);
         }
 
         if (irq_src){
@@ -1063,7 +1064,7 @@ static u32 off_to_dcap(u16 offset)
 
     hig = (offset >> 7 & 0x7F) * 31000;
     low = (offset & 0x7F) * 540;
-    return (hig + low)/10000;
+    return (hig + low)/100;
 }
 
 static void get_prox_state(Self self, u32 prox_reg_val, PROX_STATUS ph_state[NUM_PHASES])
@@ -1134,7 +1135,7 @@ static void smtc_log_dbg_data(Self self, int phid, PROX_STATUS state)
 
     pr_info(
     "%sSMTC_DBG_%X PH=%d DIFF=%d PH%d_USE=%d RAW=%d USE=%d AVG=%d STATE=%d OFF=%d DLT=%d SMTC_END\n",
-    get_log_time(), i2c_addr,
+    get_log_time(), self->client->addr,
     phid, diff, ref_ph, ref_use, main_raw, main_use, avg, state, off, dlt_var);
 
     if (self->dbg_flag.log_hex_data){
@@ -1154,7 +1155,6 @@ static void log_raw_data(Self self)
     u32 reg_val, dbg_ph, dcap;
     s32 useful, average, diff, ref_ph, ref_use;
     PROX_STATUS ph_prox_state[NUM_PHASES];
-    u8 i2c_addr = self->client->addr;
 
     smtc_i2c_read(self, REG_PROX_STATUS, &reg_val);
     LOG_DBG("prox_state= 0x%X", reg_val);
@@ -1193,7 +1193,7 @@ static void log_raw_data(Self self)
 
         pr_info(
         "%sSMTC_DAT_%X PH=%d DIFF=%d PH%d_USE=%d USE=%d AVG=%d STATE=%d OFF=%d CAP=%d.%d SMTC_END\n",
-        get_log_time(), i2c_addr,
+        get_log_time(), self->client->addr,
         phid, diff, ref_ph, ref_use, useful, average, state, offset, dcap/100, dcap%100);
     }
 
@@ -1285,7 +1285,7 @@ DEVICE_ATTR_SHOW(raw_data)
         diff = (s32)uData>>10;
         smtc_i2c_read(self, REG_OFF_PH0 + phid*12, &uData);
         offset = (u16)(uData & 0x3FFF);
-        dcap = off_to_dcap(offset);
+        dcap = off_to_dcap(offset)/100;
 
         count += snprintf(buf+count, PAGE_SIZE - count,
         "PH= %d Useful= %d Average= %d DIFF= %d Offset= %d DCAP= %d\n",
@@ -1395,7 +1395,7 @@ DEVICE_ATTR_STORE(reg_read)
 //=================================================================================================
 DEVICE_ATTR_SHOW(fac_compensation)
 {
-    int ret, i, phid, count;
+    int ret, i, j, phid;
     u32 dcap, reg_val = 0;
     u16 offset, reg_addr;
     Self self = dev_get_drvdata(dev);
@@ -1424,19 +1424,22 @@ DEVICE_ATTR_SHOW(fac_compensation)
         if (ret < 0){
             return -EIO;
         }
-        LOG_INF("sx9377 phid=%d, reg_addr:0x%x, val 0x%x", phid, reg_addr, reg_val);
 
         offset = (u16)(reg_val & OFFSET_VAL_MASK);
         dcap = off_to_dcap(offset);
+        LOG_INF("convert chain: PH%d reg_val=0x%X--> offset=0x%X--> dcap=%d.%d--> report dcap-->%d",
+            phid, reg_val, offset, dcap/100, dcap%100, dcap/100);
+        dcap /= 100; //last two digits are decimal places
 
         phases_dcap[phid*2] = (dcap >> 8) &0xFF;
         phases_dcap[phid*2+1] = dcap &0xFF;
-        LOG_INF("PH%d=[0x%02X, 0x%02X]", phid, phases_dcap[phid*2], phases_dcap[phid*2+1]);
+        LOG_DBG("PH%d=[0x%02X, 0x%02X]", phid, phases_dcap[phid*2], phases_dcap[phid*2+1]);
     }
 
-    count = sizeof(phases_dcap);
-    memcpy(buf, phases_dcap, count);
-    return count;
+    for(j=0;j<sizeof(phases_dcap);j++){
+        buf[j] = phases_dcap[j];
+    }
+    return sizeof(phases_dcap);
 }
 //=================================================================================================
 DEVICE_ATTR_STORE(fac_cal)
@@ -1601,7 +1604,7 @@ DEVICE_ATTR_SHOW(registers)
 DEVICE_ATTR_SHOW(fac_irq_state)
 {
     Self self = dev_get_drvdata(dev);
-    LOG_DBG("Reading INT line state\n");
+    LOG_DBG("Reading INT line state");
     return sprintf(buf, "%d\n", gpiod_get_value(self->gpio));
 }
 
@@ -1637,7 +1640,7 @@ DEVICE_ATTR_SHOW(tcmd_reg)
         if (smtc_i2c_read(self, variables->tcmd_read_reg, p) < 0){
             return -1;
         }
-        LOG_DBG("read_reg = 0x%x val = 0x%x\n", variables->tcmd_read_reg, *p);
+        LOG_DBG("read_reg = 0x%x val = 0x%x", variables->tcmd_read_reg, *p);
         return 4;
     }
     return -1;
@@ -1715,7 +1718,7 @@ DEVICE_ATTR_STORE(register_read)
 
     if (sscanf(buf, "%x", &var->read_reg_addr) != 1)
     {
-        LOG_ERR(" The number of data are wrong\n");
+        LOG_ERR(" The number of data are wrong");
         return -EINVAL;
     }
 
@@ -1820,7 +1823,7 @@ DEVICE_ATTR_SHOW(reset)
     Self self = dev_get_drvdata(dev);
 
     DEPRECATED_WRN(calibrate_show);
-    LOG_DBG("Reading IRQSTAT_REG\n");
+    LOG_DBG("Reading IRQSTAT_REG");
     smtc_i2c_read(self,REG_IRQ_SRC,&reg_value);
     return sprintf(buf, "%d\n", reg_value);
 }
@@ -1848,7 +1851,7 @@ DEVICE_ATTR_SHOW(reg)
         if (smtc_i2c_read(self, variables->tcmd_read_reg, p) < 0){
             return -1;
         }
-        LOG_DBG("read_reg = 0x%x val = 0x%x\n", variables->tcmd_read_reg, *p);
+        LOG_DBG("read_reg = 0x%x val = 0x%x", variables->tcmd_read_reg, *p);
         return 4;
     }
     return -1;
@@ -1914,7 +1917,7 @@ DEVICE_ATTR_SHOW(manual_calibrate)
     Self self = dev_get_drvdata(dev);
 
     DEPRECATED_WRN(calibrate_show);
-    LOG_DBG("Reading IRQSTAT_REG\n");
+    LOG_DBG("Reading IRQSTAT_REG");
     smtc_i2c_read(self,REG_IRQ_SRC,&reg_value);
     return sprintf(buf, "%d\n", reg_value);
 }
@@ -1935,7 +1938,7 @@ DEVICE_ATTR_SHOW(fac_raw)
 {
     u16 reg_addr = REG_DIF_PH0;
     u32 uData;
-    int phid=0, count=0, ret=0;
+    int phid=0, ret=0, i=0;
     s32 diff;
     Self self = dev_get_drvdata(dev);
     u8 data[NUM_PHASES*4] = {0};
@@ -1947,7 +1950,7 @@ DEVICE_ATTR_SHOW(fac_raw)
             LOG_ERR("Failed to read reg=0x%X, ret=%d", reg_addr+phid*4, ret);
             return -EIO;
         }
-        LOG_INF("sx9377 phid=%d, reg_addr:0x%x, val 0x%x", phid, reg_addr+phid*4, uData);
+        LOG_INF("sx9377 phid=%d, reg_addr:0x%x", phid, reg_addr+phid*4);
         diff = (s32)uData>>10;
         data[4 * phid] = (u8)(diff >> 24);
         data[1 + 4 * phid] = (u8)(diff >> 16);
@@ -1960,10 +1963,11 @@ DEVICE_ATTR_SHOW(fac_raw)
                 (2+4*phid), data[2 + 4 * phid],
                 (3+4*phid), data[3 + 4 * phid]);
     }
-    count = sizeof(data);
-    memcpy(buf, data, count);
 
-    return count;
+    for(i=0;i<sizeof(data);i++){
+        buf[i] = data[i];
+    }
+    return sizeof(data);
 }
 
 //=================================================================================================
@@ -2003,11 +2007,11 @@ DEVICE_ATTR_STORE(fac_enable)
     }
 
     if ( !strncmp(buf, "1", 1)) {
-        LOG_INF("enable cap sensor\n");
+        LOG_INF("enable cap sensor");
         phen |= self->main_phases;
         smtc_enable_phases(self, phen);
     } else if ( !strncmp(buf, "0", 1)) {
-        LOG_INF("disnable cap sensor\n");
+        LOG_INF("disnable cap sensor");
         phen &= ~(self->main_phases);
         smtc_enable_phases(self, phen);
         for(phid = 0; phid < NUM_PHASES; phid++) {
@@ -2039,10 +2043,10 @@ DEVICE_ATTR_SHOW(fac_detect)
     }
     LOG_INF("Reading device id chip_id=%X", chip_id);
     if (((chip_id >> 12) & 0xFFF) == 0x937) {
-        LOG_INF("Detect ic sx937x\n");
+        LOG_INF("Detect ic sx937x");
         return snprintf(buf, PAGE_SIZE, "%d\n", 1);
     }else{
-        LOG_INF("Not found ic sx937x\n");
+        LOG_INF("Not found ic sx937x");
         return snprintf(buf, PAGE_SIZE, "%d\n", 0);
     }
 }
