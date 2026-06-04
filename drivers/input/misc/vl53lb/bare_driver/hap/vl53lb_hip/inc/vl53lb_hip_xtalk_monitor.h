@@ -8,9 +8,6 @@
 * Copyright (c) 2026 STMicroelectronics
 * All rights reserved.
 *
-* This software is licensed under terms that can be found in the LICENSE file
-* in the root directory of this software component.
-*
 *******************************************************************************/
 
 #ifndef __VL53LB_HIP_XTALK_MONITOR_H__
@@ -35,10 +32,18 @@ int32_t vl53lb_hip_xtalk_monitor_set_config(
 	struct  vl53lb_hap_algo_input  *pdevice,
 	struct  vl53lb_hip_xmon_algo   *palgo);
 
-int32_t vl53lb_hip_xtalk_monitor_calc_rate(
+int32_t vl53lb_hip_xtalk_monitor_start_rng_init(
+	struct  vl53lb_hap_algo_input  *pdevice,
+	struct  vl53lb_hip_xmon_algo   *palgo);
+
+int32_t vl53lb_hip_xtalk_monitor_main(
 	struct  vl53lb_hap_algo_input        *pdevice,
 	struct  vl53lb_hip_xmon_algo         *palgo,
 	struct  vl53lb_hap_hist_data         *phist);
+
+int32_t vl53lb_hip_xtalk_monitor_flag(
+	struct  vl53lb_hap_algo_input  *pdevice,
+	struct  vl53lb_hip_xmon_algo   *palgo);
 
 #ifdef __cplusplus
 }

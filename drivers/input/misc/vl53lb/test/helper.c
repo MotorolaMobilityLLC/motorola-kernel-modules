@@ -258,6 +258,16 @@ int vl53lb_get_uid(vl53lb_ctx_t *ctx)
 	return 0;
 }
 
+int vl53lb_set_suspend_power(vl53lb_ctx_t *ctx)
+{
+	int rc = ioctl(ctx->fd_dev, IOCTL_SET_SUSPEND_POWER, &ctx->suspend_power);
+	if (rc) {
+		DBG_ERR("failed to IOCTL_SET_SUSPEND_POWER : %s\n", strerror(errno));
+		return rc;
+	}
+	return 0;
+}
+
 int vl53lb_set_xtalk(vl53lb_ctx_t *ctx)
 {
 	int rc = ioctl(ctx->fd_dev, IOCTL_SET_XTALK, &ctx->xtalk_data);
@@ -346,8 +356,7 @@ int vl53lb_set_delay(vl53lb_ctx_t *ctx, int delay_ms)
 int vl53lb_reset_config(vl53lb_ctx_t *ctx)
 {
 	int rc;
-	struct vl53lb_param range_mode;
-	struct vl53lb_param detection;
+	struct vl53lb_param range_mode = { 0 };
 
 	/* the default continuous mode */
 	range_mode.id = RANGE_MODE;
@@ -355,14 +364,6 @@ int vl53lb_reset_config(vl53lb_ctx_t *ctx)
 	rc = vl53lb_set_param(ctx, &range_mode);
 	if (rc)
 		return rc;
-
-	/* disable threshold */
-	detection.id = DETECTION_THD;
-	detection.u.detection_thd.distance_check_mode = 0xFF;
-	rc = vl53lb_set_param(ctx, &detection);
-	if (rc)
-		return rc;
-
 	return 0;
 }
 

@@ -8,9 +8,6 @@
 * Copyright (c) 2026 STMicroelectronics
 * All rights reserved.
 *
-* This software is licensed under terms that can be found in the LICENSE file
-* in the root directory of this software component.
-*
 *******************************************************************************/
 
 #ifndef __VL53LB_XC1_STRUCTS_H__
@@ -82,6 +79,8 @@ struct vl53lb_xc1_mon_samples_t {
 	uint32_t   xtalk_mon_fractional_bits;
 
 	uint32_t   xtalk_mon_mcps_per_spad[VL53LB_DEF__XC1_MAX_SAMPLES];
+
+	uint32_t   xtalk_mon_mcps_per_spad_sigma[VL53LB_DEF__XC1_MAX_SAMPLES];
 };
 
 struct vl53lb_xc1_timing_t {
@@ -243,6 +242,8 @@ struct vl53lb_xc1_mon_char_t {
 	uint32_t   xtalk_mon_mcps_per_spad_max;
 
 	uint32_t   xtalk_mon_mcps_per_spad_stddev;
+
+	uint32_t   xtalk_mon_mcps_per_spad_sigma_mean;
 
 	uint32_t   xtalk_mon_fractional_bits;
 };

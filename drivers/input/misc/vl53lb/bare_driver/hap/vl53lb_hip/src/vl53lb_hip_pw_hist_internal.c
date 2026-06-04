@@ -8,15 +8,14 @@
 * Copyright (c) 2026 STMicroelectronics
 * All rights reserved.
 *
-* This software is licensed under terms that can be found in the LICENSE file
-* in the root directory of this software component.
-*
 *******************************************************************************/
 
 #include "vl53lb_hap_common_defs.h"
 #include "vl53lb_hap_common_luts.h"
+#include "vl53lb_hip_maths_defs.h"
 #include "vl53lb_hip_pw_hist_maths.h"
 #include "vl53lb_hip_pw_hist_internal.h"
+#include "vl53lb_hap_platform_log.h"
 
 void vl53lb_hip_pw_hist_init_input(
 	struct  vl53lb_hap_hist_pipe_cfg    *pcfg,
@@ -26,8 +25,10 @@ void vl53lb_hip_pw_hist_init_input(
 
 	if (phist->channel.hist__type == VL53LB_HIST_TYPE__RTN_ARRAY) {
 		palgo->ip.pw_hist_ctrl_xtalk_en = pcfg->xtalk_corr_mode.mode_en;
+		VL53LB_HAP_LOGD("RTN_ARRAY, xtalk correction enabled");
 	} else {
 		palgo->ip.pw_hist_ctrl_xtalk_en = 0U;
+		VL53LB_HAP_LOGD("not RTN_ARRAY, disabling xtalk correction");
 	}
 
 	palgo->ip.pw_hist_latency = (int32_t)pcfg->pw_hist_filter_half_width;
@@ -41,9 +42,11 @@ int32_t vl53lb_hip_pw_hist_bin_idx(
 
 	if (bin_idx < 0) {
 		bin_idx = 0;
+		VL53LB_HAP_LOGD("bin_idx < 0, setting to 0");
 	}
 	if (bin_idx > 255) {
 		bin_idx = 255;
+		VL53LB_HAP_LOGD("bin_idx > 255, setting to 255");
 	}
 
 	return bin_idx;
@@ -122,18 +125,26 @@ void vl53lb_hip_pw_hist_filter(
 
 			f = b + i;
 
-			if ((f < 0) || (f >= no_of_bins))  {
+			if ((f < 0) || (f >= no_of_bins)) {
 				bin_events = amb_events_per_bin;
-			} else if ((f < ws) || (f > we))  {
+				VL53LB_HAP_LOGD("using amb_events_per_bin");
+			} else if ((f < ws) || (f > we)) {
 				bin_events = amb_events_per_bin;
+				VL53LB_HAP_LOGD("bin outside window");
 			} else {
 				bin_events = phist->events.hist__bin_events[f];
+				VL53LB_HAP_LOGD("bin_events[%d] = %u",
+						f, bin_events);
 			}
 
 			if (i < 0) {
 				filter_sum += (int32_t)bin_events;
+				VL53LB_HAP_LOGD(
+					"adding bin_events to filter_sum");
 			} else {
 				filter_sum -= (int32_t)bin_events;
+				VL53LB_HAP_LOGD(
+					"subtract bin_events from filter_sum");
 			}
 		}
 
@@ -160,7 +171,8 @@ void vl53lb_hip_pw_hist_search(
 
 	for (b = ws; b <= we; b++) {
 
-		if (pdata->pw_hist_filtered[b] <= 0 && pdata->pw_hist_filtered[b + 1] > 0) {
+		if ((pdata->pw_hist_filtered[b] <= 0) &&
+				(pdata->pw_hist_filtered[b + 1] > 0)) {
 			prng->median_bin = (uint8_t)b;
 			prng->median_range_snr = (uint32_t)ptgt->corr.peak_snr;
 
@@ -201,25 +213,36 @@ void vl53lb_hip_pw_hist_events(
 		pdata->pw_hist_amb_events_frac +=
 			phist->amb.amb_events_per_bin_frac;
 
-		if (i < 0 || i >= no_of_bins) {
-			pevents->rng_events += phist->amb.amb_events_per_bin_int;
+		if ((i < 0) || (i >= no_of_bins)) {
+			pevents->rng_events +=
+				phist->amb.amb_events_per_bin_int;
+			VL53LB_HAP_LOGD("using amb_events_per_bin_int");
 		} else {
-			pevents->rng_events += phist->events.hist__bin_events[i];
+			pevents->rng_events +=
+				phist->events.hist__bin_events[i];
+			VL53LB_HAP_LOGD("adding hist__bin_events[%d] = %u",
+					i, phist->events.hist__bin_events[i]);
 		}
 
-		if (pxtalk != NULL && palgo->ip.pw_hist_ctrl_xtalk_en > 0) {
+		if ((pxtalk != NULL) && (palgo->ip.pw_hist_ctrl_xtalk_en > 0)) {
 			if ((i >= 0) && (i < no_of_bins)) {
-				pevents->xtalk_events += pxtalk->events.hist__bin_events[i];
+				pevents->xtalk_events +=
+					pxtalk->events.hist__bin_events[i];
+				VL53LB_HAP_LOGD(
+					"adding pxtalk hist__bin_events[%d] = %u",
+					i, pxtalk->events.hist__bin_events[i]);
 			}
 		}
 	}
 
-	pevents->amb_events =
-		(pdata->pw_hist_amb_events_frac >> VL53LB_DEF__HIP_AMB_EVENTS_PER_BIN__FRAC_BITS);
+	pevents->amb_events = pdata->pw_hist_amb_events_frac >>
+			VL53LB_DEF__HIP_AMB_EVENTS_PER_BIN__FRAC_BITS;
 
 	if (pevents->rng_events > pevents->amb_events) {
 		pevents->sig_events = pevents->rng_events - pevents->amb_events;
+		VL53LB_HAP_LOGD("sig_events = rng_events - amb_events");
 	} else {
 		pevents->sig_events = 0U;
+		VL53LB_HAP_LOGD("sig_events = 0");
 	}
 }

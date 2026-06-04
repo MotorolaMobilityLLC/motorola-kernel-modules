@@ -8,9 +8,6 @@
 * Copyright (c) 2026 STMicroelectronics
 * All rights reserved.
 *
-* This software is licensed under terms that can be found in the LICENSE file
-* in the root directory of this software component.
-*
 *******************************************************************************/
 
 #include "vl53lb_maths.h"
@@ -23,8 +20,10 @@
 #include "vl53lb_xc1_maths.h"
 #include "vl53lb_hap_platform_log.h"
 
-static const int32_t lut_lin_data[VL53LB_DEF__XC1_MATHS_LN_LUT_SIZE] = VL53LB_DEF__XC1_MATHS_LN_LUT_LIN_DATA;
-static const int32_t lut_log_data[VL53LB_DEF__XC1_MATHS_LN_LUT_SIZE] = VL53LB_DEF__XC1_MATHS_LN_LUT_LOG_DATA;
+static const int32_t lut_lin_data[VL53LB_DEF__XC1_MATHS_LN_LUT_SIZE] =
+	VL53LB_DEF__XC1_MATHS_LN_LUT_LIN_DATA;
+static const int32_t lut_log_data[VL53LB_DEF__XC1_MATHS_LN_LUT_SIZE] =
+	VL53LB_DEF__XC1_MATHS_LN_LUT_LOG_DATA;
 
 uint32_t vl53lb_xc1_maths_div_and_clip_u32(
 	uint32_t   ip_value,

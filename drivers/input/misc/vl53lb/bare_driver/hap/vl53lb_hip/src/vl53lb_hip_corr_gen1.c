@@ -8,9 +8,6 @@
 * Copyright (c) 2026 STMicroelectronics
 * All rights reserved.
 *
-* This software is licensed under terms that can be found in the LICENSE file
-* in the root directory of this software component.
-*
 *******************************************************************************/
 
 #include "vl53lb_hap_common_defs.h"
@@ -32,7 +29,7 @@ int32_t vl53lb_hip_corr_gen1_get_version(
 		struct vl53lb_version   *pversion)
 {
 
-	int32_t status = VL53LB_HAP_NO_ERR;
+	int32_t status = VL53LB_HIP_CORR1_NO_ERROR;
 
 	if (pversion == NULL) {
 		status = vl53lb_hap_error_handler(
@@ -55,7 +52,7 @@ int32_t vl53lb_hip_corr_gen1_set_defaults(
 	struct  vl53lb_hip_corr1_algo   *palgo)
 {
 
-	int32_t status = VL53LB_HAP_NO_ERR;
+	int32_t status = VL53LB_HIP_CORR1_NO_ERROR;
 
 	if (palgo == NULL) {
 		status = vl53lb_hap_error_handler(
@@ -87,7 +84,7 @@ int32_t vl53lb_hip_corr_gen1_start_rng_init(
 	struct  vl53lb_hip_corr1_work        *pwork)
 {
 
-	int32_t  status    = VL53LB_HAP_NO_ERR;
+	int32_t  status    = VL53LB_HIP_CORR1_NO_ERROR;
 
 	if (pdevice == NULL) {
 		status = vl53lb_hap_error_handler(
@@ -153,7 +150,7 @@ int32_t vl53lb_hip_corr_gen1_min_value(
 	struct  vl53lb_hip_corr1_work     *pwork)
 {
 
-	int32_t  status    = VL53LB_HAP_NO_ERR;
+	int32_t  status    = VL53LB_HIP_CORR1_NO_ERROR;
 	uint8_t  hist_type = VL53LB_HIST_TYPE__INVALID;
 	struct   vl53lb_hap_hist_pipe_cfg   *pcfg = NULL;
 	struct   vl53lb_hap_xmon_edge_data  *pedge = NULL;
@@ -261,7 +258,7 @@ int32_t vl53lb_hip_corr_gen1_xtalk_edge(
 	struct  vl53lb_hip_corr1_work     *pwork)
 {
 
-	int32_t  status   = VL53LB_HAP_NO_ERR;
+	int32_t  status   = VL53LB_HIP_CORR1_NO_ERROR;
 
 	struct vl53lb_hap_xmon_edge_data  *pedge = NULL;
 
@@ -339,7 +336,7 @@ int32_t vl53lb_hip_corr_gen1_peak_init(
 	struct  vl53lb_hip_corr1_work     *pwork)
 {
 
-	int32_t  status    = VL53LB_HAP_NO_ERR;
+	int32_t  status    = VL53LB_HIP_CORR1_NO_ERROR;
 	uint8_t  hist_type = VL53LB_HIST_TYPE__INVALID;
 	struct   vl53lb_hap_hist_pipe_cfg  *pcfg = NULL;
 
@@ -433,7 +430,7 @@ int32_t vl53lb_hip_corr_gen1_peak_finder(
 	struct  vl53lb_hap_rng_target_data *ptgt)
 {
 
-	int32_t  status = VL53LB_HAP_NO_ERR;
+	int32_t  status = VL53LB_HIP_CORR1_NO_ERROR;
 
 	if (pdevice == NULL) {
 		status = vl53lb_hap_error_handler(
@@ -488,7 +485,7 @@ int32_t vl53lb_hip_corr_gen1_peak_subtract(
 	struct  vl53lb_hip_corr1_work       *pwork)
 {
 
-	int32_t status = 0;
+	int32_t status = VL53LB_HIP_CORR1_NO_ERROR;
 	int32_t b = 0;
 	int32_t s = 0;
 	int32_t  delta = 0;
@@ -551,7 +548,8 @@ int32_t vl53lb_hip_corr_gen1_peak_subtract(
 	corr_no_of_bins = (int32_t)pwork->corr.no_of_bins;
 	delta = palgo->shape.peak_location - ptgt->corr.peak_location;
 
-	for (b = 0; ((b < corr_no_of_bins) && (b < (int32_t)VL53LB_DEF__HIP_HIST_MAX_BINS)); b++) {
+	for (b = 0; ((b < corr_no_of_bins) &&
+		(b < (int32_t)VL53LB_DEF__HIP_HIST_MAX_BINS)); b++) {
 
 		s = b + delta;
 
@@ -566,8 +564,7 @@ int32_t vl53lb_hip_corr_gen1_peak_subtract(
 			if (tmp64u0 > (uint64_t)VL53LB_DEF__HIP_CORR_OP_DATA_MAX) {
 				tmp64u0 = (uint64_t)VL53LB_DEF__HIP_CORR_OP_DATA_MAX;
 				VL53LB_HAP_LOGD(
-					"Clipped scaled shape to max value at index %d\n",
-					b);
+					"Clip shape to max at index %d\n", b);
 			}
 
 			tmp32u0 = (uint32_t)tmp64u0;
@@ -575,7 +572,7 @@ int32_t vl53lb_hip_corr_gen1_peak_subtract(
 			if (pwork->corr.data[b] > tmp32u0) {
 				pwork->corr.data[b] -= tmp32u0;
 				VL53LB_HAP_LOGD(
-					"Subtracted scaled shape from corr data at index %d\n",
+					"Subtracted shape from corr at index %d\n",
 					b);
 			} else {
 				pwork->corr.data[b] = 0U;
@@ -591,7 +588,7 @@ int32_t vl53lb_hip_corr_gen1_save_target(
 	struct  vl53lb_hap_algo_input       *pdevice)
 {
 
-	int32_t  status = 0;
+	int32_t  status = VL53LB_HIP_CORR1_NO_ERROR;
 	uint8_t  target_order = 0U;
 	struct   vl53lb_hap_rng_targets_data *ptgts = NULL;
 
@@ -623,6 +620,9 @@ int32_t vl53lb_hip_corr_gen1_save_target(
 		vl53lb_hip_corr1_save_target_closest_first_order(
 			pnew_tgt,
 			ptgts);
+
+		VL53LB_HAP_LOGD(
+			"Saved target in closest first order\n");
 
 	} else {
 

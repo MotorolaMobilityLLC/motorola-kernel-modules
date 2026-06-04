@@ -8,9 +8,6 @@
 * Copyright (c) 2026 STMicroelectronics
 * All rights reserved.
 *
-* This software is licensed under terms that can be found in the LICENSE file
-* in the root directory of this software component.
-*
 *******************************************************************************/
 
 #include "vl53lb_hap_platform_log.h"
@@ -282,6 +279,18 @@ void vl53lb_hip2_peak_rate(
 			pmeta->pk_duration_us,
 			(uint32_t)pcommon->rate_fractional_bits);
 
+	rate_mcps_per_spad =
+		vl53lb_hip_maths_rate_mcps_per_spad(
+			pdata->rate_mcps_uncomp,
+			(uint32_t)pchannel->hist__effective_spad_count);
+
+	if (rate_mcps_per_spad > VL53LB_DEF__HIP_24B_RATE_MCPS__MAX) {
+		rate_mcps_per_spad = VL53LB_DEF__HIP_24B_RATE_MCPS__MAX;
+		VL53LB_HAP_LOGD("Rate MCPS per SPAD above max, clamped to max\n");
+	}
+
+	pdata->rate_mcps_per_spad_uncomp = rate_mcps_per_spad;
+
 	rate_mcps =
 		VL53LB_MUL_32X32_32(
 			(uint32_t)pdata->rate_mcps_uncomp,
@@ -303,6 +312,8 @@ void vl53lb_hip2_peak_rate(
 		VL53LB_HAP_LOGD("Rate MCPS per SPAD above max, clamped to max\n");
 	}
 
+	ptgt->rate_uncomp.peak_rate_mcps_per_spad_uncomp =
+		pdata->rate_mcps_per_spad_uncomp;
 	ptgt->range.peak_rate_mcps_per_spad = rate_mcps_per_spad;
 }
 
@@ -339,17 +350,27 @@ uint32_t vl53lb_hip2_target_checker(
 	uint32_t  distance_valid = 0U;
 	uint32_t  thresh_valid = 0U;
 	uint32_t  is_valid = 0U;
-	uint32_t  value  = prng->peak_rate_mcps_per_spad;
-	uint32_t  thresh = pcfg->rate_mcps_per_spad_thresh;
+	uint32_t  value  = 0U;
+	uint32_t  thresh = 0U;
 
 	if ((prng->median_range_mm >= pcfg->distance_thresh_min) &&
 	    (prng->median_range_mm <= pcfg->distance_thresh_max)) {
 		distance_valid = 1U;
 	}
 
-	if (pcfg->type == VL53LB_HIP2_CHECKER_TYPE__SNR) {
+	switch (pcfg->type) {
+	case VL53LB_HIP2_CHECKER_TYPE__SNR:
 		value  = prng->median_range_snr;
 		thresh = pcfg->snr_thresh;
+		break;
+	case VL53LB_HIP2_CHECKER_TYPE__REFLECTANCE:
+		value  = prng->target_reflectance_pc;
+		thresh = pcfg->reflectance_pc_thresh;
+		break;
+	default:
+		value  = prng->peak_rate_mcps_per_spad;
+		thresh = pcfg->rate_mcps_per_spad_thresh;
+		break;
 	}
 
 	if (pcfg->mode == VL53LB_HIP2_CHECKER_MODE__LESS_THAN) {

@@ -8,9 +8,6 @@
 * Copyright (c) 2026 STMicroelectronics
 * All rights reserved.
 *
-* This software is licensed under terms that can be found in the LICENSE file
-* in the root directory of this software component.
-*
 *******************************************************************************/
 
 #include "vl53lb_hap_platform_log.h"
@@ -28,6 +25,7 @@
 #include "vl53lb_hip_corr_gen1.h"
 #include "vl53lb_hip_pw_hist.h"
 #include "vl53lb_hip_rng_sigma_est.h"
+#include "vl53lb_hip_reflectance_estimator.h"
 #include "vl53lb_xtalk_cal_gen1.h"
 
 #include "vl53lb_hip2_defs.h"
@@ -72,6 +70,28 @@ int32_t vl53lb_hip2_start_rng_init(
 			0U,
 			sizeof(struct vl53lb_hap_xtalk_shape_data));
 		palgo->shape.shape_no_of_bins = VL53LB_DEF__SHAPE_MAX_BINS;
+	}
+
+	status =
+		vl53lb_hip_xtalk_monitor_start_rng_init(
+			pdevice,
+			&(palgo->xmon));
+
+	if (status < VL53LB_HIP2_NO_ERROR) {
+		VL53LB_HAP_LOGD(
+			"vl53lb_hip_xtalk_monitor_start_rng_init() failed\n");
+		return status;
+	}
+
+	status =
+		vl53lb_hip_reflectance_estimator_start_rng_init(
+			pdevice,
+			&(palgo->refl_est));
+
+	if (status < VL53LB_HIP2_NO_ERROR) {
+		VL53LB_HAP_LOGD(
+			"vl53lb_hip_reflectance_estimator_start_rng_init() failed\n");
+		return status;
 	}
 
 	if (pcal == NULL) {
@@ -180,14 +200,25 @@ int32_t vl53lb_hip2_base(
 		}
 
 		status =
-			vl53lb_hip_xtalk_monitor_calc_rate(
+			vl53lb_hip_xtalk_monitor_main(
 				pdevice,
 				&(palgo->xmon),
 				phist);
 
 		if (status < VL53LB_HIP2_NO_ERROR) {
 			VL53LB_HAP_LOGD(
-				"vl53lb_hip_xtalk_monitor_calc_rate() failed\n");
+				"vl53lb_hip_xtalk_monitor_main() failed\n");
+			return status;
+		}
+
+		status =
+			vl53lb_hip_xtalk_monitor_flag(
+				pdevice,
+				&(palgo->xmon));
+
+		if (status < VL53LB_HIP2_NO_ERROR) {
+			VL53LB_HAP_LOGD(
+				"vl53lb_hip_xtalk_monitor_flag() failed\n");
 			return status;
 		}
 	}
@@ -298,6 +329,18 @@ int32_t vl53lb_hip2_base(
 					pmeta,
 					&(pdevice->results.ref_target),
 					ptarget);
+
+				status =
+					vl53lb_hip_reflectance_estimator_main(
+						pdevice,
+						&(palgo->refl_est),
+						ptarget);
+
+				if (status < VL53LB_HIP2_NO_ERROR) {
+					VL53LB_HAP_LOGD(
+						"vl53lb_hip_reflectance_estimator_main() failed\n");
+					return status;
+				}
 
 				vl53lb_hip2_target_status(
 					&(palgo->cfg.checkers),

@@ -8,9 +8,6 @@
 * Copyright (c) 2026 STMicroelectronics
 * All rights reserved.
 *
-* This software is licensed under terms that can be found in the LICENSE file
-* in the root directory of this software component.
-*
 *******************************************************************************/
 
 #include "vl53lb_host_algo_processing.h"
@@ -199,6 +196,9 @@ int32_t vl53lb_host_algo_processing_init(
 	}
 
 	pdev->results_filter = pdev->tap_algo_dev.pop_preset;
+
+	pdev->coverglass_transmission =
+		VL53LB_HOST_ALGO_PROCESSING_COVERGLASS_PRESET;
 
 	pdev->hap_init = 1U;
 
@@ -396,6 +396,9 @@ int32_t vl53lb_host_algo_processing_config_mapper(
 		vl53lb_hap_error_decode(status);
 		return status;
 	}
+
+	pdev->hip_algo_dev.refl_est.ip.coverglass_transmission =
+						pdev->coverglass_transmission;
 
 	_config_enables(&pdev->input.cfg);
 

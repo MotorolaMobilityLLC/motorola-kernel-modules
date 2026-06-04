@@ -8,13 +8,8 @@
 * Copyright (c) 2026 STMicroelectronics
 * All rights reserved.
 *
-* This software is licensed under terms that can be found in the LICENSE file
-* in the root directory of this software component.
-*
 *******************************************************************************/
 
-#include "vl53lb_maths.h"
-#include "vl53lb_maths_macros.h"
 #include "vl53lb_confidence_target_filter_errors.h"
 #include "vl53lb_confidence_target_filter_defs.h"
 #include "vl53lb_confidence_target_filter_internal.h"

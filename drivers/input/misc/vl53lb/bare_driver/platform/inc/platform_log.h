@@ -9,18 +9,14 @@
  * Copyright (c) 2026 STMicroelectronics.
  * All rights reserved.
  *
- * This software is licensed under terms that can be found in the LICENSE file
- * in the root directory of this software component.
- * If no LICENSE file comes with this software, it is provided AS-IS.
- *
  ******************************************************************************
  */
 
+/* Cauton log uses UART on H533, not possible along TinyRPC ! */
+/* #define VL53LB_LOG_ENABLE */
+
 #ifndef _PLATFORM_LOG_H_
 #define _PLATFORM_LOG_H_
-
-/* Cauton log uses UART on H533, not possible along TinyRPC ! */
-#define VL53LB_LOG_ENABLE
 
 #ifdef __cplusplus
 extern "C" {
@@ -38,13 +34,13 @@ extern "C" {
 static inline void VL53LB_trace_print_module_function(const char *fmt, ...)
 {
     va_list args;
-    struct va_format vaf;
+    char buf[256];
 
     va_start(args, fmt);
-    vaf.fmt = fmt;
-    vaf.va = &args;
-    pr_info(VL53LB_LOG_PREFIX "%pV", &vaf);
+    vscnprintf(buf, sizeof(buf), fmt, args);
     va_end(args);
+
+    pr_debug(VL53LB_LOG_PREFIX "%s", buf);
 }
 
 #define _LOG_TRACE_PRINT(fmt, ...) \

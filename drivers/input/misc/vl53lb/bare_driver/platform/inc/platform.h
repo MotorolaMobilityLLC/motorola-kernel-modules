@@ -9,10 +9,6 @@
  * Copyright (c) 2026 STMicroelectronics.
  * All rights reserved.
  *
- * This software is licensed under terms that can be found in the LICENSE file
- * in the root directory of this software component.
- * If no LICENSE file comes with this software, it is provided AS-IS.
- *
  ******************************************************************************
  */
 
@@ -44,7 +40,8 @@ typedef uint8_t vl53lb_error_t;
  * @return uint8_t : 0 if OK
  */
 
-uint8_t vl53lb_read(vl53lb_configuration_t *p_dev, uint16_t RegisterAdress, uint8_t *p_value, uint32_t size);
+uint8_t vl53lb_read(vl53lb_configuration_t *p_dev, uint16_t RegisterAdress, uint8_t *p_value,
+		    uint32_t size);
 
 /**
  * @brief Mandatory function used to write buffer of bytes.
@@ -55,7 +52,8 @@ uint8_t vl53lb_read(vl53lb_configuration_t *p_dev, uint16_t RegisterAdress, uint
  * @return uint8_t : 0 if OK
  */
 
-uint8_t vl53lb_write(vl53lb_configuration_t *p_dev, uint16_t RegisterAdress, uint8_t *p_value, uint32_t size);
+uint8_t vl53lb_write(vl53lb_configuration_t *p_dev, uint16_t RegisterAdress, uint8_t *p_value,
+		     uint32_t size);
 
 /**
  * @brief Mandatory function used to read one single byte.
@@ -147,19 +145,10 @@ uint8_t vl53lb_wait_us(vl53lb_configuration_t *p_dev, uint32_t delay_us);
 
 uint8_t vl53lb_write_gpio(vl53lb_configuration_t *p_dev, uint8_t num, uint8_t value);
 
-/**
- * @brief Mandatory function used to read a GPIO pin
- * @param p_dev : pointer to the device instance
- * @param num : GPIO number (seen from the platform, where the device's GPIO pin is connected)
- * @param p_value : Pointer of value to read.
- * @return uint8_t : 0 if OK
- */
-
-uint8_t vl53lb_read_gpio(vl53lb_configuration_t *p_dev, uint8_t num, uint8_t *p_value);
-
 uint8_t vl53lb_wait8_for(vl53lb_configuration_t *p_dev, uint16_t address, uint8_t value);
 
-uint8_t vl53lb_wait8_for_bitmask(vl53lb_configuration_t *p_dev, uint16_t address, uint8_t value, uint8_t mask);
+uint8_t vl53lb_wait8_for_bitmask(vl53lb_configuration_t *p_dev, uint16_t address, uint8_t value,
+				 uint8_t mask);
 
 /** @} VL53LB_Platform_group */
 

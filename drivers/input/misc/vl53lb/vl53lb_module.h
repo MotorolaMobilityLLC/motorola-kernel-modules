@@ -9,10 +9,6 @@
  * Copyright (c) 2026 STMicroelectronics.
  * All rights reserved.
  *
- * This software is licensed under terms that can be found in the LICENSE file
- * in the root directory of this software component.
- * If no LICENSE file comes with this software, it is provided AS-IS.
- *
  ******************************************************************************
  */
 
@@ -26,17 +22,46 @@
 #include "vl53lb_api.h"
 
 /**
+ * enum vl53lb_state - Internal driver state machine.
+ * @PROBE_STATE:   Driver has probed the device, but sensor initialization
+ *                 has not been completed yet.
+ * @INIT_STATE:    Sensor has been initialized and is ready to be configured
+ *                 or started.
+ * @RANGING_STATE: Sensor is actively performing ranging measurements.
+ * @STOP_STATE:    Sensor is initialized but ranging is currently stopped.
+ */
+enum vl53lb_state {
+	PROBE_STATE = 0,
+	INIT_STATE = 1,
+	RANGING_STATE = 2,
+	STOP_STATE = 3
+};
+
+/**
+ * enum vl53lb_suspend_power - Power mode used during runtime suspend.
+ * @ULP_MODE:        Ultra-low-power mode controlled through XSHUT.
+ * @RETENTION_MODE:  Retention mode controlled through SYNC/retention support.
+ * @SW_STDBY_MODE:   Software standby mode without dedicated external GPIO.
+ * @INVALID_PWR_MODE: Sentinel value used for validation.
+ */
+enum vl53lb_suspend_power {
+	ULP_MODE = 0,
+	RETENTION_MODE = 1,
+	SW_STDBY_MODE = 2,
+	INVALID_PWR_MODE = 3
+};
+
+/**
  * struct vl53lb_drvdata - Per-device driver context for VL53LB kernel module.
  * @client:        I2C client handle associated with this device.
  * @gpio_xshut:    Optional XSHUT (reset/power-down) GPIO descriptor.
  * @gpio_sync:     Optional SYNC GPIO descriptor.
  * @irq:           IRQ number for the sensor interrupt line; -1 if not used.
- * @is_ranging:    Flag indicating whether ranging is currently active.
  * @misc:          Misc device handle used to expose a /dev/vl53lb* node.
  * @input:         Input device handle used to report distance and metadata.
  * @dev_num:       Device number index used to build the misc device name.
  * @devname:       Misc device name buffer (e.g. "vl53lb0").
- * @sensor_uid:    The sensor Unique ID from nvm of VL53LB.
+ * @sensor_uid:    Unique sensor ID read from the VL53LB NVM.
  * @polling_time:  Polling period in ms; 0 means pure interrupt-driven mode.
  * @dwork:         Delayed work item for periodic data polling/processing.
  * @lock:          Mutex protecting shared driver state.
@@ -51,13 +76,14 @@
  * @range_data:    Last processed range result cached for user-space access.
  * @flush_todo:    Number of flush requests issued by the upper layers.
  * @flush_count:   Number of flush-complete events reported so far.
+ * @suspend_power: Power mode selected for runtime suspend transitions.
+ * @sensor_state:  Current internal sensor state tracked by the driver.
  */
 struct vl53lb_drvdata {
 	struct i2c_client *client;
 	struct gpio_desc *gpio_xshut;
 	struct gpio_desc *gpio_sync;
 	int irq;
-	bool is_ranging;
 	struct miscdevice misc;
 	struct input_dev *input;
 	int dev_num;
@@ -76,6 +102,8 @@ struct vl53lb_drvdata {
 	struct vl53lb_range_data range_data;
 	u32 flush_todo;
 	u32 flush_count;
+	enum vl53lb_suspend_power suspend_power;
+	enum vl53lb_state sensor_state;
 };
 
 #endif /* VL53LB_MODULE_H_ */

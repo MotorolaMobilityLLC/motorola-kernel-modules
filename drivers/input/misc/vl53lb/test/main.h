@@ -54,12 +54,18 @@ typedef struct {
 	uint8_t distance_mode;
 	uint8_t cal_mode;
 	uint64_t sensor_uid;
+	uint32_t suspend_power;
+	struct vl53lb_detection_thd detection_thd;
 } vl53lb_ctx_t;
 
+int example_get_uid(vl53lb_ctx_t *ctx);
+int example_set_suspend_power(vl53lb_ctx_t *ctx);
 int example_set_timing(vl53lb_ctx_t *ctx);
 int example_get_timing(vl53lb_ctx_t *ctx);
 int example_set_distance_mode(vl53lb_ctx_t *ctx);
 int example_get_distance_mode(vl53lb_ctx_t *ctx);
+int example_set_threshold(vl53lb_ctx_t *ctx);
+int example_get_threshold(vl53lb_ctx_t *ctx);
 int example_distance_threshold(vl53lb_ctx_t *ctx);
 int example_change_timing_runtime(vl53lb_ctx_t *ctx);
 int example_set_sampling_period(vl53lb_ctx_t *ctx);
@@ -72,6 +78,7 @@ int example_cal_json2bin(vl53lb_ctx_t *ctx);
 
 int vl53lb_sensor_init(vl53lb_ctx_t *ctx);
 int vl53lb_get_uid(vl53lb_ctx_t *ctx);
+int vl53lb_set_suspend_power(vl53lb_ctx_t *ctx);
 int vl53lb_set_xtalk(vl53lb_ctx_t *ctx);
 int read_input_event(vl53lb_ctx_t *ctx, struct vl53lb_range_data *range_data);
 int vl53lb_set_param(vl53lb_ctx_t *ctx, struct vl53lb_param *param);

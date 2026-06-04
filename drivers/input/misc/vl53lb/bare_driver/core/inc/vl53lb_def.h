@@ -1,13 +1,10 @@
-/**
+/******************************************************************************
+ * This file is part of VL53LB Core Driver
  *
- * Copyright (c) 2026 STMicroelectronics.
- * All rights reserved.
+ * Copyright (C) 2026, STMicroelectronics
+ * All Rights Reserved
  *
- * This software is licensed under terms that can be found in the LICENSE file
- * in the root directory of this software component.
- *
- ******************************************************************************
- */
+ *****************************************************************************/
 
 #ifndef VL53LB_DEF_H_
 #define VL53LB_DEF_H_
@@ -64,6 +61,7 @@ typedef uint32_t vl53lb_fix_point_16_16_t;
 typedef struct {
     uint8_t die_data[8];
     uint8_t die_data_read;
+    uint8_t is_running;
     uint8_t ranging_mode;
     uint8_t ranging_it; /* configuration status: 1 fires IT at each ranging else value is 0 */
     uint8_t start_stop_gpio_not_reg;

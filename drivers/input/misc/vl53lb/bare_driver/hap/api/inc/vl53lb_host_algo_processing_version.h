@@ -8,9 +8,6 @@
 * Copyright (c) 2026 STMicroelectronics
 * All rights reserved.
 *
-* This software is licensed under terms that can be found in the LICENSE file
-* in the root directory of this software component.
-*
 *******************************************************************************/
 
 #ifndef __VL53LB_HOST_ALGO_PROCESSING_VERSION_H__
@@ -23,10 +20,10 @@ extern "C"
 {
 #endif
 
-#define VL53LB_HOST_ALGO_PROCESSING_MAJOR 0
-#define VL53LB_HOST_ALGO_PROCESSING_MINOR 1
-#define VL53LB_HOST_ALGO_PROCESSING_BUILD 1
-#define VL53LB_HOST_ALGO_PROCESSING_REVISION 0
+#define VL53LB_HOST_ALGO_PROCESSING_MAJOR 2
+#define VL53LB_HOST_ALGO_PROCESSING_MINOR 2
+#define VL53LB_HOST_ALGO_PROCESSING_BUILD 0
+#define VL53LB_HOST_ALGO_PROCESSING_REVISION 1
 
 #ifdef __cplusplus
 }

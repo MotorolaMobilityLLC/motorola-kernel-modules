@@ -8,9 +8,6 @@
 * Copyright (c) 2026 STMicroelectronics
 * All rights reserved.
 *
-* This software is licensed under terms that can be found in the LICENSE file
-* in the root directory of this software component.
-*
 *******************************************************************************/
 
 #ifndef __VL53LB_XC1_DEFS_H__
@@ -129,13 +126,13 @@ extern "C" {
 	((uint32_t) 24U)
 
 #define VL53LB_DEF__XC1_CHAR_DATA_MONITOR_BUF_SZ \
-	((uint32_t) 28U)
+	((uint32_t) 32U)
 
 #define VL53LB_DEF__XC1_CHAR_DATA_SHAPE_BUF_SZ \
 	((uint32_t) 396U)
 
 #define VL53LB_DEF__XC1_CHAR_DATA_BUF_SZ \
-	((uint32_t) 448U)
+	((uint32_t) 452U)
 
 #define VL53LB_DEF__XC1_CHAR_DATA_RATE_SHAPE_BUF_SZ \
 	((uint32_t) 420U)

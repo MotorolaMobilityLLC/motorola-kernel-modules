@@ -8,9 +8,6 @@
 * Copyright (c) 2026 STMicroelectronics
 * All rights reserved.
 *
-* This software is licensed under terms that can be found in the LICENSE file
-* in the root directory of this software component.
-*
 *******************************************************************************/
 
 #ifndef __VL53LB_HAP_COMMON_LUTS_H__
@@ -103,6 +100,9 @@ extern "C" {
 #define VL53LB_TARGET_STATUS__INVALID_SNR_FAIL_GROUND_BOUNCE \
 	((uint32_t) 3U)
 
+#define VL53LB_TARGET_STATUS__INVALID_REFLECTANCE_FAIL \
+	((uint32_t) 4U)
+
 #define VL53LB_TARGET_STATUS__VALID \
 	((uint32_t) 5U)
 
@@ -121,8 +121,11 @@ extern "C" {
 #define VL53LB_TARGET_STATUS__VALID_XTALK \
 	((uint32_t) 20U)
 
+#define VL53LB_TARGET_STATUS__VALID_HIGH_REFLECTANCE \
+	((uint32_t) 21U)
+
 #define VL53LB_TARGET_NB_STATUS \
-	((uint32_t) 10U)
+	((uint32_t) 12U)
 #define VL53LB_HIP_CFG_MODE__DISABLED \
 	((uint8_t) 0U)
 #define VL53LB_HIP_CFG_MODE__ENABLED \

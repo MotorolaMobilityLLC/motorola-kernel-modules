@@ -9,10 +9,6 @@
  * Copyright (c) 2026 STMicroelectronics.
  * All rights reserved.
  *
- * This software is licensed under terms that can be found in the LICENSE file
- * in the root directory of this software component.
- * If no LICENSE file comes with this software, it is provided AS-IS.
- *
  ******************************************************************************
  */
 
@@ -24,6 +20,7 @@
 #include "vl53lb_xc1_errors.h"
 
 #define VL53LB_CFG_BLOCK_SIZE 193
+#define VL53LB_CAL_MAX_SAMPLES 102
 
 /**
  * @brief Pre-defined configuration profile for continuous LONG distance
@@ -36,8 +33,8 @@
 static uint8_t VL53LB_CFG_RNG_CONT_LONG_30HZ_28MS_DATA[] = {
 	0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
 	0x00, 0x3F, 0x03, 0xFF, 0x01, 0x03, 0x00, 0x0F, 0x00, 0x00, 0x06, 0x01, 0x02, 0x58, 0x00,
-	0x03, 0x00, 0x03, 0x01, 0x03, 0x01, 0x7F, 0x05, 0x00, 0x00, 0x1F, 0x7F, 0x1F, 0x00, 0x05,
-	0x00, 0x18, 0x00, 0x10, 0x00, 0x13, 0x0B, 0x0F, 0x02, 0x20, 0x20, 0x00, 0x00, 0x64, 0x00,
+	0x03, 0x00, 0x03, 0x01, 0x03, 0x01, 0x7F, 0x05, 0x00, 0x00, 0x1F, 0x7F, 0x1F, 0x00, 0x07,
+	0x00, 0x18, 0x00, 0x10, 0x00, 0x13, 0x0B, 0x0F, 0x01, 0x20, 0x20, 0x00, 0x00, 0x64, 0x00,
 	0x20, 0x00, 0x64, 0x00, 0x07, 0x03, 0x00, 0x02, 0x00, 0x04, 0x00, 0x04, 0x00, 0x04, 0x00,
 	0x02, 0x05, 0x1E, 0x04, 0x1D, 0x05, 0x04, 0x00, 0x1F, 0x00, 0x17, 0x00, 0x10, 0x0C, 0x01,
 	0xD6, 0x0F, 0x02, 0x00, 0x18, 0x00, 0x00, 0xF4, 0x00, 0x00, 0x00, 0x16, 0x01, 0x00, 0x00,
@@ -56,7 +53,7 @@ static uint8_t VL53LB_CFG_RNG_CONT_LONG_30HZ_28MS_DATA[] = {
 static uint8_t VL53LB_CFG_RNG_CONT_SHORT_30HZ_28MS_DATA[] = {
 	0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
 	0x00, 0x3F, 0x03, 0xFF, 0x01, 0x03, 0x00, 0x0F, 0x00, 0x00, 0x2A, 0x00, 0x02, 0x58, 0x00,
-	0x03, 0x00, 0x03, 0x01, 0x03, 0x01, 0x7F, 0x05, 0x00, 0x00, 0x1F, 0x7F, 0x1F, 0x00, 0x05,
+	0x03, 0x00, 0x03, 0x01, 0x03, 0x01, 0x7F, 0x05, 0x00, 0x00, 0x1F, 0x7F, 0x1F, 0x00, 0x07,
 	0x00, 0x18, 0x00, 0x10, 0x00, 0x13, 0x0B, 0x0F, 0x02, 0x20, 0x20, 0x00, 0x00, 0x64, 0x00,
 	0x20, 0x00, 0x64, 0x00, 0x07, 0x03, 0x00, 0x02, 0x00, 0x04, 0x00, 0x04, 0x00, 0x04, 0x00,
 	0x02, 0x05, 0x1E, 0x04, 0x1D, 0x05, 0x04, 0x00, 0x1F, 0x00, 0x17, 0x00, 0x10, 0x0C, 0x01,
@@ -76,7 +73,7 @@ static uint8_t VL53LB_CFG_RNG_CONT_SHORT_30HZ_28MS_DATA[] = {
 static uint8_t VL53LB_CFG_RNG_CONT_MEDIUM_30HZ_28MS_DATA[] = {
 	0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
 	0x00, 0x3F, 0x03, 0xFF, 0x01, 0x03, 0x00, 0x0F, 0x00, 0x00, 0x13, 0x00, 0x02, 0x58, 0x00,
-	0x03, 0x00, 0x03, 0x01, 0x03, 0x01, 0x7F, 0x05, 0x00, 0x00, 0x1F, 0x7F, 0x1F, 0x00, 0x05,
+	0x03, 0x00, 0x03, 0x01, 0x03, 0x01, 0x7F, 0x05, 0x00, 0x00, 0x1F, 0x7F, 0x1F, 0x00, 0x07,
 	0x00, 0x18, 0x00, 0x10, 0x00, 0x13, 0x0B, 0x0F, 0x02, 0x20, 0x20, 0x00, 0x00, 0x64, 0x00,
 	0x20, 0x00, 0x64, 0x00, 0x07, 0x03, 0x00, 0x02, 0x00, 0x04, 0x00, 0x04, 0x00, 0x04, 0x00,
 	0x02, 0x05, 0x1E, 0x04, 0x1D, 0x05, 0x04, 0x00, 0x1F, 0x00, 0x17, 0x00, 0x10, 0x0C, 0x01,
@@ -97,7 +94,7 @@ static uint8_t VL53LB_CFG_CAL_XTALK_LONG_30HZ_28MS_DATA[] = {
 	0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
 	0x00, 0x3F, 0x03, 0xFF, 0x01, 0x03, 0x00, 0x0F, 0x00, 0x00, 0x00, 0x01, 0x02, 0x58, 0x00,
 	0x03, 0x00, 0x03, 0x00, 0x03, 0x01, 0x7D, 0x07, 0x00, 0x00, 0x1F, 0x7F, 0x1F, 0x00, 0x00,
-	0x00, 0x18, 0x00, 0x10, 0x00, 0x13, 0x0B, 0x0F, 0x02, 0x20, 0x20, 0x00, 0x00, 0x64, 0x00,
+	0x00, 0x18, 0x00, 0x10, 0x00, 0x13, 0x0B, 0x0F, 0x01, 0x20, 0x20, 0x00, 0x00, 0x64, 0x00,
 	0x20, 0x00, 0x64, 0x00, 0x07, 0x03, 0x00, 0x02, 0x00, 0x04, 0x00, 0x04, 0x00, 0x04, 0x00,
 	0x02, 0x05, 0x1E, 0x04, 0x1D, 0x05, 0x04, 0x00, 0x1F, 0x00, 0x17, 0x00, 0x10, 0x0C, 0x00,
 	0xD6, 0x0F, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
@@ -237,6 +234,12 @@ VL53LB_Error VL53LB_SensorInit(struct VL53LB_Dev *dev)
 	if (ret != VL53LB_HAP_NO_ERR)
 		return ret;
 
+	/* Map NVM calibration data into HAP structures. */
+	ret = vl53lb_host_algo_processing_nvm_calibration_mapper(
+		&dev->hap_dev, (uint8_t *)&dev->nvm_cal, sizeof(dev->nvm_cal));
+	if (ret != VL53LB_HAP_NO_ERR)
+		return ret;
+
 	/* Reset range config. */
 	dev->range_config.range_mode = VL53LB_RANGING_MODE_INVALID;
 	dev->range_config.distance_mode = VL53LB_DISTANCE_MODE_INVALID;
@@ -325,7 +328,7 @@ VL53LB_Error VL53LB_CheckForDataReady(struct VL53LB_Dev *dev, uint8_t *p_is_data
 VL53LB_Error VL53LB_SetRangeConfig(struct VL53LB_Dev *dev, struct vl53lb_range_config *range_config)
 {
 	VL53LB_Error ret = VL53LB_ERR_NONE;
-	vl53lb_error_t ret_core = 0;
+	vl53lb_error_t ret_core = VL53LB_ERROR_NONE;
 	struct vl53lb_host_algo_processing_timing_dev timing = { 0 };
 	uint8_t *config_data;
 	uint8_t start_stop_gpio_not_reg = dev->init_param.start_stop_use_gpio_not_reg;
@@ -333,12 +336,10 @@ VL53LB_Error VL53LB_SetRangeConfig(struct VL53LB_Dev *dev, struct vl53lb_range_c
 	if (dev == NULL || range_config == NULL)
 		return core_err(VL53LB_ERROR_INVALID_ARGUMENT, 0);
 
-	/* If configuration is unchanged, skip reconfiguration. */
-	if (range_config->range_mode == dev->range_config.range_mode &&
-	    range_config->distance_mode == dev->range_config.distance_mode &&
-	    range_config->range_rate_hz == dev->range_config.range_rate_hz &&
-	    range_config->integration_time_us == dev->range_config.integration_time_us)
-		return ret;
+	/* Only support Continous and Autonomous mode */
+	if (range_config->range_mode != VL53LB_RANGING_MODE_CONTINUOUS &&
+	    range_config->range_mode != VL53LB_RANGING_MODE_AUTONOMOUS)
+		return core_err(VL53LB_ERROR_NOT_IMPLEMENTED, 1);
 
 	/* Load FW patch if range mode has changed. */
 	if (range_config->range_mode != dev->range_config.range_mode) {
@@ -346,89 +347,94 @@ VL53LB_Error VL53LB_SetRangeConfig(struct VL53LB_Dev *dev, struct vl53lb_range_c
 			ret_core =
 				vl53lb_load_fw_patch(&dev->core_dev, VL53LB_PATCH_DATA_ADDR,
 						     VL53LB_PATCH_DATA, sizeof(VL53LB_PATCH_DATA));
-			ret_core |=
+			if (ret_core != VL53LB_ERROR_NONE)
+				return core_err(ret_core, 2);
+
+			ret_core =
 				vl53lb_load_fw_patch(&dev->core_dev, VL53LB_PATCH_CODE_ADDR,
 						     VL53LB_PATCH_CODE, sizeof(VL53LB_PATCH_CODE));
-		} else if (range_config->range_mode == VL53LB_RANGING_MODE_AUTONOMOUS) {
+			if (ret_core != VL53LB_ERROR_NONE)
+				return core_err(ret_core, 3);
+
+		} else { /* VL53LB_RANGING_MODE_AUTONOMOUS */
 			ret_core = vl53lb_load_fw_patch(&dev->core_dev,
 							VL53LB_GO2_BUG_FIXES_PATCH_DATA_ADDR,
 							VL53LB_GO2_BUG_FIXES_PATCH_DATA,
 							sizeof(VL53LB_GO2_BUG_FIXES_PATCH_DATA));
-		} else {
-			return core_err(VL53LB_ERROR_NOT_IMPLEMENTED, 1);
-		}
-	}
-	if (ret_core != VL53LB_ERROR_NONE)
-		return core_err(ret_core, 2);
+			if (ret_core != VL53LB_ERROR_NONE)
+				return core_err(ret_core, 4);
 
-	/* Select configuration table by distance mode. */
-	if (range_config->is_cal) {
-		if (range_config->distance_mode == VL53LB_DISTANCE_MODE__LONG)
-			config_data = VL53LB_CFG_CAL_XTALK_LONG_30HZ_28MS_DATA;
-		else if (range_config->distance_mode == VL53LB_DISTANCE_MODE__SHORT)
-			config_data = VL53LB_CFG_CAL_XTALK_SHORT_30HZ_28MS_DATA;
-		else if (range_config->distance_mode == VL53LB_DISTANCE_MODE__MEDIUM)
-			config_data = VL53LB_CFG_CAL_XTALK_MEDIUM_30HZ_28MS_DATA;
-		else
-			return core_err(VL53LB_ERROR_INVALID_ARGUMENT, 3);
-	} else {
-		if (range_config->distance_mode == VL53LB_DISTANCE_MODE__LONG)
-			config_data = VL53LB_CFG_RNG_CONT_LONG_30HZ_28MS_DATA;
-		else if (range_config->distance_mode == VL53LB_DISTANCE_MODE__SHORT)
-			config_data = VL53LB_CFG_RNG_CONT_SHORT_30HZ_28MS_DATA;
-		else if (range_config->distance_mode == VL53LB_DISTANCE_MODE__MEDIUM)
-			config_data = VL53LB_CFG_RNG_CONT_MEDIUM_30HZ_28MS_DATA;
-		else
-			return core_err(VL53LB_ERROR_INVALID_ARGUMENT, 3);
-	}
-
-	/* Map NVM calibration data into HAP structures. */
-	ret = vl53lb_host_algo_processing_nvm_calibration_mapper(
-		&dev->hap_dev, (uint8_t *)&dev->nvm_cal, sizeof(dev->nvm_cal));
-	if (ret != VL53LB_HAP_NO_ERR)
-		return ret;
-
-	/* Map raw configuration into HAP structures. */
-	ret = vl53lb_host_algo_processing_config_mapper(&dev->hap_dev, config_data,
-							VL53LB_CFG_BLOCK_SIZE);
-	if (ret != VL53LB_HAP_NO_ERR)
-		return ret;
-
-	/* Apply crosstalk compensation if available for this distance mode. */
-	if (dev->is_xtalk[range_config->distance_mode]) {
-		ret = vl53lb_host_algo_processing_config_xtalk(
-			&dev->hap_dev, dev->xtalk_data[range_config->distance_mode],
-			VL53LB_DEF__XC1_CAL_DATA_BUF_SZ);
-		if (ret != VL53LB_HAP_NO_ERR)
-			return ret;
-	}
-
-	/* Update timing in HAP. */
-	timing.ranging_rate = range_config->range_rate_hz;
-	timing.integration_time = range_config->integration_time_us;
-	ret = vl53lb_host_algo_processing_timing(&dev->hap_dev, &timing);
-	if (ret != VL53LB_HAP_NO_ERR)
-		return ret;
-
-	/* Encode configuration back to binary format for the core driver. */
-	ret = vl53lb_host_algo_processing_config_encode(&dev->hap_dev, config_data,
-							VL53LB_CFG_BLOCK_SIZE);
-	if (ret != VL53LB_HAP_NO_ERR)
-		return ret;
-
-	/* Load configuration into the device. */
-	ret_core = vl53lb_load_config(&dev->core_dev, config_data, VL53LB_CFG_BLOCK_SIZE);
-	if (ret_core != VL53LB_ERROR_NONE)
-		return core_err(ret_core, 4);
-
-	/* Use gpio2 for autonomous mode. */
-	if (range_config->range_mode != dev->range_config.range_mode) {
-		if (range_config->range_mode == VL53LB_RANGING_MODE_AUTONOMOUS)
+			/* Use gpio2 for autonomous mode. */
 			start_stop_gpio_not_reg = 1;
+		}
+
 		ret_core = vl53lb_set_ranging_mode(&dev->core_dev, range_config->range_mode,
 						   start_stop_gpio_not_reg);
 		if (ret_core != VL53LB_ERROR_NONE)
 			return core_err(ret_core, 5);
+	}
+
+	/* Load configure if range configure has changed */
+	if (range_config->distance_mode != dev->range_config.distance_mode ||
+	    range_config->range_rate_hz != dev->range_config.range_rate_hz ||
+	    range_config->integration_time_us != dev->range_config.integration_time_us) {
+
+		/* Select configuration table by distance mode. */
+		if (range_config->is_cal) {
+			if (range_config->distance_mode == VL53LB_DISTANCE_MODE__LONG)
+				config_data = VL53LB_CFG_CAL_XTALK_LONG_30HZ_28MS_DATA;
+			else if (range_config->distance_mode == VL53LB_DISTANCE_MODE__SHORT)
+				config_data = VL53LB_CFG_CAL_XTALK_SHORT_30HZ_28MS_DATA;
+			else if (range_config->distance_mode == VL53LB_DISTANCE_MODE__MEDIUM)
+				config_data = VL53LB_CFG_CAL_XTALK_MEDIUM_30HZ_28MS_DATA;
+			else
+				return core_err(VL53LB_ERROR_INVALID_ARGUMENT, 3);
+		} else {
+			if (range_config->distance_mode == VL53LB_DISTANCE_MODE__LONG)
+				config_data = VL53LB_CFG_RNG_CONT_LONG_30HZ_28MS_DATA;
+			else if (range_config->distance_mode == VL53LB_DISTANCE_MODE__SHORT)
+				config_data = VL53LB_CFG_RNG_CONT_SHORT_30HZ_28MS_DATA;
+			else if (range_config->distance_mode == VL53LB_DISTANCE_MODE__MEDIUM)
+				config_data = VL53LB_CFG_RNG_CONT_MEDIUM_30HZ_28MS_DATA;
+			else
+				return core_err(VL53LB_ERROR_INVALID_ARGUMENT, 3);
+		}
+
+		/* Map raw configuration into HAP structures. */
+		ret = vl53lb_host_algo_processing_config_mapper(&dev->hap_dev, config_data,
+								VL53LB_CFG_BLOCK_SIZE);
+		if (ret != VL53LB_HAP_NO_ERR)
+			return ret;
+
+		/* Apply crosstalk compensation if available for this distance mode. */
+		if (dev->is_xtalk[range_config->distance_mode]) {
+			ret = vl53lb_host_algo_processing_config_xtalk(
+				&dev->hap_dev, dev->xtalk_data[range_config->distance_mode],
+				VL53LB_DEF__XC1_CAL_DATA_BUF_SZ);
+			if (ret != VL53LB_HAP_NO_ERR)
+				return ret;
+		}
+
+		/* Update timing in HAP. */
+		timing.ranging_rate = range_config->range_rate_hz;
+		timing.integration_time = range_config->integration_time_us;
+		ret = vl53lb_host_algo_processing_timing(&dev->hap_dev, &timing);
+		if (ret != VL53LB_HAP_NO_ERR)
+			return ret;
+
+		/* Encode configuration back to binary format for the core driver. */
+		ret = vl53lb_host_algo_processing_config_encode(&dev->hap_dev, config_data,
+								VL53LB_CFG_BLOCK_SIZE);
+		if (ret != VL53LB_HAP_NO_ERR)
+			return ret;
+
+		/* Load configuration into the device. */
+		ret_core = vl53lb_load_config(&dev->core_dev, config_data, VL53LB_CFG_BLOCK_SIZE);
+		if (ret_core != VL53LB_ERROR_NONE)
+			return core_err(ret_core, 4);
+
+		/* reset threshold */
+		memset(&dev->thresholds, 0, sizeof(dev->thresholds));
 	}
 
 	/* Cache current configuration in device context. */
@@ -482,9 +488,21 @@ VL53LB_Error VL53LB_SetDetectionThresholds(struct VL53LB_Dev *dev,
 
 	if (dev == NULL || p_thresholds == NULL)
 		return core_err(VL53LB_ERROR_INVALID_ARGUMENT, 0);
+	if (p_thresholds->notification_mode == dev->thresholds.notification_mode &&
+	    p_thresholds->threshold_distance_mode == dev->thresholds.threshold_distance_mode &&
+	    p_thresholds->threshold_no_distance == dev->thresholds.threshold_no_distance &&
+	    p_thresholds->threshold_distance_select == dev->thresholds.threshold_distance_select &&
+	    p_thresholds->threshold_distance_upper == dev->thresholds.threshold_distance_upper &&
+	    p_thresholds->threshold_distance_lower == dev->thresholds.threshold_distance_lower &&
+	    p_thresholds->threshold_pk_rate_upper == dev->thresholds.threshold_pk_rate_upper &&
+	    p_thresholds->threshold_pk_rate_lower == dev->thresholds.threshold_pk_rate_lower &&
+	    p_thresholds->threshold_snr_confidence_threshold ==
+		    dev->thresholds.threshold_snr_confidence_threshold)
+		return VL53LB_ERR_NONE;
 	ret_core = vl53lb_set_detection_thresholds(&dev->core_dev, p_thresholds);
 	if (ret_core != VL53LB_ERROR_NONE)
 		return core_err(ret_core, 1);
+	dev->thresholds = *p_thresholds;
 	return VL53LB_ERR_NONE;
 }
 
@@ -592,7 +610,6 @@ VL53LB_Error VL53LB_CalibrateXtalk(struct VL53LB_Dev *dev, uint8_t distance_mode
 	uint8_t value, index;
 	vl53lb_range_packet_t raw_data;
 	uint16_t raw_size;
-	int32_t max_call_count;
 	struct vl53lb_range_config range_config = { VL53LB_RANGING_MODE_CONTINUOUS, distance_mode,
 						    30, 28300, 1 };
 
@@ -616,7 +633,7 @@ VL53LB_Error VL53LB_CalibrateXtalk(struct VL53LB_Dev *dev, uint8_t distance_mode
 		return ret;
 
 	/* Disable existing xtalk during calibration. */
-	dev->is_xtalk[distance_mode] = false;
+	dev->is_xtalk[distance_mode] = 0;
 
 	/* Apply 28.3ms@30hz range configuration. */
 	ret = VL53LB_SetRangeConfig(dev, &range_config);
@@ -644,8 +661,6 @@ VL53LB_Error VL53LB_CalibrateXtalk(struct VL53LB_Dev *dev, uint8_t distance_mode
 	ret = VL53LB_StartRanging(dev);
 	if (ret != VL53LB_ERR_NONE)
 		return core_err(ret, 3);
-
-	max_call_count = dev->cal.min_valid_cal_samples + 2;
 
 	/* Main loop: collect and process range data. */
 	do {
@@ -677,7 +692,7 @@ VL53LB_Error VL53LB_CalibrateXtalk(struct VL53LB_Dev *dev, uint8_t distance_mode
 							      (uint8_t *)&raw_data, raw_size);
 		if (ret != VL53LB_HAP_NO_ERR)
 			goto FAIL_XTALK;
-	} while (dev->cal.cal_data.status.call_count < max_call_count);
+	} while (dev->cal.cal_data.status.call_count < VL53LB_CAL_MAX_SAMPLES);
 
 	/* Stop ranging after calibration completes. */
 	ret_core = vl53lb_stop_ranging(&dev->core_dev);
@@ -707,7 +722,8 @@ VL53LB_Error VL53LB_CalibrateXtalk(struct VL53LB_Dev *dev, uint8_t distance_mode
 		if (ret != VL53LB_HAP_NO_ERR)
 			return ret;
 	}
-
+	dev->is_xtalk[distance_mode] = 1;
+	dev->range_config.distance_mode = VL53LB_DISTANCE_MODE_INVALID;
 	return ret;
 
 FAIL_XTALK:
@@ -768,4 +784,60 @@ VL53LB_Error VL53LB_DecodeXtalkBuf(struct VL53LB_Dev *dev, uint8_t *cal_buf, uin
 							 &dev->cal.cal_data);
 	}
 	return ret;
+}
+
+/**
+ * @brief Put the VL53LB sensor into GO2 retention mode.
+ *
+ * This function switches the device into retention mode through the
+ * low-level utility layer. Retention mode preserves part of the device
+ * state while reducing power consumption compared with normal active mode.
+ *
+ * After entering retention, the cached @ref range_config.range_mode is
+ * invalidated so that the patch will be re-applied after exiting retention.
+ *
+ * @param dev  Pointer to device instance.
+ *
+ * @return
+ *  - VL53LB_ERR_NONE on success.
+ *  - Core error wrapped by @ref core_err() on failure.
+ */
+VL53LB_Error VL53LB_EnterRetention(struct VL53LB_Dev *dev)
+{
+	vl53lb_error_t ret_core;
+
+	if (dev == NULL)
+		return core_err(VL53LB_ERROR_INVALID_ARGUMENT, 0);
+
+	ret_core = vl53lb_llutils_enter_go2_retention(&dev->core_dev);
+	if (ret_core != VL53LB_ERROR_NONE)
+		return core_err(ret_core, 1);
+
+	dev->range_config.range_mode = VL53LB_RANGING_MODE_INVALID;
+	return VL53LB_ERR_NONE;
+}
+
+/**
+ * @brief Bring the VL53LB sensor out of GO2 retention mode.
+ *
+ * This function restores device accessibility after retention mode by
+ * calling the low-level retention-exit helper.
+ *
+ * @param dev  Pointer to device instance.
+ *
+ * @return
+ *  - VL53LB_ERR_NONE on success.
+ *  - Core error wrapped by @ref core_err() on failure.
+ */
+VL53LB_Error VL53LB_ExitRetention(struct VL53LB_Dev *dev)
+{
+	vl53lb_error_t ret_core;
+
+	if (dev == NULL)
+		return core_err(VL53LB_ERROR_INVALID_ARGUMENT, 0);
+
+	ret_core = vl53lb_llutils_exit_go2_rentention(&dev->core_dev);
+	if (ret_core != VL53LB_ERROR_NONE)
+		return core_err(ret_core, 1);
+	return VL53LB_ERR_NONE;
 }

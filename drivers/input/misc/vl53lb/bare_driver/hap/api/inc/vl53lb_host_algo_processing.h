@@ -8,9 +8,6 @@
 * Copyright (c) 2026 STMicroelectronics
 * All rights reserved.
 *
-* This software is licensed under terms that can be found in the LICENSE file
-* in the root directory of this software component.
-*
 *******************************************************************************/
 
 #ifndef __VL53LB_HOST_ALGO_PROCESSING_H__
@@ -31,17 +28,20 @@ extern "C"
 
 #define VL53LB_HOST_ALGO_PROCESSING_RANGE_SIZE ((int32_t) 585)
 
-#define VL53LB_HOST_ALGO_PROCESSING_FILTER_0 \
+#define VL53LB_HOST_ALGO_PROCESSING_RESULTS_FILTER_0 \
 		VL53LB_POPULATE_RESULTS_PRESET_ID_0
 
-#define VL53LB_HOST_ALGO_PROCESSING_FILTER_1 \
+#define VL53LB_HOST_ALGO_PROCESSING_RESULTS_FILTER_1 \
 		VL53LB_POPULATE_RESULTS_PRESET_ID_1
 
-#define VL53LB_HOST_ALGO_PROCESSING_FILTER_2 \
+#define VL53LB_HOST_ALGO_PROCESSING_RESULTS_FILTER_2 \
 		VL53LB_POPULATE_RESULTS_PRESET_ID_2
 
-#define VL53LB_HOST_ALGO_PROCESSING_FILTER_3 \
+#define VL53LB_HOST_ALGO_PROCESSING_RESULTS_FILTER_3 \
 		VL53LB_POPULATE_RESULTS_PRESET_ID_3
+
+#define VL53LB_HOST_ALGO_PROCESSING_COVERGLASS_PRESET \
+		((uint32_t) 0x1000U)
 
 int32_t vl53lb_host_algo_processing_version(
 		struct vl53lb_host_algo_processing_versions *pversion);

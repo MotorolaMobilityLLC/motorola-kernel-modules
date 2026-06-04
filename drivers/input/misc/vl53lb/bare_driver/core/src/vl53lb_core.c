@@ -1,13 +1,10 @@
-/**
+/******************************************************************************
+ * This file is part of VL53LB Core Driver
  *
- * Copyright (c) 2026 STMicroelectronics.
- * All rights reserved.
+ * Copyright (C) 2026, STMicroelectronics
+ * All Rights Reserved
  *
- * This software is licensed under terms that can be found in the LICENSE file
- * in the root directory of this software component.
- *
- ******************************************************************************
- */
+ *****************************************************************************/
 
 /**
  * @file  vl53lb_core.c
@@ -274,6 +271,7 @@ vl53lb_error_t vl53lb_init(vl53lb_configuration_t *p_dev, vl53lb_init_param_t *p
         status = VL53LB_ERROR_INVALID_ARGUMENT;
     } else {
         p_dev->data.cfg.die_data_read = 0;
+        p_dev->data.cfg.is_running = 0;
         p_dev->data.cfg.ranging_mode = VL53LB_RANGING_MODE_CONTINUOUS;
         p_dev->data.cfg.ranging_it = 0;
         p_dev->data.cfg.result_packet_enables = 0;
@@ -666,33 +664,40 @@ vl53lb_error_t vl53lb_start_ranging(vl53lb_configuration_t *p_dev) {
         status = VL53LB_ERROR_INVALID_ARGUMENT;
         _LOG_TRACE_PRINT("\nInvalid argument: p_dev is NULL\n\n");
     } else {
-        status = vl53lb_read8(p_dev, GO2HOST_STATUS__SYSTEM_STATUS, &val8);
-        if (status == VL53LB_ERROR_NONE) {
-            if ((val8 & 2U) == 2U) {
-                status = VL53LB_ERROR_HOST_NOT_SYNC;
-                _LOG_TRACE_PRINT("\nUnexpected mcu_mode_active bit set 0x%x\n\n", val8);
-            } else {
-                if (p_dev->data.cfg.start_stop_gpio_not_reg) {
-                    status = vl53lb_write_gpio(p_dev, 2, 0);
-                    if (status == VL53LB_ERROR_NONE) {
-                        status = vl53lb_write_gpio(p_dev, 2, 1);
-                    }
+        if (p_dev->data.cfg.is_running == 1U) {
+            status = VL53LB_ERROR_RANGING_ALREADY_STARTED;
+            _LOG_TRACE_PRINT("\nRanging is already started\n\n");
+        } else {
+            status = vl53lb_read8(p_dev, GO2HOST_STATUS__SYSTEM_STATUS, &val8);
+            if (status == VL53LB_ERROR_NONE) {
+                if ((val8 & 2U) == 2U) {
+                    status = VL53LB_ERROR_HOST_NOT_SYNC;
+                    _LOG_TRACE_PRINT("\nUnexpected mcu_mode_active bit set 0x%x\n\n", val8);
                 } else {
-                    status = vl53lb_write8(p_dev, GO2HOST_INT__RANGE_START_STOP, 0x1);
-                }
-                if (status == VL53LB_ERROR_NONE) {
-                    status = vl53lb_llutils_check_start_ranging(p_dev, &val8);
+                    if (p_dev->data.cfg.start_stop_gpio_not_reg) {
+                        status = vl53lb_write_gpio(p_dev, 2, 0);
+                        if (status == VL53LB_ERROR_NONE) {
+                            vl53lb_wait_us(p_dev, 100);
+                            status = vl53lb_write_gpio(p_dev, 2, 1);
+                        }
+                    } else {
+                        status = vl53lb_write8(p_dev, GO2HOST_INT__RANGE_START_STOP, 0x1);
+                    }
                     if (status == VL53LB_ERROR_NONE) {
-                        if (val8 == 0U) {
-                            status = VL53LB_ERROR_START_RANGING_FAILED;
-                            _LOG_TRACE_PRINT("\nStart Ranging failed\n\n");
+                        status = vl53lb_llutils_check_start_ranging(p_dev, &val8);
+                        if (status == VL53LB_ERROR_NONE) {
+                            if (val8 == 0U) {
+                                status = VL53LB_ERROR_START_RANGING_FAILED;
+                                _LOG_TRACE_PRINT("\nStart Ranging failed\n\n");
+                            } else {
+                                p_dev->data.cfg.is_running = 1;
+                            }
                         }
                     }
                 }
             }
         }
     }
-
     _LOG_FUNCTION_END(status);
 
     return status;
@@ -703,6 +708,8 @@ vl53lb_error_t vl53lb_stop_ranging(vl53lb_configuration_t *p_dev) {
     uint8_t val8;
     uint8_t loops = 0;
     uint16_t Value;
+    uint8_t data_status;
+    bool device_has_stopped = false;
 
     _LOG_FUNCTION_START("");
 
@@ -710,19 +717,26 @@ vl53lb_error_t vl53lb_stop_ranging(vl53lb_configuration_t *p_dev) {
         status = VL53LB_ERROR_INVALID_ARGUMENT;
         _LOG_TRACE_PRINT("\nInvalid argument: p_dev is NULL\n\n");
     } else {
-        if (p_dev->data.cfg.start_stop_gpio_not_reg) {
-            status = vl53lb_write_gpio(p_dev, 2, 0);
-            if (status == VL53LB_ERROR_NONE) {
-                status = vl53lb_write_gpio(p_dev, 2, 1);
-            }
+        if (p_dev->data.cfg.is_running == 0U) {
+            status = VL53LB_ERROR_RANGING_ALREADY_STOPPED;
+            _LOG_TRACE_PRINT("\nRanging is already stopped\n\n");
+
         } else {
-            status = vl53lb_write8(p_dev, GO2HOST_INT__RANGE_START_STOP, 0x1);
+            if (p_dev->data.cfg.start_stop_gpio_not_reg) {
+                status = vl53lb_write_gpio(p_dev, 2, 0);
+                if (status == VL53LB_ERROR_NONE) {
+                    vl53lb_wait_us(p_dev, 100);
+                    status = vl53lb_write_gpio(p_dev, 2, 1);
+                }
+            } else {
+                status = vl53lb_write8(p_dev, GO2HOST_INT__RANGE_START_STOP, 0x1);
+            }
         }
         if (status == VL53LB_ERROR_NONE) {
             do {
                 status = vl53lb_read8(p_dev, GO2HOST_STATUS__SYSTEM_STATUS, &val8);
                 if (status != VL53LB_ERROR_NONE) {
-                    vl53lb_wait_us(p_dev, 100);
+                    vl53lb_wait_us(p_dev, 1350);
                     loops++;
                 }
             } while ((status != VL53LB_ERROR_NONE) && (loops < 5U));
@@ -730,21 +744,30 @@ vl53lb_error_t vl53lb_stop_ranging(vl53lb_configuration_t *p_dev) {
                 status = VL53LB_ERROR_STOP_RANGING_FAILED;
                 _LOG_TRACE_PRINT("\nStop Ranging failed\n\n");
             } else {
-                if ((val8 & 2U) == 0U) {
+                if ((val8 & 2U) == 2U) {
                     status = vl53lb_read16(p_dev, p_dev->data.cfg.highest_address, &Value);
-                } else {
-                    status = vl53lb_read8(p_dev, GO1RSLRO_RNG_META_DATA__STATUS, &val8);
+                    if (status == VL53LB_ERROR_NONE) {
+                        status = vl53lb_read8(p_dev, GO2HOST_STATUS__SYSTEM_STATUS, &val8);
+                    }
                     if (status == VL53LB_ERROR_NONE) {
                         if ((val8 & 2U) == 2U) {
-                            status = VL53LB_ERROR_MCU_FLAG;
+                            status = VL53LB_ERROR_NEED_FOR_XSHUT_RESET;
+                        } else {
+                            device_has_stopped = true;
+                        }
+                    }
+                } else {
+                    device_has_stopped = true;
+                }
+                if (device_has_stopped) {
+                    status = vl53lb_read8(p_dev, GO1RSLRO_RNG_META_DATA__STATUS, &data_status);
+                    if (status == VL53LB_ERROR_NONE) {
+                        if ((data_status & 2U) == 2U) {
+                            status = VL53LB_ERROR_NEED_CYCLE_RETENTION;
                         } else {
                             status = vl53lb_read16(p_dev, p_dev->data.cfg.highest_address, &Value);
                             if (status == VL53LB_ERROR_NONE) {
-                                status = vl53lb_read8(p_dev, GO2HOST_STATUS__SYSTEM_STATUS, &val8);
-                            }
-                            if ((val8 & 2U) == 2U) {
-                                status = VL53LB_ERROR_HOST_NOT_SYNC;
-                                _LOG_TRACE_PRINT("\nUnexpected mcu_mode_active bit set 0x%x\n\n", val8);
+                                p_dev->data.cfg.is_running = 0;
                             }
                         }
                     }

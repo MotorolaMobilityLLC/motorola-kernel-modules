@@ -8,9 +8,6 @@
 * Copyright (c) 2026 STMicroelectronics
 * All rights reserved.
 *
-* This software is licensed under terms that can be found in the LICENSE file
-* in the root directory of this software component.
-*
 *******************************************************************************/
 
 #include "vl53lb_maths.h"
@@ -199,7 +196,7 @@ int32_t vl53lb_xc1_check_input(
 	palgo_cfg = &(palgo->cfg);
 
 	if ((palgo_cfg->cfg__mode == 0U) ||
-			(palgo_cfg->cfg__mode > VL53LB_XTALK_CAL_MODE__RATE_AND_SHAPE)) {
+	    (palgo_cfg->cfg__mode > VL53LB_XTALK_CAL_MODE__RATE_AND_SHAPE)) {
 		status = vl53lb_hap_error_handler(
 			(uint8_t)VL53LB_XTALK_CAL_GEN1_ID,
 			(uint8_t)VL53LB_XC1_FUNC_ID__CHECK_INPUT,
@@ -232,13 +229,16 @@ void vl53lb_xc1_update_monitor_samples(
 	pdata->cal_select = cal_select;
 	pdata->xtalk_mon_fractional_bits = pxmon->xtalk_rate_fractional_bits;
 
-	if (pxmon->xtalk_monitor_location != VL53LB_DEF__HIP_INVALID_BIN_LOCATION) {
+	if (pxmon->xtalk_monitor_location !=
+				VL53LB_DEF__HIP_INVALID_BIN_LOCATION) {
 
 		idx = pdata->no_of_samples;
 
 		if (idx < VL53LB_DEF__XC1_MAX_SAMPLES) {
 			pdata->xtalk_mon_mcps_per_spad[idx] =
 				pxmon->xtalk_monitor_mcps_per_spad;
+			pdata->xtalk_mon_mcps_per_spad_sigma[idx] =
+				pxmon->xtalk_monitor_mcps_per_spad_sigma;
 			pdata->no_of_samples++;
 		}
 	}
@@ -258,13 +258,16 @@ int32_t vl53lb_xc1_calc_monitor_stats(
 
 	uint32_t i     = 0U;
 	uint32_t rate  = 0U;
-	uint32_t min   = 0U;
-	uint32_t mean  = 0U;
-	uint32_t max   = 0U;
-	uint32_t delta = 0U;
+	uint32_t rate_min  = 0U;
+	uint32_t rate_mean = 0U;
+	uint32_t rate_max  = 0U;
+	uint32_t delta     = 0U;
 
-	uint64_t sum   = 0U;
-	uint64_t var   = 0U;
+	uint64_t rate_sum  = 0U;
+	uint64_t rate_var  = 0U;
+
+	uint64_t sigma_sum  = 0U;
+	uint32_t sigma_mean = 0U;
 
 	if (no_of_samples < 2U) {
 
@@ -289,55 +292,63 @@ int32_t vl53lb_xc1_calc_monitor_stats(
 	pstats->no_of_samples = no_of_samples;
 	pstats->xtalk_mon_fractional_bits = pdata->xtalk_mon_fractional_bits;
 
-	sum = 0U;
+	rate_sum = 0U;
 
 	for (i = 0U; i < no_of_samples; i++) {
 
 		rate = pdata->xtalk_mon_mcps_per_spad[i];
-		if (i == 0U || rate < min) {
-			min = rate;
-			VL53LB_HAP_LOGD("New Min %u\n", min);
+		if (i == 0U || rate < rate_min) {
+			rate_min = rate;
+			VL53LB_HAP_LOGD("New Min %u\n", rate_min);
 		}
-		if (i == 0U || rate > max) {
-			max = rate;
-			VL53LB_HAP_LOGD("New Max %u\n", max);
+		if (i == 0U || rate > rate_max) {
+			rate_max = rate;
+			VL53LB_HAP_LOGD("New Max %u\n", rate_max);
 		}
-		sum += (uint64_t)rate;
+		rate_sum += (uint64_t)rate;
+		sigma_sum += (uint64_t)pdata->xtalk_mon_mcps_per_spad_sigma[i];
 	}
 
-	mean =
+	rate_mean =
 		(uint32_t)VL53LB_DIV_64D64_64(
-			sum,
+			rate_sum,
 			(uint64_t)no_of_samples);
 
-	pstats->xtalk_mon_mcps_per_spad_max  = max;
-	pstats->xtalk_mon_mcps_per_spad_mean = mean;
-	pstats->xtalk_mon_mcps_per_spad_min  = min;
+	pstats->xtalk_mon_mcps_per_spad_max  = rate_max;
+	pstats->xtalk_mon_mcps_per_spad_mean = rate_mean;
+	pstats->xtalk_mon_mcps_per_spad_min  = rate_min;
 
-	sum = 0U;
+	sigma_mean =
+		(uint32_t)VL53LB_DIV_64D64_64(
+			sigma_sum,
+			(uint64_t)no_of_samples);
+
+	pstats->xtalk_mon_mcps_per_spad_sigma_mean = sigma_mean;
+
+	rate_sum = 0U;
 
 	for (i = 0U; i < no_of_samples; i++) {
 
 		rate = pdata->xtalk_mon_mcps_per_spad[i];
 
-		if (rate < mean) {
-			delta = mean - rate;
+		if (rate < rate_mean) {
+			delta = rate_mean - rate;
 			VL53LB_HAP_LOGD("New Delta %u\n", delta);
 		} else {
-			delta = rate - mean;
+			delta = rate - rate_mean;
 			VL53LB_HAP_LOGD("New Delta %u\n", delta);
 		}
 
-		sum += VL53LB_MUL_32X32_64(delta, delta);
+		rate_sum += VL53LB_MUL_32X32_64(delta, delta);
 	}
 
-	var =
+	rate_var =
 		VL53LB_DIV_64D64_64(
-			sum,
+			rate_sum,
 			(uint64_t)(no_of_samples - 1U));
 
 	pstats->xtalk_mon_mcps_per_spad_stddev =
-		(uint32_t)VL53LB_INTEGER_SQRT_64(var);
+		(uint32_t)VL53LB_INTEGER_SQRT_64(rate_var);
 
 	return status;
 }
@@ -443,12 +454,14 @@ void vl53lb_xc1_update_range_sums(
 	struct  vl53lb_xc1_range_sums_t     *psums)
 {
 
-	struct vl53lb_hap_rng_common_data    *pcommon   = &(pdevice->rng_common);
-	struct vl53lb_hap_rng_meta_data      *pmeta     = &(pdevice->rng_meta);
-	struct vl53lb_hap_rng_channel_data   *prtn_chan = &(pdevice->rtn_channel);
-	struct vl53lb_hap_target_range_data  *prtn_rng  = &(pdevice->rtn_targets.targets[0].range);
-	struct vl53lb_hap_rng_channel_data   *pref_chan = &(pdevice->rtn_channel);
-	struct vl53lb_hap_target_range_data  *pref_rng  = &(pdevice->ref_target.range);
+	struct vl53lb_hap_rng_common_data *pcommon   = &(pdevice->rng_common);
+	struct vl53lb_hap_rng_meta_data *pmeta     = &(pdevice->rng_meta);
+	struct vl53lb_hap_rng_channel_data *prtn_chan = &(pdevice->rtn_channel);
+	struct vl53lb_hap_target_range_data *prtn_rng  =
+		&(pdevice->rtn_targets.targets[0].range);
+	struct vl53lb_hap_rng_channel_data *pref_chan = &(pdevice->rtn_channel);
+	struct vl53lb_hap_target_range_data *pref_rng  =
+		&(pdevice->ref_target.range);
 
 	psums->silicon_temp_degc_start +=
 		(int32_t)pmeta->silicon_temperature_degc_start;
@@ -484,7 +497,8 @@ void vl53lb_xc1_update_hist_sums(
 		(uint64_t)pdevice->rtn_hist.events.hist__amb_window_events;
 
 	for (b = 0U; b < VL53LB_DEF__RTN_HIST_MAX_BINS; b++) {
-		psums->rtn_hist_bin[b] += pdevice->rtn_hist.events.hist__bin_events[b];
+		psums->rtn_hist_bin[b] +=
+			pdevice->rtn_hist.events.hist__bin_events[b];
 		VL53LB_HAP_LOGD(
 			"Rtn Hist Bin %u, Events %u, Sum %u\n",
 			b,
@@ -771,7 +785,8 @@ int32_t vl53lb_xc1_calc_rate_char(
 
 	pchar->xtalk_rate_fractional_bits = pcfg->cfg__rate_fractional_bits;
 
-	pchar->xtalk_silicon_temp_degc_start = prng_avg->silicon_temp_degc_start;
+	pchar->xtalk_silicon_temp_degc_start =
+		prng_avg->silicon_temp_degc_start;
 	pchar->xtalk_silicon_temp_degc_end   = prng_avg->silicon_temp_degc_end;
 
 	return status;
@@ -798,7 +813,7 @@ void vl53lb_xc1_calc_rate_cal(
 
 	 xtalk_rate =
 		VL53LB_MUL_32X32_32(
-			pcfg->cfg__rate_min_mcps_per_spad,
+			prate->xtalk_rate_mcps_per_spad,
 			pcfg->cfg__rate_scaler,
 			12U);
 
@@ -969,7 +984,8 @@ void vl53lb_xc1_calc_shape_clear(
 
 	pxs_char->shape_no_of_bins = VL53LB_DEF__XC1_MAX_SHAPE_MAX_BINS;
 	pxs_char->shape_bin_width_mm = bin_width_mm;
-	pxs_char->shape_median_phase = median_bin << VL53LB_DEF__XC1_PHASE__FRAC_BITS;
+	pxs_char->shape_median_phase =
+		median_bin << VL53LB_DEF__XC1_PHASE__FRAC_BITS;
 	pxs_char->shape_median_phase += VL53LB_DEF__XC1_PHASE__ROUND;
 }
 
@@ -1237,7 +1253,7 @@ int32_t vl53lb_xc1_shape_encode(
 			pfit_tmp,
 			pfit_op0);
 
-	if (status) {
+	if (status < VL53LB_XC1_NO_ERROR) {
 		VL53LB_HAP_LOGD("Failed leaky0 fit\n");
 		return status;
 	}
@@ -1251,7 +1267,7 @@ int32_t vl53lb_xc1_shape_encode(
 			pfit_tmp,
 			pfit_op1);
 
-	if (status) {
+	if (status < VL53LB_XC1_NO_ERROR) {
 		VL53LB_HAP_LOGD("Failed leaky1 fit\n");
 		return status;
 	}

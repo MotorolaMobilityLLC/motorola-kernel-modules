@@ -8,13 +8,9 @@
 * Copyright (c) 2026 STMicroelectronics
 * All rights reserved.
 *
-* This software is licensed under terms that can be found in the LICENSE file
-* in the root directory of this software component.
-*
 *******************************************************************************/
 
 #include "vl53lb_confidence_target_filter_errors.h"
-#include "vl53lb_maths.h"
 #include "vl53lb_results_data.h"
 #include "vl53lb_confidence_target_filter_version.h"
 #include "vl53lb_confidence_target_filter_internal.h"
@@ -23,6 +19,7 @@
 #include "vl53lb_hap_platform_log.h"
 #include "vl53lb_hap_common_luts.h"
 #include "vl53lb_maths_macros.h"
+#include "vl53lb_maths.h"
 
 int32_t vl53lb_confidence_target_filter_get_version(
 	struct vl53lb_version *pversion)
@@ -180,13 +177,8 @@ int32_t vl53lb_confidence_target_filter(
 
 	ambient_sigma = palgo->temp_ffp2.u32_value;
 
-	if (ambient_sigma == 0U) {
-		status = vl53lb_hap_error_handler(
-			VL53LB_CONFIDENCE_TARGET_FILTER_ID,
-			VL53LB_CONFIDENCE_TARGET_FILTER_FUNC_ID__MAIN,
-			VL53LB_CONFIDENCE_TARGET_FILTER_ZERO_DIV,
-			(uint8_t)0);
-		return status;
+	if (ambient_sigma < 1U) {
+		ambient_sigma = 1U;
 	}
 
 	modifier_lhs =

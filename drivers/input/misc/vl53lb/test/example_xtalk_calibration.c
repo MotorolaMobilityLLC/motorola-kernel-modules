@@ -7,7 +7,7 @@
 #include "main.h"
 
 #define XTALK_CAL_BUF_SIZE 30U
-#define XTALK_CHAR_BUF_SIZE 448U
+#define XTALK_CHAR_BUF_SIZE 452U
 
 static void print_xtalk_data(vl53lb_ctx_t *ctx)
 {
@@ -106,7 +106,7 @@ int example_xtalk_calibration(vl53lb_ctx_t *ctx)
 		DBG_LOG("xtalk[%d]: value=%f\n", xtalk_cali.in_distance_mode,
 			xtalk_cali.out_xtalk_value / 1000.f);
 
-		xtalk_data.is_xtalk[loop] = true;
+		xtalk_data.is_xtalk[loop] = 1;
 		memcpy(xtalk_data.cal_buf[loop], xtalk_cali.out_cal_buf, XTALK_CAL_BUF_SIZE);
 		memcpy(xtalk_char_buf[loop], xtalk_cali.out_char_buf, XTALK_CHAR_BUF_SIZE);
 	}
@@ -270,7 +270,7 @@ int example_cal_json2bin(vl53lb_ctx_t *ctx)
 		snprintf(idx, sizeof(idx), "%d", i);
 		cJSON *item = cJSON_GetObjectItem(cal_select, idx);
 		if (!item) {
-			xtalk_data->is_xtalk[i] = false;
+			xtalk_data->is_xtalk[i] = 0;
 			continue;
 		}
 
@@ -312,7 +312,7 @@ int example_cal_json2bin(vl53lb_ctx_t *ctx)
 		shape.lut_median_bin = cJSON_GetObjectItem(xtalk_shape, "lut_median_bin")->valueint;
 
 		encode_cal_buf(&xtalk_data->cal_buf[i][0], &rate, &shape);
-		xtalk_data->is_xtalk[i] = true;
+		xtalk_data->is_xtalk[i] = 1;
 	}
 	cJSON_Delete(root);
 	free(json_str);

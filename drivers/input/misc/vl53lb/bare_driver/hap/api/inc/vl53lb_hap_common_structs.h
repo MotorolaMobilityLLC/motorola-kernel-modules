@@ -8,9 +8,6 @@
 * Copyright (c) 2026 STMicroelectronics
 * All rights reserved.
 *
-* This software is licensed under terms that can be found in the LICENSE file
-* in the root directory of this software component.
-*
 *******************************************************************************/
 
 #ifndef __VL53LB_HAP_COMMON_STRUCTS_H__
@@ -463,17 +460,40 @@ struct vl53lb_hap_rng_meta_data {
 	uint8_t    rng_meta_data_crc;
 };
 
-struct vl53lb_hap_rng_xtalk_data {
+struct vl53lb_hap_xmon_edge_data {
+
+	int32_t    edge_location;
+
+	uint32_t   edge_snr;
+};
+
+struct vl53lb_hap_xmon_events_data {
 
 	uint32_t   xtalk_monitor_events;
 
 	uint32_t   xtalk_monitor_sigma;
+};
+
+struct vl53lb_hap_xmon_stats_data {
+
+	uint32_t   xtalk_stats_mcps_per_spad_mean;
+
+	uint32_t   xtalk_stats_mcps_per_spad_sigma;
+
+	uint32_t   xtalk_stats_samples;
+
+	uint32_t   xtalk_stats_change_confidence;
+};
+
+struct vl53lb_hap_rng_xtalk_data {
 
 	uint32_t   xtalk_monitor_mcps_per_spad;
 
 	uint32_t   xtalk_monitor_mcps_per_spad_sigma;
 
 	int32_t    xtalk_monitor_location;
+
+	uint32_t   xtalk_monitor_change_flag;
 
 	uint32_t   xtalk_adaptive_mcps_per_spad;
 
@@ -511,13 +531,6 @@ struct vl53lb_hap_target_edge_data {
 	uint32_t   edge_snr;
 
 	uint32_t   edge_phase;
-};
-
-struct vl53lb_hap_xmon_edge_data {
-
-	int32_t    edge_location;
-
-	uint32_t   edge_snr;
 };
 
 struct vl53lb_hap_rng_edge_data {
@@ -560,6 +573,11 @@ struct vl53lb_hap_target_events_data {
 	uint32_t   xtalk_events;
 };
 
+struct vl53lb_hap_target_rate_data {
+
+	uint32_t   peak_rate_mcps_per_spad_uncomp;
+};
+
 struct vl53lb_hap_target_range_data {
 
 	uint32_t   peak_rate_mcps_per_spad;
@@ -574,6 +592,8 @@ struct vl53lb_hap_target_range_data {
 
 	int32_t    median_range_mm;
 
+	uint32_t   target_reflectance_pc;
+
 	uint32_t   target_status;
 };
 
@@ -582,6 +602,8 @@ struct vl53lb_hap_rng_target_data {
 	struct vl53lb_hap_target_corr_data corr;
 
 	struct vl53lb_hap_target_events_data events;
+
+	struct vl53lb_hap_target_rate_data rate_uncomp;
 
 	struct vl53lb_hap_target_range_data range;
 };

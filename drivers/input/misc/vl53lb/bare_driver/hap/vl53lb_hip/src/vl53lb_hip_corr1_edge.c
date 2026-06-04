@@ -8,9 +8,6 @@
 * Copyright (c) 2026 STMicroelectronics
 * All rights reserved.
 *
-* This software is licensed under terms that can be found in the LICENSE file
-* in the root directory of this software component.
-*
 *******************************************************************************/
 
 #include "vl53lb_hap_platform_log.h"
@@ -54,7 +51,8 @@ void vl53lb_hip_corr1_find_xtalk_edge_fsm_update(
 	pfsm->is_bin_valid = (bin_snr >= bin_thresh) ? 1 : 0;
 	pfsm->is_edge_valid = (edge_snr >= edge_thresh) ? 1 : 0;
 
-	if (pfsm->state == VL53LB_HIP_CORR1_FSM_STATE__WAITING_FOR_LEADING_EDGE) {
+	if (pfsm->state ==
+		VL53LB_HIP_CORR1_FSM_STATE__WAITING_FOR_LEADING_EDGE) {
 
 		if (pfsm->is_bin_valid > 0) {
 			pfsm->state        = 0;
@@ -62,28 +60,31 @@ void vl53lb_hip_corr1_find_xtalk_edge_fsm_update(
 			pfsm->end_bin      = bin;
 
 			if ((pfsm->is_edge_valid > 0) &&
-				(edge_gradient > pfsm->edge_gradient)) {
+					(edge_gradient > pfsm->edge_gradient)) {
 				pfsm->edge_location = bin;
 				pfsm->edge_gradient = edge_gradient;
 				pfsm->edge_snr      = edge_snr;
 			}
 		}
 
-	} else if (pfsm->state != VL53LB_HIP_CORR1_FSM_STATE__FOUND_FALLING_EDGE) {
+	} else if (pfsm->state !=
+			VL53LB_HIP_CORR1_FSM_STATE__FOUND_FALLING_EDGE) {
 
-		if ((pfsm->is_bin_valid > 0) && (pfsm->state < (max_window - 1))) {
+		if ((pfsm->is_bin_valid > 0) &&
+				(pfsm->state < (max_window - 1))) {
 			pfsm->state++;
 			pfsm->end_bin = bin;
 
 			if ((pfsm->is_edge_valid > 0) &&
-				(edge_gradient > pfsm->edge_gradient)) {
+					(edge_gradient > pfsm->edge_gradient)) {
 				pfsm->edge_location = bin;
 				pfsm->edge_gradient = edge_gradient;
 				pfsm->edge_snr      = edge_snr;
 			}
 
 		} else {
-			pfsm->state = VL53LB_HIP_CORR1_FSM_STATE__FOUND_FALLING_EDGE;
+			pfsm->state =
+				VL53LB_HIP_CORR1_FSM_STATE__FOUND_FALLING_EDGE;
 		}
 	}
 }
@@ -103,7 +104,7 @@ void vl53lb_hip_corr1_find_xtalk_edge(
 	uint32_t  edge_gradient = 0U;
 	uint32_t  edge_snr = 0U;
 
-	struct  vl53lb_hip_corr1_xtalk_edge_fsm  *pfsm = &(palgo->xtalk_edge_fsm);
+	struct vl53lb_hip_corr1_xtalk_edge_fsm *pfsm = &(palgo->xtalk_edge_fsm);
 
 	vl53lb_hip_corr1_find_xtalk_edge_fsm_init(pfsm);
 

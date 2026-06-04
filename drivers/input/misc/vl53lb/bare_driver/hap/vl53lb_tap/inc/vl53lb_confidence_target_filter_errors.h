@@ -8,9 +8,6 @@
 * Copyright (c) 2026 STMicroelectronics
 * All rights reserved.
 *
-* This software is licensed under terms that can be found in the LICENSE file
-* in the root directory of this software component.
-*
 *******************************************************************************/
 
 #ifndef __VL53LB_CONFIDENCE_TARGET_FILTER_ERRORS_H__
@@ -25,9 +22,6 @@ extern "C" {
 
 #define VL53LB_CONFIDENCE_TARGET_FILTER_NO_ERROR \
 	((int32_t) VL53LB_HAP_NO_ERR)
-
-#define VL53LB_CONFIDENCE_TARGET_FILTER_ZERO_DIV \
-	((uint8_t) 127)
 
 #define VL53LB_CONFIDENCE_TARGET_FILTER_FUNC_ID__INVALID \
 	((uint8_t) 0)

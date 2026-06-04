@@ -9,10 +9,6 @@
  * Copyright (c) 2026 STMicroelectronics.
  * All rights reserved.
  *
- * This software is licensed under terms that can be found in the LICENSE file
- * in the root directory of this software component.
- * If no LICENSE file comes with this software, it is provided AS-IS.
- *
  ******************************************************************************
  */
 
@@ -78,6 +74,7 @@
 #define SNR_SCALE_FACTOR (1u << 4u)
 #define SIGMA_SCALE_FACTOR (1u << 6u)
 #define SPAD_SCALE_FACTOR (1u << 8u)
+#define RATE_SCALE_FACTOR (1u << 12u)
 
 /**
  * struct vl53lb_range_timing - Ranging timing configuration.
@@ -92,18 +89,43 @@ struct vl53lb_range_timing {
 };
 
 /**
- * struct detection_thd - Distance threshold configuration.
- * @distance_low_mm:     Lower distance threshold in millimetres.
- * @distance_high_mm:    Upper distance threshold in millimetres.
- * @distance_check_mode: Distance check mode.
+ * struct vl53lb_detection_thd - Distance threshold configuration.
+ * @enable:              Enable or disable threshold detection.
+ * @distance_mode:       Distance detection mode.
  *                       0 = IN_WINDOW, 1 = OUT_OF_WINDOW, 2 = LESS_OR_EQUAL_MIN,
  *                       3 = GREATER_THAN_MAX, 4 = EQUAL_MIN, 5 = NOT_EQUAL_MIN,
- *                       6 = NO_TARGET, Others = disable threshold check.
+ *                       6 = NO_TARGET.
+ * @pk_rate_mode:        Peak rate detection mode.
+ *                       0 = IN_WINDOW, 1 = OUT_OF_WINDOW, 2 = LESS_OR_EQUAL_MIN,
+ *                       3 = GREATER_THAN_MAX, 4 = EQUAL_MIN, 5 = NOT_EQUAL_MIN,
+ *                       6 = NO_TARGET.
+ * @distance_low_mm:     Lower distance threshold in millimetres.
+ * @distance_high_mm:    Upper distance threshold in millimetres.
+ * @pk_rate_low:         Lower peak rate threshold in fixed-point MCPS
+ *                       (scaled by RATE_SCALE_FACTOR).
+ * @pk_rate_high:        Upper peak rate threshold in fixed-point MCPS
+ *                       (scaled by RATE_SCALE_FACTOR).
+ * @snr_threshold:       SNR threshold in fixed-point units
+ *                       (scaled by SNR_SCALE_FACTOR).
+ *
+ * A target is first matched against the distance criteria and the peak rate
+ * criteria independently, according to @distance_mode/@distance_low_mm/
+ * @distance_high_mm and @pk_rate_mode/@pk_rate_low/@pk_rate_high.
+ *
+ * The intermediate target set is the union of the targets matching either the
+ * distance criteria or the peak rate criteria. This combined set is then
+ * filtered using @snr_threshold, and only targets greater than or equal to
+ * @snr_threshold are kept as final valid targets.
  */
-struct detection_thd {
+struct vl53lb_detection_thd {
+	__u8 enable;
+	__u8 distance_mode;
+	__u8 pk_rate_mode;
 	__u16 distance_low_mm;
 	__u16 distance_high_mm;
-	__u8 distance_check_mode;
+	__u32 pk_rate_low;
+	__u32 pk_rate_high;
+	__u16 snr_threshold;
 };
 
 /**
@@ -111,17 +133,13 @@ struct detection_thd {
  * @RANGE_MODE:     Ranging mode (e.g. 0 = Continuous mode, 1 = Autonomous mode).
  * @DISTANCE_MODE:  Distance mode (e.g. 0 = SHORT, 1 = MEDIUM, 2 = LONG).
  * @RANGE_TIMING:   Ranging timing (rate + integration time).
- * @DETECTION_THD:  Distance-based detection threshold.
- * @SIGNAL_THD:     Signal threshold (reserved / driver-specific).
- * @SIGMAL_THD:     Sigma threshold (reserved / driver-specific).
+ * @DETECTION_THD:  Detection threshold.
  */
 enum vl53lb_param_id {
 	RANGE_MODE = 0,
 	DISTANCE_MODE = 1,
 	RANGE_TIMING = 2,
 	DETECTION_THD = 3,
-	SIGNAL_THD = 4,
-	SIGMA_THD = 5,
 };
 
 /**
@@ -131,8 +149,6 @@ enum vl53lb_param_id {
  * @u.distance_mode: Distance mode value.
  * @u.range_timing:  Ranging timing configuration.
  * @u.detection_thd: Distance threshold configuration.
- * @u.signal_thd:    Signal threshold.
- * @u.sigma:         Sigma threshold.
  */
 struct vl53lb_param {
 	enum vl53lb_param_id id;
@@ -140,9 +156,7 @@ struct vl53lb_param {
 		__u8 range_mode;
 		__u8 distance_mode;
 		struct vl53lb_range_timing range_timing;
-		struct detection_thd detection_thd;
-		__u16 signal_thd;
-		__u16 sigma;
+		struct vl53lb_detection_thd detection_thd;
 	} u;
 };
 
@@ -189,7 +203,7 @@ struct vl53lb_target_data {
  *                               computed since the last report.
  * @xtalk_value:                Current crosstalk value in cps/SPAD.
  * @num_obj:                    Number of valid targets stored in @target[]
- *                               (0..ARRAY_SIZE(target)).
+ *                               (0..8).
  * @target:                     Per-target result array; only the first
  *                               @num_obj entries are valid.
  */
@@ -214,13 +228,13 @@ struct vl53lb_range_data {
  * @out_cal_buf:       Output: encoded crosstalk calibration buffer
  *                      (RATE_AND_SHAPE, size = 30 bytes).
  * @out_char_buf:      Output: encoded crosstalk characterization buffer
- *                      (full characterization, size = 448 bytes).
+ *                      (full characterization, size = 452 bytes).
  */
 struct vl53lb_xtalk_cali {
 	__u8 in_distance_mode;
 	__u32 out_xtalk_value;
 	__u8 out_cal_buf[30];
-	__u8 out_char_buf[448];
+	__u8 out_char_buf[452];
 };
 
 /**
@@ -232,7 +246,7 @@ struct vl53lb_xtalk_cali {
  *             one 30-byte buffer per distance mode (same indexing as @is_xtalk).
  */
 struct vl53lb_xtalk_data {
-	bool is_xtalk[3];
+	__u8 is_xtalk[3];
 	__u8 cal_buf[3][30];
 };
 
@@ -326,5 +340,16 @@ struct vl53lb_xtalk_data {
  * Argument : struct vl53lb_xtalk_data
  */
 #define IOCTL_SET_XTALK _IOW('a', 0x0b, struct vl53lb_xtalk_data)
+
+/**
+ * IOCTL_SET_SUSPEND_POWER - Configure the power mode during suspend.
+ *
+ * Direction: write-only
+ * Argument : u32
+ *            0 = ULP_MODE;
+ *            1 = RETENTION_MODE;
+ *            2 = SW_STDBY_MODE;
+ */
+#define IOCTL_SET_SUSPEND_POWER _IOW('a', 0x0c, __u32)
 
 #endif /* VL53LB_H_ */

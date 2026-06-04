@@ -8,9 +8,6 @@
 * Copyright (c) 2026 STMicroelectronics
 * All rights reserved.
 *
-* This software is licensed under terms that can be found in the LICENSE file
-* in the root directory of this software component.
-*
 *******************************************************************************/
 
 #include "vl53lb_hap_common_defs.h"
@@ -178,6 +175,10 @@ uint32_t vl53lb_xc1_xtalk_mon_char_encode(
 	buff_count += 4U;
 
 	vl53lb_hap_encode_uint32(
+		&p_buff[buff_count], pstruct->xtalk_mon_mcps_per_spad_sigma_mean);
+	buff_count += 4U;
+
+	vl53lb_hap_encode_uint32(
 		&p_buff[buff_count], pstruct->xtalk_mon_fractional_bits);
 	buff_count += 4U;
 
@@ -212,6 +213,10 @@ uint32_t vl53lb_xc1_xtalk_mon_char_decode(
 	buff_count += 4U;
 
 	pstruct->xtalk_mon_mcps_per_spad_stddev =
+		vl53lb_hap_decode_uint32(&p_buff[buff_count]);
+	buff_count += 4U;
+
+	pstruct->xtalk_mon_mcps_per_spad_sigma_mean =
 		vl53lb_hap_decode_uint32(&p_buff[buff_count]);
 	buff_count += 4U;
 

@@ -8,9 +8,6 @@
 * Copyright (c) 2026 STMicroelectronics
 * All rights reserved.
 *
-* This software is licensed under terms that can be found in the LICENSE file
-* in the root directory of this software component.
-*
 *******************************************************************************/
 
 #include "vl53lb_hap_platform_log.h"
@@ -87,7 +84,7 @@ int32_t vl53lb_hip_corr1_shape_init(
 	struct  vl53lb_hip_corr1_hist   *pshape)
 {
 
-	int32_t  status = VL53LB_HAP_NO_ERR;
+	int32_t  status = VL53LB_HIP_CORR1_NO_ERROR;
 
 	if (force_rectangular_pulse > 0U) {
 		vl53lb_hip_corr1_shape_rectangular(
@@ -226,7 +223,8 @@ void vl53lb_hip_corr1_padded_hist(
 			"Hist: Left Pad: %d\n",
 			 b);
 	}
-	for (b = 0; ((b < no_of_bins) && (b < (int32_t)VL53LB_DEF__HIP_HIST_MAX_BINS)); b++) {
+	for (b = 0; ((b < no_of_bins) &&
+			(b < (int32_t)VL53LB_DEF__HIP_HIST_MAX_BINS)); b++) {
 		i = b + left_pad;
 		pop->data[i] = pip->events.hist__bin_events[b];
 	}
@@ -290,7 +288,8 @@ void vl53lb_hip_corr1_filter(
 		for (i = 0; i < pfilter->coeffs_size; i++) {
 			f = b + i;
 			if (f < max_hist_bins) {
-				tmp32u0 = phist->data[f] * pfilter->coeffs_data[i];
+				tmp32u0 = phist->data[f] *
+						pfilter->coeffs_data[i];
 				corr_sum += tmp32u0;
 			}
 		}
@@ -387,8 +386,7 @@ uint32_t vl53lb_hip_corr1_bin_valid(
 			palgo->ip.corr_amb,
 			ptgt_corr->peak_sigma);
 
-	is_valid =
-		(ptgt_corr->peak_snr >= pcfg->corr_snr_thresh) ? 1U : 0U;
+	is_valid = (ptgt_corr->peak_snr >= pcfg->corr_snr_thresh) ? 1U : 0U;
 
 	return is_valid;
 }
@@ -511,14 +509,14 @@ void vl53lb_hip_corr1_save_target_closest_first_order(
 	}
 
 	while ((i > 0) &&
-			(median_phase < ptgts->targets[i - 1].range.median_phase)) {
+		(median_phase < ptgts->targets[i - 1].range.median_phase)) {
 
 		if (i < max_targets) {
 			vl53lb_hip_corr1_copy_target(
 				&(ptgts->targets[i - 1]),
 				&(ptgts->targets[i]));
 			VL53LB_HAP_LOGD(
-				"Shift Target: Copying target from index %d to index %d\n",
+				"Shift Target: Copy from index %d to index %d\n",
 				 i - 1, i);
 		}
 
@@ -594,7 +592,8 @@ int32_t vl53lb_hip_corr1_interp_location(
 
 	if (pdata->interp_bin_phase < 0) {
 		pdata->interp_bin_idx = pdata->interp_bin_phase;
-		pdata->interp_bin_idx -= ((int32_t)VL53LB_DEF__HIP_PHASE__UNITY - 1);
+		pdata->interp_bin_idx -=
+				((int32_t)VL53LB_DEF__HIP_PHASE__UNITY - 1);
 		pdata->interp_bin_idx /= (int32_t)VL53LB_DEF__HIP_PHASE__UNITY;
 	} else {
 		pdata->interp_bin_idx = pdata->interp_bin_phase;
@@ -670,9 +669,7 @@ void vl53lb_hip_corr1_widen_and_shift(
 
 		if (corr_shape_bin_data > pop_shape->peak_corr) {
 			pop_shape->peak_corr = corr_shape_bin_data;
-			VL53LB_HAP_LOGD(
-				"New peak corr at bin: %d\n",
-				b);
+			VL53LB_HAP_LOGD("New peak corr at bin: %d\n", b);
 		}
 
 		pop_shape->data[b] = corr_shape_bin_data;

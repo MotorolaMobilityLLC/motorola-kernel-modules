@@ -8,9 +8,6 @@
 * Copyright (c) 2026 STMicroelectronics
 * All rights reserved.
 *
-* This software is licensed under terms that can be found in the LICENSE file
-* in the root directory of this software component.
-*
 *******************************************************************************/
 
 #ifndef __VL53LB_HIP_XMON_MAPS_H__
@@ -26,6 +23,10 @@ extern "C" {
 struct vl53lb_hip_xmon_algo {
 
 	struct vl53lb_hip_xmon_cfg              cfg;
+
+	struct vl53lb_hip_xmon_ip               ip;
+
+	struct vl53lb_hip_xmon_accum            accum;
 };
 
 #ifdef __cplusplus

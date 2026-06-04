@@ -9,10 +9,6 @@
  * Copyright (c) 2026 STMicroelectronics.
  * All rights reserved.
  *
- * This software is licensed under terms that can be found in the LICENSE file
- * in the root directory of this software component.
- * If no LICENSE file comes with this software, it is provided AS-IS.
- *
  ******************************************************************************
  */
 
@@ -53,6 +49,7 @@ struct VL53LB_Dev {
 	uint8_t xtalk_data[3][VL53LB_DEF__XC1_CAL_DATA_BUF_SZ];
 	uint32_t xtalk_value[3];
 	struct vl53lb_range_config range_config;
+	vl53lb_threshold_config_t thresholds;
 	struct vl53lb_results_data results;
 };
 
@@ -245,6 +242,38 @@ VL53LB_Error VL53LB_CalibrateXtalk(struct VL53LB_Dev *dev, uint8_t distance_mode
  *           vl53lb_xc1_char_data_decode_buffer() if decoding fails.
  */
 VL53LB_Error VL53LB_DecodeXtalkBuf(struct VL53LB_Dev *dev, uint8_t *cal_buf, uint8_t *char_buf);
+
+/**
+ * @brief Put the VL53LB sensor into GO2 retention mode.
+ *
+ * This function switches the device into retention mode through the
+ * low-level utility layer. Retention mode preserves part of the device
+ * state while reducing power consumption compared with normal active mode.
+ *
+ * After entering retention, the cached @ref range_config.range_mode is
+ * invalidated so that the patch will be re-applied after exiting retention.
+ *
+ * @param dev  Pointer to device instance.
+ *
+ * @return
+ *  - VL53LB_ERR_NONE on success.
+ *  - Core error wrapped by @ref core_err() on failure.
+ */
+VL53LB_Error VL53LB_EnterRetention(struct VL53LB_Dev *dev);
+
+/**
+ * @brief Bring the VL53LB sensor out of GO2 retention mode.
+ *
+ * This function restores device accessibility after retention mode by
+ * calling the low-level retention-exit helper.
+ *
+ * @param dev  Pointer to device instance.
+ *
+ * @return
+ *  - VL53LB_ERR_NONE on success.
+ *  - Core error wrapped by @ref core_err() on failure.
+ */
+VL53LB_Error VL53LB_ExitRetention(struct VL53LB_Dev *dev);
 #ifdef __cplusplus
 }
 #endif

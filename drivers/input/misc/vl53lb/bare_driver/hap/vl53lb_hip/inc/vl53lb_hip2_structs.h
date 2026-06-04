@@ -8,9 +8,6 @@
 * Copyright (c) 2026 STMicroelectronics
 * All rights reserved.
 *
-* This software is licensed under terms that can be found in the LICENSE file
-* in the root directory of this software component.
-*
 *******************************************************************************/
 
 #ifndef __VL53LB_HIP2_STRUCTS_H__
@@ -38,6 +35,8 @@ struct vl53lb_hip2_checker_cfg {
 	uint32_t   snr_thresh;
 
 	uint32_t   rate_mcps_per_spad_thresh;
+
+	uint32_t   reflectance_pc_thresh;
 
 	uint32_t   target_status;
 };
@@ -73,6 +72,8 @@ struct vl53lb_hip2_cfg_data {
 struct vl53lb_hip2_rate_data {
 
 	uint32_t   rate_mcps_uncomp;
+
+	uint32_t   rate_mcps_per_spad_uncomp;
 
 	int32_t    rate_temperature_delta;
 

@@ -6,7 +6,7 @@
 int example_get_timing(vl53lb_ctx_t *ctx)
 {
 	int rc;
-	struct vl53lb_param timing;
+	struct vl53lb_param timing = { 0 };
 	timing.id = RANGE_TIMING;
 	rc = vl53lb_get_param(ctx, &timing);
 	if (rc)
@@ -19,7 +19,7 @@ int example_get_timing(vl53lb_ctx_t *ctx)
 int example_set_timing(vl53lb_ctx_t *ctx)
 {
 	int rc;
-	struct vl53lb_param timing;
+	struct vl53lb_param timing = { 0 };
 	struct vl53lb_range_data range_data = { 0 };
 
 	timing.id = RANGE_TIMING;
@@ -31,12 +31,12 @@ int example_set_timing(vl53lb_ctx_t *ctx)
 	if (ctx->range_rate_hz > 0) {
 		timing.u.range_timing.range_rate_hz = ctx->range_rate_hz;
 	} else {
-		DBG_LOG("set range_rate(%uus)\n", timing.u.range_timing.range_rate_hz);
+		DBG_LOG("set range_rate(%uHz)\n", timing.u.range_timing.range_rate_hz);
 	}
 	if (ctx->integration_time_us > 0) {
 		timing.u.range_timing.integration_time_us = ctx->integration_time_us;
 	} else {
-		DBG_LOG("set integration_time(%uHz)\n", timing.u.range_timing.integration_time_us);
+		DBG_LOG("set integration_time(%uus)\n", timing.u.range_timing.integration_time_us);
 	}
 
 	rc = vl53lb_set_param(ctx, &timing);

@@ -8,9 +8,6 @@
 * Copyright (c) 2026 STMicroelectronics
 * All rights reserved.
 *
-* This software is licensed under terms that can be found in the LICENSE file
-* in the root directory of this software component.
-*
 *******************************************************************************/
 
 #include "vl53lb_host_algo_processing_calibration.h"
@@ -82,11 +79,11 @@ int32_t vl53lb_host_algo_processing_calibration_init(
 	pcal->rate_min_mcps_per_spad = 163U;
 	pcal->min_valid_cal_samples = 32U;
 	pcal->min_valid_mon_samples = 16U;
-	pcal->cal_init = 1U;
 	pcal->values_set = 0U;
 	pcal->data_enabled = ((uint32_t)VL53LB_XTALK_BUFFER_DATA_EN__RATE |
 			      (uint32_t)VL53LB_XTALK_BUFFER_DATA_EN__MONITOR |
 			      (uint32_t)VL53LB_XTALK_BUFFER_DATA_EN__SHAPE);
+	pcal->cal_init = 1U;
 
 	return status;
 }
@@ -137,8 +134,6 @@ int32_t vl53lb_host_algo_processing_calibration_config(
 		return status;
 	}
 
-	memset(&pdev->hip_algo_dev, 0, sizeof(pdev->hip_algo_dev));
-
 	status = vl53lb_hist_pipe_gen2_set_config(
 			&pdev->input, &pdev->hip_algo_dev, &pcal->cal_data);
 	if (status < VL53LB_HOST_ALGO_PROCESSING_NO_ERROR) {
@@ -171,6 +166,9 @@ int32_t vl53lb_host_algo_processing_calibration_config(
 		vl53lb_hap_error_decode(status);
 		return status;
 	}
+
+	pdev->hip_algo_dev.refl_est.ip.coverglass_transmission =
+						pdev->coverglass_transmission;
 
 	return status;
 }

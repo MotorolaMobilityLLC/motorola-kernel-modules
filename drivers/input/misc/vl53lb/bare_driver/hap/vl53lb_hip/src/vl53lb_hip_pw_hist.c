@@ -8,9 +8,6 @@
 * Copyright (c) 2026 STMicroelectronics
 * All rights reserved.
 *
-* This software is licensed under terms that can be found in the LICENSE file
-* in the root directory of this software component.
-*
 *******************************************************************************/
 
 #include "vl53lb_hap_common_defs.h"
@@ -21,6 +18,7 @@
 #include "vl53lb_hip_pw_hist_version.h"
 #include "vl53lb_hip_pw_hist_internal.h"
 #include "vl53lb_hip_pw_hist.h"
+#include "vl53lb_hap_platform_log.h"
 
 int32_t vl53lb_hip_pw_hist_get_version(
 		struct vl53lb_version   *pversion)
@@ -33,8 +31,8 @@ int32_t vl53lb_hip_pw_hist_get_version(
 			VL53LB_HIP_ALGO_PW_HIST_ID,
 			VL53LB_HIP_PW_HIST_FUNC_ID__GET_VERSION,
 			(uint8_t)VL53LB_HAP_NULL_PTR,
-			(uint8_t)0);
-		goto exit;
+			(uint8_t)1);
+		return status;
 	}
 
 	pversion->major = VL53LB_HIP_PW_HIST_DEF__VERSION__MAJOR;
@@ -42,7 +40,6 @@ int32_t vl53lb_hip_pw_hist_get_version(
 	pversion->build = VL53LB_HIP_PW_HIST_DEF__VERSION__BUILD;
 	pversion->revision = VL53LB_HIP_PW_HIST_DEF__VERSION__REVISION;
 
-exit:
 	return status;
 }
 
@@ -118,11 +115,18 @@ int32_t vl53lb_hip_pw_hist_main(
 
 	if (pxtalk == NULL) {
 		palgo->ip.pw_hist_ctrl_xtalk_en = 0U;
+		VL53LB_HAP_LOGD("pxtalk is NULL, disabling xtalk correction");
 	}
 
 	vl53lb_hip_pw_hist_clear(
 		ptgt,
 		pwork);
+
+	if (ptgt->corr.peak_location == VL53LB_DEF__HIP_INVALID_BIN_LOCATION) {
+		VL53LB_HAP_LOGD(
+			"peak location invalid, skipping PW Hist algo");
+		return status;
+	}
 
 	vl53lb_hip_pw_hist_filter(
 		phist,

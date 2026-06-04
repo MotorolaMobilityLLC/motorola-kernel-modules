@@ -8,9 +8,6 @@
 * Copyright (c) 2026 STMicroelectronics
 * All rights reserved.
 *
-* This software is licensed under terms that can be found in the LICENSE file
-* in the root directory of this software component.
-*
 *******************************************************************************/
 
 #ifndef __VL53LB_HAP_COMMON_MAPS_H__
@@ -58,6 +55,10 @@ struct vl53lb_hap_device_results {
 	struct vl53lb_hap_rng_meta_data         rng_meta;
 
 	struct vl53lb_hap_xmon_edge_data        xmon_edge;
+
+	struct vl53lb_hap_xmon_events_data      xmon_events;
+
+	struct vl53lb_hap_xmon_stats_data       xmon_stats;
 
 	struct vl53lb_hap_rng_xtalk_data        rng_xtalk;
 

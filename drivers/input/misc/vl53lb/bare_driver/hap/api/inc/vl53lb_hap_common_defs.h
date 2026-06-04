@@ -8,9 +8,6 @@
 * Copyright (c) 2026 STMicroelectronics
 * All rights reserved.
 *
-* This software is licensed under terms that can be found in the LICENSE file
-* in the root directory of this software component.
-*
 *******************************************************************************/
 
 #ifndef __VL53LB_HAP_COMMON_DEFS_H__
@@ -99,6 +96,9 @@ extern "C" {
 
 #define VL53LB_DEF__RTN_5X_MAX_GOOD_SPADS \
 	((uint32_t) 36U)
+
+#define VL53LB_TARGETS_PER_ZONE \
+	((uint32_t) 1U)
 
 #ifdef __cplusplus
 }

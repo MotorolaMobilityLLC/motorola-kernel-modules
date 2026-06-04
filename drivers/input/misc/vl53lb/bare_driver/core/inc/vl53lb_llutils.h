@@ -1,13 +1,10 @@
-/**
+/******************************************************************************
+ * This file is part of VL53LB Core Driver
  *
- * Copyright (c) 2026 STMicroelectronics.
- * All rights reserved.
+ * Copyright (C) 2026, STMicroelectronics
+ * All Rights Reserved
  *
- * This software is licensed under terms that can be found in the LICENSE file
- * in the root directory of this software component.
- *
- ******************************************************************************
- */
+ *****************************************************************************/
 
 /**
  * @file  vl53lb_llutils.h

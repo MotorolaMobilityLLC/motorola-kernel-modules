@@ -8,9 +8,6 @@
 * Copyright (c) 2026 STMicroelectronics
 * All rights reserved.
 *
-* This software is licensed under terms that can be found in the LICENSE file
-* in the root directory of this software component.
-*
 *******************************************************************************/
 
 #ifndef __VL53LB_HOST_ALGO_PROCESSING_STRUCTS_H__
@@ -40,6 +37,8 @@ struct vl53lb_host_algo_processing_dev {
 	uint32_t config_enables;
 
 	uint32_t results_filter;
+
+	uint32_t coverglass_transmission;
 
 	struct vl53lb_hap_algo_input input;
 
@@ -119,6 +118,9 @@ struct vl53lb_host_algo_processing_timing_dev {
 	uint8_t tdither_max;
 };
 #endif
+
+typedef char vl53lb_targets_per_zone_check[
+	(VL53LB_TARGETS_PER_ZONE <= VL53LB_DEF__MAX_TARGETS_PER_ZONE) ? 1 : -1];
 
 #ifdef __cplusplus
 }

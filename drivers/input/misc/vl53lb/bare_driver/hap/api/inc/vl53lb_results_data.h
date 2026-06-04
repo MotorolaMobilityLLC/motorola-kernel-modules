@@ -8,9 +8,6 @@
 * Copyright (c) 2026 STMicroelectronics
 * All rights reserved.
 *
-* This software is licensed under terms that can be found in the LICENSE file
-* in the root directory of this software component.
-*
 *******************************************************************************/
 
 #ifndef __VL53LB_HAP_COMMON_RESULTS_DATA_H__
@@ -49,13 +46,15 @@ struct vl53lb_results_xtalk_data {
 
 	uint32_t   xtalk_monitor_mcps_per_spad;
 
+	uint32_t   xtalk_monitor_mcps_per_spad_sigma;
+
 	int32_t    xtalk_monitor_location;
+
+	uint32_t   xtalk_monitor_changed_flag;
 
 	uint32_t   xtalk_applied_mcps_per_spad;
 
 	uint32_t   xtalk_rate_fractional_bits;
-
-	uint32_t   xtalk_updated;
 };
 
 struct vl53lb_results_common_data {
@@ -82,6 +81,8 @@ struct vl53lb_results_target_data {
 
 	int32_t    median_range_mm;
 
+	uint32_t   target_reflectance_pc;
+
 	uint32_t   target_status;
 
 	int32_t    median_range_mm_min;
@@ -97,7 +98,7 @@ struct vl53lb_results_targets_data {
 
 	uint32_t   median_range_src;
 
-	struct vl53lb_results_target_data targets[VL53LB_DEF__MAX_TARGETS_PER_ZONE];
+	struct vl53lb_results_target_data targets[VL53LB_TARGETS_PER_ZONE];
 };
 
 struct vl53lb_results_data {

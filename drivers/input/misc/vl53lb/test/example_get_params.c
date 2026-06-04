@@ -8,10 +8,10 @@ int example_get_params(vl53lb_ctx_t *ctx)
 {
 	int rc;
 	uint32_t enabled;
-	struct vl53lb_param range_mode;
-	struct vl53lb_param distance_mode;
-	struct vl53lb_param detection;
-	struct vl53lb_param timing;
+	struct vl53lb_param range_mode = { 0 };
+	struct vl53lb_param distance_mode = { 0 };
+	struct vl53lb_param detection = { 0 };
+	struct vl53lb_param timing = { 0 };
 
 	rc = vl53lb_get_enabled(ctx, &enabled);
 	if (rc) {

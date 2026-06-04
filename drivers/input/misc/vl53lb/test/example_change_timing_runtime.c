@@ -7,23 +7,15 @@
 int example_change_timing_runtime(vl53lb_ctx_t *ctx)
 {
 	int rc;
-	struct vl53lb_param range_mode;
-	struct vl53lb_param detection;
-	struct vl53lb_param default_timing;
-	struct vl53lb_param new_timing;
+	struct vl53lb_param range_mode = { 0 };
+	struct vl53lb_param default_timing = { 0 };
+	struct vl53lb_param new_timing = { 0 };
 	struct vl53lb_range_data range_data = { 0 };
 
 	/* continuous mode */
 	range_mode.id = RANGE_MODE;
 	range_mode.u.range_mode = 0;
 	rc = vl53lb_set_param(ctx, &range_mode);
-	if (rc)
-		return rc;
-
-	/* disable threshold */
-	detection.id = DETECTION_THD;
-	detection.u.detection_thd.distance_check_mode = 0xFF;
-	rc = vl53lb_set_param(ctx, &detection);
 	if (rc)
 		return rc;
 

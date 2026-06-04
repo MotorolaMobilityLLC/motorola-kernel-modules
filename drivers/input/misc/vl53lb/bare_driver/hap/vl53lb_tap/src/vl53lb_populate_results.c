@@ -8,9 +8,6 @@
 * Copyright (c) 2026 STMicroelectronics
 * All rights reserved.
 *
-* This software is licensed under terms that can be found in the LICENSE file
-* in the root directory of this software component.
-*
 *******************************************************************************/
 
 #include "vl53lb_populate_results_errors.h"
@@ -24,27 +21,9 @@
 #include "vl53lb_hap_common_luts.h"
 #include "vl53lb_hap_platform_log.h"
 
-static bool vl53lb_pop_results_target_status_filter(
+static uint32_t vl53lb_pop_results_target_status_filter(
 	uint32_t *status_array,
-	uint32_t target_status)
-{
-	bool skip_target = true;
-	uint32_t i = 0U;
-
-	for (i = 0U; i < VL53LB_TARGET_NB_STATUS; i++) {
-		if (status_array[i] == VL53LB_POPULATE_RESULTS_255) {
-
-			VL53LB_HAP_LOGD(
-				"End of status array reached at index %u\n", i);
-			break;
-		}
-		if (target_status == status_array[i]) {
-			skip_target = false;
-			break;
-		}
-	}
-	return skip_target;
-}
+	uint32_t target_status);
 
 int32_t vl53lb_populate_results_get_version(struct vl53lb_version *pversion)
 {
@@ -157,8 +136,10 @@ int32_t vl53lb_populate_results(
 {
 	int32_t status = VL53LB_POPULATE_RESULTS_NO_ERROR;
 	uint32_t index = 0U;
-	uint32_t target_count = 0U;
+	uint32_t t_index = 0U;
+
 	uint32_t filled_target_count = 0U;
+	uint32_t high_reflectance_flag = 0U;
 	struct vl53lb_results_targets_data *ptarget = NULL;
 	struct vl53lb_hap_rng_targets_data *prtn_targets = NULL;
 
@@ -209,8 +190,12 @@ int32_t vl53lb_populate_results(
 
 	presults->xtalk.xtalk_monitor_mcps_per_spad =
 		pdevice->results.rng_xtalk.xtalk_monitor_mcps_per_spad;
+	presults->xtalk.xtalk_monitor_mcps_per_spad_sigma =
+		pdevice->results.rng_xtalk.xtalk_monitor_mcps_per_spad_sigma;
 	presults->xtalk.xtalk_monitor_location =
 		pdevice->results.rng_xtalk.xtalk_monitor_location;
+	presults->xtalk.xtalk_monitor_changed_flag =
+		pdevice->results.rng_xtalk.xtalk_monitor_change_flag;
 	presults->xtalk.xtalk_applied_mcps_per_spad =
 		pdevice->results.rng_xtalk.xtalk_applied_mcps_per_spad;
 	presults->xtalk.xtalk_rate_fractional_bits =
@@ -224,61 +209,64 @@ int32_t vl53lb_populate_results(
 	presults->channel.effective_spad_count =
 		pdevice->results.rtn_channel.effective_spad_count;
 
-	ptarget->max_targets = prtn_targets->max_targets;
-	ptarget->no_of_targets = prtn_targets->no_of_targets;
+	ptarget->max_targets = VL53LB_TARGETS_PER_ZONE;
+
 	ptarget->median_range_src = prtn_targets->median_range_src;
 
-	target_count = ptarget->no_of_targets;
-
-	if (target_count > ptarget->max_targets) {
-		status = vl53lb_hap_error_handler(
-			VL53LB_POPULATE_RESULTS_ID,
-			VL53LB_POPULATE_RESULTS_FUNC_ID__MAIN,
-			VL53LB_POPULATE_RESULTS_NB_TARGET_OUT_OF_RANGE,
-			(uint8_t)target_count);
-		return status;
-	}
-	if (target_count == 0U) {
+	if (prtn_targets->no_of_targets == 0U) {
 		VL53LB_HAP_LOGD("No target detected - returning clean\n");
+		memset(ptarget->targets, 0, sizeof(struct vl53lb_results_target_data));
 		return status;
 	}
 
-	for (index = 0U; index < target_count; index++) {
+	for (index = 0U; ((index < prtn_targets->no_of_targets) &&
+			  (t_index < VL53LB_TARGETS_PER_ZONE)); index++) {
 		uint32_t target_status =
 			prtn_targets->targets[index].range.target_status;
+		uint32_t filter_target =
+			vl53lb_pop_results_target_status_filter(
+					palgo->status_array, target_status);
 
-		if (vl53lb_pop_results_target_status_filter(palgo->status_array,
-			target_status)) {
+		if((VL53LB_POPULATE_RESULTS_SKIP_AFTER_HIGH_REFLECTANCE) &&
+			(high_reflectance_flag == 1U)) {
+			filter_target = 1U;
+			VL53LB_HAP_LOGD(
+				"Skipping due to previous high reflectance target\n");
+		}
+
+		if (filter_target == 1U) {
 			VL53LB_HAP_LOGD(
 				"Skipping target %u with status %u\n",
 				index,
 				target_status);
 			continue;
 		}
-		ptarget->targets[index].peak_rate_mcps_per_spad =
+		ptarget->targets[t_index].peak_rate_mcps_per_spad =
 			prtn_targets->targets[index].range.peak_rate_mcps_per_spad;
-		ptarget->targets[index].median_range_snr =
+		ptarget->targets[t_index].median_range_snr =
 			prtn_targets->targets[index].range.median_range_snr;
-		ptarget->targets[index].median_sigma_mm =
+		ptarget->targets[t_index].median_sigma_mm =
 			prtn_targets->targets[index].range.median_sigma_mm;
-		ptarget->targets[index].median_range_mm =
+		ptarget->targets[t_index].median_range_mm =
 			prtn_targets->targets[index].range.median_range_mm;
-		ptarget->targets[index].target_status =
+		ptarget->targets[t_index].target_reflectance_pc =
+			prtn_targets->targets[index].range.target_reflectance_pc;
+		ptarget->targets[t_index].target_status =
 			prtn_targets->targets[index].range.target_status;
 
 		status = vl53lb_pop_results_3sigma(
-			(int32_t)ptarget->targets[index].median_sigma_mm,
-			ptarget->targets[index].median_range_mm,
+			(int32_t)ptarget->targets[t_index].median_sigma_mm,
+			ptarget->targets[t_index].median_range_mm,
 			palgo);
 		if (status < VL53LB_POPULATE_RESULTS_NO_ERROR) {
 			VL53LB_HAP_LOGD(
-				"Failed to calculate sigma tgt[%u]\n", index);
+				"Failed to calculate sigma tgt[%u]\n", t_index);
 			return status;
 		}
 
-		if ((ptarget->targets[index].median_range_mm < 0) &&
+		if ((ptarget->targets[t_index].median_range_mm < 0) &&
 				(VL53LB_POPULATE_RESULTS_CLIP_NEGATIVE)) {
-			ptarget->targets[index].median_range_mm =
+			ptarget->targets[t_index].median_range_mm =
 					VL53LB_POPULATE_RESULTS_CLIP_RNG_MM;
 			palgo->median_range_mm_min =
 					VL53LB_POPULATE_RESULTS_CLIP_RNG_MM;
@@ -287,32 +275,58 @@ int32_t vl53lb_populate_results(
 					VL53LB_POPULATE_RESULTS_CLIP_RNG_MM;
 				VL53LB_HAP_LOGD(
 					"Clip tgt %u max range to %u mm\n",
-					index,
+					t_index,
 					VL53LB_POPULATE_RESULTS_CLIP_RNG_MM);
 			}
 
-			if (ptarget->targets[index].target_status ==
+			if (ptarget->targets[t_index].target_status ==
 					VL53LB_TARGET_STATUS__VALID) {
-				ptarget->targets[index].target_status =
+				ptarget->targets[t_index].target_status =
 					VL53LB_TARGET_STATUS__VALID_CLIPPED;
 				VL53LB_HAP_LOGD(
 					"Clip tgt %u range to %u mm\n",
-					index,
+					t_index,
 					VL53LB_POPULATE_RESULTS_CLIP_RNG_MM);
 			}
 			VL53LB_HAP_LOGD(
 				"Clip tgt %u range to %u mm\n",
-				index,
+				t_index,
 				VL53LB_POPULATE_RESULTS_CLIP_RNG_MM);
 		}
 
-		ptarget->targets[index].median_range_mm_min =
+		ptarget->targets[t_index].median_range_mm_min =
 				(int32_t)palgo->median_range_mm_min;
-		ptarget->targets[index].median_range_mm_max =
+		ptarget->targets[t_index].median_range_mm_max =
 				(int32_t)palgo->median_range_mm_max;
 
+		if (target_status == VL53LB_TARGET_STATUS__VALID_HIGH_REFLECTANCE) {
+			high_reflectance_flag = 1U;
+		}
 		filled_target_count++;
+		t_index++;
 	}
 	ptarget->no_of_targets = filled_target_count;
 	return status;
+}
+
+static uint32_t vl53lb_pop_results_target_status_filter(
+	uint32_t *status_array,
+	uint32_t target_status)
+{
+	uint32_t filter_target = 1U;
+	uint32_t i = 0U;
+
+	for (i = 0U; i < VL53LB_TARGET_NB_STATUS; i++) {
+		if (status_array[i] == VL53LB_POPULATE_RESULTS_255) {
+
+			VL53LB_HAP_LOGD(
+				"End of status array reached at index %u\n", i);
+			break;
+		}
+		if (target_status == status_array[i]) {
+			filter_target = 0U;
+			break;
+		}
+	}
+	return filter_target;
 }

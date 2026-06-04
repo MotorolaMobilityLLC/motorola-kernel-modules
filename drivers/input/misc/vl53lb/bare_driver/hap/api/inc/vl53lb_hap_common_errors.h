@@ -8,9 +8,6 @@
 * Copyright (c) 2026 STMicroelectronics
 * All rights reserved.
 *
-* This software is licensed under terms that can be found in the LICENSE file
-* in the root directory of this software component.
-*
 *******************************************************************************/
 
 #ifndef __VL53LB_HAP_COMMON_ERRORS_H__
@@ -104,6 +101,8 @@ extern "C" {
 
 #define VL53LB_HIP_ALGO_HIST_MODEL_ID				((uint8_t) 82U)
 
+#define VL53LB_HIP_ALGO_REFLECTANCE_EST_ID			((uint8_t) 83U)
+
 #define VL53LB_TARGET_ALGO_PROCESSING_ID			((uint8_t) 34U)
 
 #define VL53LB_POPULATE_RESULTS_ID				((uint8_t) 35U)
@@ -170,15 +169,15 @@ extern "C" {
 
 #define VL53LB_HAP_ERROR_INSUFFICIENT_VALID_SAMPLES		((int32_t) 18)
 
-#define VL53LB_HAP_ERROR_BIN_WIDTH_MM_IS_ZERO 			((int32_t) 19)
+#define VL53LB_HAP_ERROR_BIN_WIDTH_MM_IS_ZERO			((int32_t) 19)
 
-#define VL53LB_HAP_ERROR_BIN_DURATION_US_IS_ZERO 		((int32_t) 20)
+#define VL53LB_HAP_ERROR_BIN_DURATION_US_IS_ZERO		((int32_t) 20)
 
-#define VL53LB_HAP_ERROR_AMB_DURATION_US_IS_ZERO 		((int32_t) 21)
+#define VL53LB_HAP_ERROR_AMB_DURATION_US_IS_ZERO		((int32_t) 21)
 
-#define VL53LB_HAP_ERROR_RNG_DURATION_US_IS_ZERO 		((int32_t) 22)
+#define VL53LB_HAP_ERROR_RNG_DURATION_US_IS_ZERO		((int32_t) 22)
 
-#define VL53LB_HAP_ERROR_PK_DURATION_US_IS_ZERO 		((int32_t) 23)
+#define VL53LB_HAP_ERROR_PK_DURATION_US_IS_ZERO			((int32_t) 23)
 
 #define VL53LB_HAP_ERROR_AMB_EVENTS_PER_BIN_SCALER_IS_ZERO	((int32_t) 24)
 
@@ -190,11 +189,11 @@ extern "C" {
 
 #define VL53LB_HAP_ERROR_REF_EFFECTIVE_SPADS_IS_ZERO		((int32_t) 28)
 
-#define VL53LB_HAP_ERROR_HIST_NO_OF_BINS_IS_ZERO 		((int32_t) 29)
+#define VL53LB_HAP_ERROR_HIST_NO_OF_BINS_IS_ZERO		((int32_t) 29)
 
 #define VL53LB_HAP_ERROR_SHAPE_NO_OF_BINS_IS_ZERO		((int32_t) 30)
 
-#define VL53LB_HAP_ERROR_MEDIAN_PHASE_IS_ZERO 			((int32_t) 31)
+#define VL53LB_HAP_ERROR_MEDIAN_PHASE_IS_ZERO			((int32_t) 31)
 
 int32_t vl53lb_hap_error_handler(uint8_t algo_id, uint8_t func_id,
 				 uint8_t error_code, uint8_t value);

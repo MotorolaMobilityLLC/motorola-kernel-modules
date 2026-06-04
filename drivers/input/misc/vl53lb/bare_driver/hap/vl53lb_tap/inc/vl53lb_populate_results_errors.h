@@ -8,9 +8,6 @@
 * Copyright (c) 2026 STMicroelectronics
 * All rights reserved.
 *
-* This software is licensed under terms that can be found in the LICENSE file
-* in the root directory of this software component.
-*
 *******************************************************************************/
 
 #ifndef __VL53LB_POPULATE_RESULTS_ERRORS_H__
@@ -27,9 +24,10 @@ extern "C" {
 	((int32_t) VL53LB_HAP_NO_ERR)
 
 #define VL53LB_POPULATE_RESULTS_SIGMA_COEF_OUT_OF_RANGE \
-	((uint8_t) 1)
-#define VL53LB_POPULATE_RESULTS_NB_TARGET_OUT_OF_RANGE \
 	((uint8_t) 127)
+
+#define VL53LB_POPULATE_RESULTS_NB_TARGET_OUT_OF_RANGE \
+	((uint8_t) 128)
 
 #define VL53LB_POPULATE_RESULTS_FUNC_ID__INVALID \
 	((uint8_t) 0)

@@ -8,9 +8,6 @@
 * Copyright (c) 2026 STMicroelectronics
 * All rights reserved.
 *
-* This software is licensed under terms that can be found in the LICENSE file
-* in the root directory of this software component.
-*
 *******************************************************************************/
 
 #include "vl53lb_hap_platform_log.h"
@@ -213,8 +210,8 @@ uint32_t vl53lb_hip_corr1_shape_linear_interp(
 {
 
 	int32_t  interp_y = y1 - y0;
-	int32_t  interp_mult =
-		VL53LB_MULS_32X32_32(xd, interp_y, VL53LB_DEF__HIP_PHASE__FRAC_BITS);
+	int32_t  interp_mult = VL53LB_MULS_32X32_32(
+				xd, interp_y, VL53LB_DEF__HIP_PHASE__FRAC_BITS);
 	int32_t  interp_value = y0 + interp_mult;
 
 	interp_value = (interp_value > ym) ? ym : interp_value;

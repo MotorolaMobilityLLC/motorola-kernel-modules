@@ -1,10 +1,10 @@
-/**
+/******************************************************************************
+ * This file is part of VL53LB Core Driver
  *
- * Copyright (c) 2026 STMicroelectronics.
- * All rights reserved.
+ * Copyright (C) 2026, STMicroelectronics
+ * All Rights Reserved
  *
- ******************************************************************************
- */
+ *****************************************************************************/
 
 #ifndef VL53LB_API_H_
 #define VL53LB_API_H_
@@ -31,7 +31,7 @@ extern "C" {
 
 #define VL53LB_VERSION_MAJOR 0
 #define VL53LB_VERSION_MINOR 11
-#define VL53LB_VERSION_PATCH 2
+#define VL53LB_VERSION_PATCH 4
 
 #define VL53LB_DEFAULT_ADDRESS (0x52)
 
@@ -39,17 +39,21 @@ extern "C" {
  *  @brief Driver error type
  */
 
-#define VL53LB_ERROR_NONE                 ((vl53lb_error_t)0U)
-#define VL53LB_ERROR_CONTROL_INTERFACE    ((vl53lb_error_t)13U)
-#define VL53LB_ERROR_START_RANGING_FAILED ((vl53lb_error_t)240U)
-#define VL53LB_ERROR_STOP_RANGING_FAILED  ((vl53lb_error_t)241U)
-#define VL53LB_ERROR_BAD_CHKSUM           ((vl53lb_error_t)247U)
-#define VL53LB_ERROR_MCU_FLAG             ((vl53lb_error_t)248U)
-#define VL53LB_ERROR_NVM_CORRUPTED        ((vl53lb_error_t)249U)
-#define VL53LB_ERROR_HOST_NOT_SYNC        ((vl53lb_error_t)250U)
-#define VL53LB_ERROR_INVALID_ARGUMENT     ((vl53lb_error_t)253U)
-#define VL53LB_ERROR_NOT_IMPLEMENTED      ((vl53lb_error_t)254U)
-#define VL53LB_ERROR_TIMEOUT              ((vl53lb_error_t)255U)
+#define VL53LB_ERROR_NONE                    ((vl53lb_error_t)0U)
+#define VL53LB_ERROR_CONTROL_INTERFACE       ((vl53lb_error_t)13U)
+#define VL53LB_ERROR_NEED_CYCLE_RETENTION    ((vl53lb_error_t)236U)
+#define VL53LB_ERROR_NEED_FOR_XSHUT_RESET    ((vl53lb_error_t)237U)
+#define VL53LB_ERROR_RANGING_ALREADY_STARTED ((vl53lb_error_t)238U)
+#define VL53LB_ERROR_RANGING_ALREADY_STOPPED ((vl53lb_error_t)239U)
+#define VL53LB_ERROR_START_RANGING_FAILED    ((vl53lb_error_t)240U)
+#define VL53LB_ERROR_STOP_RANGING_FAILED     ((vl53lb_error_t)241U)
+#define VL53LB_ERROR_BAD_CHKSUM              ((vl53lb_error_t)247U)
+#define VL53LB_ERROR_MCU_FLAG                ((vl53lb_error_t)248U)
+#define VL53LB_ERROR_NVM_CORRUPTED           ((vl53lb_error_t)249U)
+#define VL53LB_ERROR_HOST_NOT_SYNC           ((vl53lb_error_t)250U)
+#define VL53LB_ERROR_INVALID_ARGUMENT        ((vl53lb_error_t)253U)
+#define VL53LB_ERROR_NOT_IMPLEMENTED         ((vl53lb_error_t)254U)
+#define VL53LB_ERROR_TIMEOUT                 ((vl53lb_error_t)255U)
 
 /**
  *  @brief Inner Macro for API. Not for user, only for development.
@@ -106,11 +110,12 @@ typedef struct {
 
 /**
  *  @brief Packed reading results type
- *  @details uint8_t status  bit field: 0 status_boot_complete 1 status_error_flag 2 status_result_rdy 3
- * status_cp_collapse 4 status_boot_patch_complete 5 status_warning_flag
+ *  @details uint8_t status                         bit field: 0 status_boot_complete 1 status_error_flag 2
+ * status_result_rdy 3 status_cp_collapse 4 status_boot_patch_complete 5 status_warning_flag
  *  @details uint8_t error_code
  *  @details uint8_t warn_code
- *  @details uint8_t stream_count; 0xff is inactive value. When active counts from 0-253 then loops from 128-253
+ *  @details uint8_t stream_count                   0xff is inactive value. When active counts from 0-253 then loops
+ * from 128-253
  *  @details int8_t silicon_temperature_start_degc  temperature at start of integration in degree c
  *  @details int8_t silicon_temperature_end_degc    temperature at end of integration in degree c
  *  @details int16_t distance_mm                    14.2 signed

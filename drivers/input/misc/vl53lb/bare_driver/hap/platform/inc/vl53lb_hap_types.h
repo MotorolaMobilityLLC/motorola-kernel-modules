@@ -1,15 +1,8 @@
 /*******************************************************************************
-* @file    vl53lb_hap_types.h
-* @author  IMG Software Team
-* @brief   VL53LB Host Algo Processing
-********************************************************************************
-* @attention
+* This file is part of VL53LB Host Algo Processing
 *
 * Copyright (c) 2026 STMicroelectronics
 * All rights reserved.
-*
-* This software is licensed under terms that can be found in the LICENSE file
-* in the root directory of this software component.
 *
 *******************************************************************************/
 

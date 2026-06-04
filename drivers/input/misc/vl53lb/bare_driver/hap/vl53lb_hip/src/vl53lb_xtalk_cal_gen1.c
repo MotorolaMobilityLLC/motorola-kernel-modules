@@ -8,9 +8,6 @@
 * Copyright (c) 2026 STMicroelectronics
 * All rights reserved.
 *
-* This software is licensed under terms that can be found in the LICENSE file
-* in the root directory of this software component.
-*
 *******************************************************************************/
 
 #include "vl53lb_xc1_luts.h"
@@ -194,7 +191,7 @@ int32_t vl53lb_xtalk_cal_gen1_update(
 			pdevice,
 			palgo);
 
-	if (status) {
+	if (status < VL53LB_XC1_NO_ERROR) {
 		VL53LB_HAP_LOGD("Input check failed\n");
 		return status;
 	}
@@ -306,7 +303,7 @@ int32_t vl53lb_xtalk_cal_gen1_fini(
 			&(palgo->rng_sums),
 			&(palgo->rng_avg));
 
-	if (status) {
+	if (status < VL53LB_XC1_NO_ERROR) {
 		VL53LB_HAP_LOGD("Range means calc failed\n");
 		return status;
 	}
@@ -318,7 +315,7 @@ int32_t vl53lb_xtalk_cal_gen1_fini(
 			&(palgo->hist_sums),
 			&(palgo->hist_avg));
 
-	if (status) {
+	if (status < VL53LB_XC1_NO_ERROR) {
 		VL53LB_HAP_LOGD("Hist means calc failed\n");
 		return status;
 	}
@@ -340,7 +337,7 @@ int32_t vl53lb_xtalk_cal_gen1_fini(
 			&(palgo->rng_avg),
 			&(palgo->xr_char));
 
-	if (status) {
+	if (status < VL53LB_XC1_NO_ERROR) {
 		VL53LB_HAP_LOGD("Rate char calc failed\n");
 		return status;
 	}
@@ -523,7 +520,7 @@ int32_t vl53lb_xtalk_cal_gen1_lut(
 				&(palgo->lin_reg_op1),
 				&(palgo->xs_cal));
 
-		if (status) {
+		if (status < VL53LB_XC1_NO_ERROR) {
 			VL53LB_HAP_LOGD("Shape encode failed\n");
 			return status;
 		}
@@ -632,7 +629,7 @@ int32_t vl53lb_xc1_char_data_encode_buffer(
 
 	if (buff_size != sz_bytes) {
 		VL53LB_HAP_LOGE(
-			"Buffer size invalid - Data Enables: %u, Expected: %u, Actual: %u\n",
+			"Buffer size invalid -Enables: %u, Expected: %u, Actual: %u\n",
 			data_en, sz_bytes, buff_size);
 		status =
 			vl53lb_hap_error_handler(

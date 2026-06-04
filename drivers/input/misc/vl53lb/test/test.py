@@ -13,14 +13,20 @@ from datetime import datetime
 # List of commands to be executed (sequentially first, then randomly)
 COMMANDS = [
     ["sudo", "./build/test"],
+    ["sudo", "./build/test", "-t", "5"],
     ["sudo", "./build/test", "-t", "6"],
     ["sudo", "./build/test", "-t", "7"],
     ["sudo", "./build/test", "-t", "8"],
     ["sudo", "./build/test", "-t", "9"],
+    ["sudo", "./build/test", "-P", "0"],
     ["sudo", "./build/test", "-T"],
     ["sudo", "./build/test", "-T10000,10"],
+    ["sudo", "./build/test", "-P", "1"],
     ["sudo", "./build/test", "-D"],
     ["sudo", "./build/test", "-D0"],
+    ["sudo", "./build/test", "-P", "2"],
+    ["sudo", "./build/test", "-R1,0,0,0,0,0,500"],
+    ["sudo", "./build/test", "-R"],
     ["sudo", "./build/test", "-X"],
     ["sudo", "./build/test", "-g", "1"],
     ["sudo", "./build/test", "-g", "0"],
@@ -60,7 +66,6 @@ def log(message, level="INFO"):
 
     # Console output
     if level == "ERROR":
-        # Red color for error messages
         print(f"\033[31m{log_line.strip()}\033[0m")
     else:
         print(log_line.strip())
@@ -70,8 +75,53 @@ def log(message, level="INFO"):
         with open(LOG_FILE, "a") as f:
             f.write(log_line)
     except Exception as e:
-        # If logging fails, at least print to console
         print(f"Failed to write to log: {e}")
+
+
+# ============================================================
+# Result helpers
+# ============================================================
+
+def make_result(return_code, actively_terminated=False, command=None):
+    """
+    Build a normalized execution result object.
+
+    Fields:
+        return_code: process/function return code
+        actively_terminated: True if this script actively sent SIGINT/kill
+        command: original command list
+    """
+    return {
+        "return_code": return_code,
+        "actively_terminated": actively_terminated,
+        "command": command
+    }
+
+
+def is_command_error(result):
+    """
+    Determine whether a command should be counted as an error.
+
+    Rules:
+    - return_code == 0: success
+    - return_code == 2 and actively_terminated == True: not an error
+    - all other non-zero return codes: error
+    """
+    return_code = result["return_code"]
+    actively_terminated = result["actively_terminated"]
+
+    if return_code == 0:
+        return False
+    if return_code == 2 and actively_terminated:
+        return False
+    return True
+
+
+def log_stats(total_commands, error_commands):
+    """
+    Log current statistics.
+    """
+    log(f"[STATS] total_commands={total_commands}, error_commands={error_commands}")
 
 
 # ============================================================
@@ -92,7 +142,6 @@ def read_stream(stream_in, stream_out, prefix, output_list=None):
     while True:
         line = stream_out.readline()
         if not line:
-            # EOF reached
             break
 
         stripped = line.strip()
@@ -101,25 +150,19 @@ def read_stream(stream_in, stream_out, prefix, output_list=None):
         if output_list is not None:
             output_list.append(output)
 
-        # Convert to lowercase for case-insensitive matching
         lower_line = stripped.lower()
 
-        # Handle interactive prompts from the child process
         try:
             if "press any key to continue" in lower_line:
-                # Simulate pressing "Enter"
                 stream_in.write("\n")
                 stream_in.flush()
             elif "please input sample_period" in lower_line:
-                # Provide a fixed sample_period value
                 stream_in.write("100\n")
                 stream_in.flush()
         except Exception as e:
-            # Child process may have already exited or stdin may be closed
             log(f"Failed to write to child stdin: {e}", "WARNING")
             break
 
-    # Only close output stream here; stdin is managed by caller
     try:
         stream_out.close()
     except Exception:
@@ -136,18 +179,18 @@ def run_random_command():
     and optionally interrupt it with SIGINT after a random runtime.
 
     Returns:
-        Child process return code:
-        - normal exit code (0 or non-zero)
-        - 1 if forced kill after timeout
-        - 2 if interrupted by user (KeyboardInterrupt handler path)
-        - 3 for other unexpected exceptions
+        dict:
+        {
+            "return_code": int,
+            "actively_terminated": bool,
+            "command": list
+        }
     """
     command = random.choice(COMMANDS)
     log(f"Selected command: {command}")
 
     process = None
     try:
-        # Start child process in a new session (so it has its own process group)
         process = subprocess.Popen(
             command,
             stdin=subprocess.PIPE,
@@ -159,7 +202,6 @@ def run_random_command():
         )
         log(f"Command started, PID: {process.pid}")
 
-        # Start a thread to read child's output and auto-feed input
         stdout_output = []
         stdout_thread = threading.Thread(
             target=read_stream,
@@ -168,26 +210,21 @@ def run_random_command():
         )
         stdout_thread.start()
 
-        # Random runtime window before we may send SIGINT
         run_time = random.uniform(MIN_RUN_TIME, MAX_RUN_TIME)
         log(f"Planned runtime: {run_time:.2f} seconds")
 
         elapsed = 0.0
         check_interval = 0.5
 
-        # Poll the process periodically
         while True:
             time.sleep(check_interval)
 
-            # If process already exited, stop waiting
             if process.poll() is not None:
                 break
 
-            # Still within minimum random runtime window
             if elapsed < run_time:
                 elapsed += check_interval
             else:
-                # After runtime window, randomly decide whether to interrupt
                 if random.random() <= TERMINATE_PROBABILITY:
                     try:
                         pgid = os.getpgid(process.pid)
@@ -195,26 +232,37 @@ def run_random_command():
                         log("send SIGINT")
                         return_code = process.wait(timeout=5)
                         log(f"Command terminated actively, return code: {return_code}")
-                        return return_code
+                        stdout_thread.join(timeout=1)
+                        return make_result(
+                            return_code=return_code,
+                            actively_terminated=True,
+                            command=command
+                        )
                     except subprocess.TimeoutExpired:
-                        # Child process did not terminate after SIGINT, force kill
                         process.kill()
                         log("Command failed to terminate normally, forced kill", "WARNING")
-                        return 1
+                        stdout_thread.join(timeout=1)
+                        return make_result(
+                            return_code=1,
+                            actively_terminated=True,
+                            command=command
+                        )
 
-        # Join reader thread (best-effort)
         stdout_thread.join(timeout=1)
 
-        # Check final exit code
-        if process.returncode != 0:
-            log(f"Command failed: {process.returncode}", "ERROR")
-            return -1
-        
-        log("Command terminated normally")
-        return 0
+        return_code = process.returncode
+        if return_code != 0:
+            log(f"Command failed: {return_code}", "ERROR")
+        else:
+            log("Command terminated normally")
+
+        return make_result(
+            return_code=return_code,
+            actively_terminated=False,
+            command=command
+        )
 
     except KeyboardInterrupt:
-        # Handle user Ctrl+C while this command is running
         log("KeyboardInterrupt received, trying to terminate child process...", "WARNING")
         try:
             if process and process.poll() is None:
@@ -228,13 +276,19 @@ def run_random_command():
                     process.kill()
         except Exception as e:
             log(f"Error while handling KeyboardInterrupt: {e}", "ERROR")
-        return 2
+        return make_result(
+            return_code=2,
+            actively_terminated=True,
+            command=command
+        )
     except Exception as e:
-        # Catch all unexpected errors
         log(f"error: {str(e)}", "ERROR")
-        return 3
+        return make_result(
+            return_code=3,
+            actively_terminated=False,
+            command=command
+        )
     finally:
-        # Ensure stdin is closed (if still open) to free resources
         if process and process.stdin:
             try:
                 process.stdin.close()
@@ -252,12 +306,16 @@ def run_command_no_interrupt(command):
     No random interruption is applied in this function.
 
     Returns:
-        Child process return code (or 2 / 3 for handled errors)
+        dict:
+        {
+            "return_code": int,
+            "actively_terminated": bool,
+            "command": list
+        }
     """
     log(f"[SEQUENTIAL] Start command: {command}")
     process = None
     try:
-        # Start child process
         process = subprocess.Popen(
             command,
             stdin=subprocess.PIPE,
@@ -269,7 +327,6 @@ def run_command_no_interrupt(command):
         )
         log(f"[SEQUENTIAL] Command started, PID: {process.pid}")
 
-        # Start output reader thread
         stdout_output = []
         stdout_thread = threading.Thread(
             target=read_stream,
@@ -278,10 +335,7 @@ def run_command_no_interrupt(command):
         )
         stdout_thread.start()
 
-        # Wait for process to exit without any forced interruption
         return_code = process.wait()
-
-        # Join reader thread (best-effort)
         stdout_thread.join(timeout=1)
 
         if return_code != 0:
@@ -289,10 +343,13 @@ def run_command_no_interrupt(command):
         else:
             log("[SEQUENTIAL] Command finished normally")
 
-        return return_code
+        return make_result(
+            return_code=return_code,
+            actively_terminated=False,
+            command=command
+        )
 
     except KeyboardInterrupt:
-        # Handle user Ctrl+C during sequential phase
         log("[SEQUENTIAL] KeyboardInterrupt received, trying to terminate child process...", "WARNING")
         try:
             if process and process.poll() is None:
@@ -306,12 +363,19 @@ def run_command_no_interrupt(command):
                     process.kill()
         except Exception as e:
             log(f"[SEQUENTIAL] Error while handling KeyboardInterrupt: {e}", "ERROR")
-        return 2
+        return make_result(
+            return_code=2,
+            actively_terminated=True,
+            command=command
+        )
     except Exception as e:
         log(f"[SEQUENTIAL] error: {str(e)}", "ERROR")
-        return 3
+        return make_result(
+            return_code=3,
+            actively_terminated=False,
+            command=command
+        )
     finally:
-        # Ensure stdin is closed
         if process and process.stdin:
             try:
                 process.stdin.close()
@@ -335,6 +399,9 @@ def main():
         Execute commands randomly with possible interruption,
         according to MIN_RUN_TIME, MAX_RUN_TIME and TERMINATE_PROBABILITY.
     """
+    total_commands = 0
+    error_commands = 0
+
     log("===== Random Command Executor Started =====")
     log(f"Command list: {COMMANDS}")
     loop_info = LOOP_COUNT if LOOP_COUNT > 0 else "infinite"
@@ -349,8 +416,16 @@ def main():
         log("===== Phase 1: Sequential execution (no interruption) =====")
         for idx, cmd in enumerate(COMMANDS, start=1):
             log(f"\n[SEQUENTIAL] >>> Command #{idx}/{len(COMMANDS)}: {cmd}")
-            rc = run_command_no_interrupt(cmd)
+            result = run_command_no_interrupt(cmd)
+            rc = result["return_code"]
+
+            total_commands += 1
+            if is_command_error(result):
+                error_commands += 1
+
             log(f"[SEQUENTIAL] <<< Command finished with return code: {rc}")
+            log_stats(total_commands, error_commands)
+
             if rc < 0:
                 log("[SEQUENTIAL] Aborting due to command failure.", "ERROR")
                 return
@@ -360,11 +435,19 @@ def main():
         loop_index = 1
         while True:
             log(f"\n----- Execution round {loop_index} -----")
-            return_code = run_random_command()
+            result = run_random_command()
+            return_code = result["return_code"]
+
+            total_commands += 1
+            if is_command_error(result):
+                error_commands += 1
+
+            log(f"<<< Random command finished with return code: {return_code}")
+            log_stats(total_commands, error_commands)
+
             if return_code < 0:
                 break
 
-            # Stop if LOOP_COUNT reached
             if LOOP_COUNT > 0 and loop_index >= LOOP_COUNT:
                 break
 
@@ -375,6 +458,7 @@ def main():
     except KeyboardInterrupt:
         log("\nProgram interrupted by user", "INFO")
     finally:
+        log(f"[FINAL STATS] total_commands={total_commands}, error_commands={error_commands}")
         log("===== Random Command Executor Stopped =====")
 
 

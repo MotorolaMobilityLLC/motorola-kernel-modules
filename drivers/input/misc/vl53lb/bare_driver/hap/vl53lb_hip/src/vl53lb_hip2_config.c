@@ -8,9 +8,6 @@
 * Copyright (c) 2026 STMicroelectronics
 * All rights reserved.
 *
-* This software is licensed under terms that can be found in the LICENSE file
-* in the root directory of this software component.
-*
 *******************************************************************************/
 
 #include "vl53lb_hap_platform_log.h"
@@ -30,13 +27,16 @@ void vl53lb_hip2_set_defaults(
 	struct  vl53lb_xc1_algo        *pcal)
 {
 
-	struct vl53lb_hip2_checker_cfg  *pchecker  = NULL;
-	struct vl53lb_hip2_cfg_data     *phip2_cfg = &(palgo->cfg);
-	struct vl53lb_hip_corr1_cfg     *pcorr_cfg = &(palgo->corr.cfg);
+	struct vl53lb_hip2_checker_cfg  *pchecker      = NULL;
+	struct vl53lb_hip2_cfg_data     *phip2_cfg     = &(palgo->cfg);
+	struct vl53lb_hip_corr1_cfg     *pcorr_cfg     = &(palgo->corr.cfg);
+	struct vl53lb_hip_xmon_cfg      *pxmon_cfg = &(palgo->xmon.cfg);
+	struct vl53lb_hip_refl_est_cfg  *prefl_est_cfg = &(palgo->refl_est.cfg);
+	struct vl53lb_hip_refl_est_ip   *prefl_est_ip = &(palgo->refl_est.ip);
 
 	phip2_cfg->checkers.max_checkers =
 		VL53LB_DEF__HIP2_MAX_TARGET_CHECKERS;
-	phip2_cfg->checkers.no_of_checkers  = 2U;
+	phip2_cfg->checkers.no_of_checkers  = 3U;
 
 	pchecker = &(phip2_cfg->checkers.data[0]);
 
@@ -46,6 +46,8 @@ void vl53lb_hip2_set_defaults(
 	pchecker->distance_thresh_max       = (16 * 4);
 	pchecker->snr_thresh                = (1000U << 4U);
 	pchecker->rate_mcps_per_spad_thresh = 0U;
+	pchecker->reflectance_pc_thresh = 0U;
+
 	pchecker->target_status =
 		VL53LB_TARGET_STATUS__VALID_PILE_UP;
 
@@ -56,10 +58,24 @@ void vl53lb_hip2_set_defaults(
 	pchecker->distance_thresh_min       = (-25 * 4);
 	pchecker->distance_thresh_max       = (25 * 4);
 	pchecker->snr_thresh                = 0U;
-	pchecker->rate_mcps_per_spad_thresh = 512U;
+	pchecker->reflectance_pc_thresh     = 0U;
 
+	pchecker->rate_mcps_per_spad_thresh = 819U;
 	pchecker->target_status =
 		VL53LB_TARGET_STATUS__VALID_XTALK;
+
+	pchecker = &(phip2_cfg->checkers.data[2]);
+
+	pchecker->mode = VL53LB_HIP2_CHECKER_MODE__GREATER_THAN;
+	pchecker->type = VL53LB_HIP2_CHECKER_TYPE__REFLECTANCE;
+	pchecker->distance_thresh_min       = (25 * 4);
+	pchecker->distance_thresh_max       = (1250 * 4);
+	pchecker->snr_thresh                = 0U;
+
+	pchecker->reflectance_pc_thresh     = 320U;
+	pchecker->rate_mcps_per_spad_thresh = 0U;
+	pchecker->target_status =
+		VL53LB_TARGET_STATUS__VALID_HIGH_REFLECTANCE;
 
 	phip2_cfg->xtalk_cal.monitor_en = 1U;
 
@@ -74,6 +90,18 @@ void vl53lb_hip2_set_defaults(
 	pcorr_cfg->corr_gradient_snr_thresh  = 0U << 4U;
 
 	pcorr_cfg->corr_gradient_max_window  = 3;
+
+	pxmon_cfg->cal_rate_margin_scaler         =    6144U;
+	pxmon_cfg->cal_rate_margin_mcps_per_spad  = (0U << 14U);
+	pxmon_cfg->xmon_valid_mcps_per_spad_upper =  4096U;
+	pxmon_cfg->xmon_change_max_samples        = 1U;
+	pxmon_cfg->xmon_change_confidence_thresh_upper  = (3U << 4U);
+	pxmon_cfg->xmon_change_confidence_thresh_lower  = (3U << 4U);
+
+	prefl_est_cfg->rate_ctrl_temp_comp_en     = 1U;
+	prefl_est_cfg->rate_temp_gain_corr_factor = 31;
+
+	prefl_est_ip->coverglass_transmission = 4096U;
 
 	(void)vl53lb_hip2_set_config(
 		VL53LB_DISTANCE_MODE__LONG,
@@ -97,23 +125,23 @@ int32_t vl53lb_hip2_set_config(
 	switch (distance_mode) {
 
 	case VL53LB_DISTANCE_MODE__SHORT:
-		pxmon_cfg->rate_gain_corr_factor =  4096U;
-		prse_cfg->rng_sigma_est_coeff    = 18227U;
+		pxmon_cfg->xmon_rate_gain_corr_factor =  4096U;
+		prse_cfg->rng_sigma_est_coeff     = 18227U;
 		break;
 
 	case VL53LB_DISTANCE_MODE__MEDIUM:
-		pxmon_cfg->rate_gain_corr_factor =  4096U;
-		prse_cfg->rng_sigma_est_coeff    = 11469U;
+		pxmon_cfg->xmon_rate_gain_corr_factor =  4096U;
+		prse_cfg->rng_sigma_est_coeff         = 11469U;
 		break;
 
 	case VL53LB_DISTANCE_MODE__LONG:
-		pxmon_cfg->rate_gain_corr_factor =  4096U;
-		prse_cfg->rng_sigma_est_coeff    = 11428U;
+		pxmon_cfg->xmon_rate_gain_corr_factor =  4096U;
+		prse_cfg->rng_sigma_est_coeff         = 11428U;
 		break;
 
 	case VL53LB_DISTANCE_MODE__EXTENDED:
-		pxmon_cfg->rate_gain_corr_factor =  4096U;
-		prse_cfg->rng_sigma_est_coeff    = 11428U;
+		pxmon_cfg->xmon_rate_gain_corr_factor =  4096U;
+		prse_cfg->rng_sigma_est_coeff         = 11428U;
 		break;
 
 	default:

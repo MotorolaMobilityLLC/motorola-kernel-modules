@@ -1,13 +1,10 @@
-/**
+/******************************************************************************
+ * This file is part of VL53LB Core Driver
  *
- * Copyright (c) 2026 STMicroelectronics.
- * All rights reserved.
+ * Copyright (C) 2026, STMicroelectronics
+ * All Rights Reserved
  *
- * This software is licensed under terms that can be found in the LICENSE file
- * in the root directory of this software component.
- *
- ******************************************************************************
- */
+ *****************************************************************************/
 
 /**
  * @file  vl53lb_llutils.c
@@ -19,16 +16,25 @@
 
 vl53lb_error_t vl53lb_llutils_enter_host_accessmode(vl53lb_configuration_t *p_dev) {
     vl53lb_error_t status = VL53LB_ERROR_NONE;
+    uint8_t system_status;
 
     _LOG_FUNCTION_START("");
 
     if (p_dev == NULL) {
         status = VL53LB_ERROR_INVALID_ARGUMENT;
     } else {
-        status = vl53lb_write8(p_dev, GO2HOST_MCU__ENABLE, 0x0);
+        status = vl53lb_read8(p_dev, GO2HOST_STATUS__SYSTEM_STATUS, &system_status);
         if (status == VL53LB_ERROR_NONE) {
-            status = vl53lb_write8(p_dev, GO1DBG__HOST_FULL_ACCESS_CTRL, 0x1);
-            vl53lb_wait_us(p_dev, 100);
+            if ((system_status & 2U) == 2U) {
+                status = VL53LB_ERROR_HOST_NOT_SYNC;
+                _LOG_TRACE_PRINT("\nUnexpected mcu_mode_active bit set 0x%x\n\n", system_status);
+            } else {
+                status = vl53lb_write8(p_dev, GO2HOST_MCU__ENABLE, 0x0);
+                if (status == VL53LB_ERROR_NONE) {
+                    status = vl53lb_write8(p_dev, GO1DBG__HOST_FULL_ACCESS_CTRL, 0x1);
+                    vl53lb_wait_us(p_dev, 100);
+                }
+            }
         }
     }
 

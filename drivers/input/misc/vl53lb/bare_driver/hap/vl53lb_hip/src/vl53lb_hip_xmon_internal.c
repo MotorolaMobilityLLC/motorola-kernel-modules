@@ -8,9 +8,6 @@
 * Copyright (c) 2026 STMicroelectronics
 * All rights reserved.
 *
-* This software is licensed under terms that can be found in the LICENSE file
-* in the root directory of this software component.
-*
 *******************************************************************************/
 
 #include "vl53lb_hap_common_defs.h"
@@ -25,45 +22,38 @@
 #include "vl53lb_hip_xmon_errors.h"
 #include "vl53lb_hip_xmon_internal.h"
 
-int32_t vl53lb_hip_xmon_set_config(
-	uint32_t                       distance_mode,
-	struct  vl53lb_hip_xmon_algo  *palgo)
+void vl53lb_hip_xmon_accum_clear(
+	struct vl53lb_hip_xmon_accum  *pdata)
 {
 
-	int32_t status = VL53LB_HAP_NO_ERR;
+	memset(
+		pdata,
+		0U,
+		sizeof(struct vl53lb_hip_xmon_accum));
+}
 
-	switch (distance_mode) {
+void vl53lb_hip_xmon_calc_xmon_rate_datum(
+	struct  vl53lb_hap_hist_pipe_cal_xtalk_rate  *pcal,
+	struct  vl53lb_hip_xmon_cfg			         *pcfg,
+	struct  vl53lb_hip_xmon_ip                   *pip)
+{
 
-	case VL53LB_DISTANCE_MODE__SHORT:
-		palgo->cfg.rate_gain_corr_factor = 4096U;
+	uint32_t cal_rate    = pcal->mcps_per_spad_default;
+	uint64_t rate_scaler = (uint64_t)pcfg->cal_rate_margin_scaler;
+	uint64_t rate_datum  = 0U;
 
-		break;
+	cal_rate =
+		(cal_rate > pcfg->cal_rate_margin_mcps_per_spad) ?
+		(cal_rate - pcfg->cal_rate_margin_mcps_per_spad) : 0U;
 
-	case VL53LB_DISTANCE_MODE__MEDIUM:
-		palgo->cfg.rate_gain_corr_factor = 4096U;
+	rate_datum  = (uint64_t)cal_rate << 12U;
+	rate_datum += (rate_scaler >> 1U);
+	rate_datum =
+		(rate_scaler > 0U) ?
+		(VL53LB_DIV_64D64_64(rate_datum, rate_scaler)) : 0U;
 
-		break;
-
-	case VL53LB_DISTANCE_MODE__LONG:
-		palgo->cfg.rate_gain_corr_factor = 4096U;
-
-		break;
-
-	case VL53LB_DISTANCE_MODE__EXTENDED:
-		palgo->cfg.rate_gain_corr_factor = 4096U;
-
-		break;
-
-	default:
-		status = vl53lb_hap_error_handler(
-			VL53LB_HIP_ALGO_XTALK_MONITOR_ID,
-			VL53LB_HIP_XMON_FUNC_ID__SET_CONFIG,
-			(uint8_t)VL53LB_HAP_INVALID_DISTANCE_MODE,
-			(uint8_t)3U);
-		break;
-	}
-
-	return status;
+	pip->xmon_rate_datum = (uint32_t)rate_datum;
+	pip->xmon_status_init_en = 1U;
 }
 
 uint32_t vl53lb_hip_xmon_calc_rate_per_spad(

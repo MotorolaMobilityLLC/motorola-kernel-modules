@@ -8,9 +8,6 @@
 * Copyright (c) 2026 STMicroelectronics
 * All rights reserved.
 *
-* This software is licensed under terms that can be found in the LICENSE file
-* in the root directory of this software component.
-*
 *******************************************************************************/
 
 #ifndef __VL53LB_HIP2_MAPS_H__
@@ -25,6 +22,7 @@
 #include "vl53lb_hip_corr1_maps.h"
 #include "vl53lb_hip_pw_hist_maps.h"
 #include "vl53lb_hip_rng_se_maps.h"
+#include "vl53lb_hip_refl_est_maps.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -38,6 +36,7 @@ struct vl53lb_hip2_algo {
 	struct vl53lb_hip_corr1_algo            corr;
 	struct vl53lb_hip_pw_hist_algo          pw_hist;
 	struct vl53lb_hip_rng_se_algo           rng_se;
+	struct vl53lb_hip_refl_est_algo         refl_est;
 };
 
 struct vl53lb_hip2_work {
@@ -70,6 +69,8 @@ struct vl53lb_hip2_version {
 	struct vl53lb_version                   pw_hist_version;
 
 	struct vl53lb_version                   rng_sigma_version;
+
+	struct vl53lb_version                   refl_est_version;
 
 	struct vl53lb_version                   xtalk_correction_version;
 

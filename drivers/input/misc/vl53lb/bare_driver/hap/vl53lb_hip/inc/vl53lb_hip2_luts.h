@@ -8,9 +8,6 @@
 * Copyright (c) 2026 STMicroelectronics
 * All rights reserved.
 *
-* This software is licensed under terms that can be found in the LICENSE file
-* in the root directory of this software component.
-*
 *******************************************************************************/
 
 #ifndef __VL53LB_HIP2_LUTS_H__
@@ -34,6 +31,8 @@ extern "C" {
 	((int32_t) 1)
 #define VL53LB_HIP2_CHECKER_TYPE__SNR \
 	((int32_t) 2)
+#define VL53LB_HIP2_CHECKER_TYPE__REFLECTANCE \
+	((int32_t) 3)
 
 #ifdef __cplusplus
 }

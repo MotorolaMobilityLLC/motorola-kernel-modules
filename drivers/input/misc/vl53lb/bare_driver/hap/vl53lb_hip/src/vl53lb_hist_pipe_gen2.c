@@ -8,9 +8,6 @@
 * Copyright (c) 2026 STMicroelectronics
 * All rights reserved.
 *
-* This software is licensed under terms that can be found in the LICENSE file
-* in the root directory of this software component.
-*
 *******************************************************************************/
 
 #include "vl53lb_hap_platform_log.h"
@@ -28,6 +25,7 @@
 #include "vl53lb_hip_corr_gen1.h"
 #include "vl53lb_hip_pw_hist.h"
 #include "vl53lb_hip_rng_sigma_est.h"
+#include "vl53lb_hip_reflectance_estimator.h"
 
 #include "vl53lb_xc1_defs.h"
 #include "vl53lb_xc1_luts.h"
@@ -112,6 +110,15 @@ int32_t vl53lb_hist_pipe_gen2_get_version(
 	if (status < VL53LB_HIP2_NO_ERROR) {
 		VL53LB_HAP_LOGD(
 			"vl53lb_hip_rng_sigma_est_get_version() failed\n");
+		return status;
+	}
+
+	status =
+		vl53lb_hip_reflectance_estimator_get_version(
+			&(pversion->refl_est_version));
+	if (status < VL53LB_HIP2_NO_ERROR) {
+		VL53LB_HAP_LOGD(
+			"vl53lb_hip_reflectance_estimator_get_version() failed\n");
 		return status;
 	}
 
