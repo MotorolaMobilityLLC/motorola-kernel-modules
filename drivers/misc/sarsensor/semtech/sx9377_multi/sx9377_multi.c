@@ -831,7 +831,7 @@ static void ps_notify_callback_work(struct work_struct *work)
     }
 }
 
-static int ps_get_state(struct power_supply *psy, bool *present)
+static int ps_get_state(Self self, struct power_supply *psy, bool *present)
 {
     int ret;
     union power_supply_propval pval = {0};
@@ -866,6 +866,7 @@ static int ps_notify_callback(struct notifier_block *block,
     struct power_supply *psy = p;
     bool present, is_target_event;
     moto_data_p moto_data = container_of(block, moto_data_t, ps_notif);
+    Self self = container_of(moto_data, self_t, moto_data);
 
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(4,9,0)
     is_target_event = (event == PSY_EVENT_PROP_CHANGED);
@@ -877,7 +878,7 @@ static int ps_notify_callback(struct notifier_block *block,
         !strncmp(psy->desc->name, "usb", sizeof("usb")))
     {
         LOG_DBG("ps notification: event = %lu", event);
-        ret = ps_get_state(psy, &present);
+        ret = ps_get_state(self, psy, &present);
         if (ret) {return ret;}
 
         if (event == PSY_EVENT_PROP_CHANGED) {
@@ -897,7 +898,7 @@ static int ps_notify_callback(struct notifier_block *block,
     {
         LOG_DBG("phone ps notification: event = %lu", event);
 
-        ret = ps_get_state(psy, &present);
+        ret = ps_get_state(self, psy, &present);
         if (ret){return ret;}
 
         if (moto_data->phone_is_present != present) {
@@ -3172,7 +3173,7 @@ static int init_auto_cali(Self self)
         LOG_ERR("Failed to get power supply");
         return -ENODEV;
     }
-    ret = ps_get_state(psy, &moto_data->ps_is_present);
+    ret = ps_get_state(self, psy, &moto_data->ps_is_present);
     if (ret) {
         LOG_ERR("Failed to get power supply property failed ret=%d", ret);
         goto FREE_NOTIFIER;
