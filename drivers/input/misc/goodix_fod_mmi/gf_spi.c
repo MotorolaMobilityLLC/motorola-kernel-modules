@@ -13,7 +13,7 @@
  * GNU General Public License for more details.
  *
  */
-#define pr_fmt(fmt)		KBUILD_MODNAME ": " fmt
+#define pr_fmt(fmt)             "goodix_fp: " fmt
 
 #include <linux/init.h>
 #include <linux/module.h>

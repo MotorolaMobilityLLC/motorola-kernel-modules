@@ -13,6 +13,7 @@
  * GNU General Public License for more details.
  *
  */
+#define pr_fmt(fmt) "goodix_fp: " fmt
 #include <linux/init.h>
 #include <linux/module.h>
 #include <linux/timer.h>
@@ -21,6 +22,7 @@
 #include <net/sock.h>
 #include <net/netlink.h>
 #include "gf_spi.h"
+
 
 #define NETLINK_TEST 25
 #define MAX_MSGSIZE 32
