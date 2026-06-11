@@ -1741,11 +1741,19 @@ static int vl53lb_parse_dt(struct device *dev, struct vl53lb_drvdata *drvdata)
 		drvdata->dev_num = -1;
 	}
 
+#ifdef MOT_DRV_TOF
+	usleep_range(3000, 4000);
+#endif
+
 	gpio_pwr = devm_gpiod_get_optional(dev, "pwr", GPIOD_OUT_HIGH);
 	if (IS_ERR(gpio_pwr))
 		dev_info(dev, "failed to get pwr (%ld)\n", PTR_ERR(gpio_pwr));
 	else if (!gpio_pwr)
 		dev_info(dev, "pwr is not configured\n");
+
+#ifdef MOT_DRV_TOF
+	usleep_range(4000, 5000);
+#endif
 
 	drvdata->gpio_xshut = devm_gpiod_get_optional(dev, "xshut", GPIOD_OUT_LOW);
 	if (IS_ERR(drvdata->gpio_xshut)) {
@@ -1804,7 +1812,11 @@ static int vl53lb_detect(struct vl53lb_drvdata *drvdata)
 
 	if (drvdata->gpio_xshut) {
 		gpiod_set_value_cansleep(drvdata->gpio_xshut, 1);
+#ifdef MOT_DRV_TOF
+		usleep_range(3000, 4000);
+#else
 		usleep_range(500, 600);
+#endif
 	}
 	ret = vl53lb_read32(&drvdata->dev.core_dev, GO2HOST_STATUS__DEVICE_ID, &sensor_id);
 	if (ret || sensor_id != VL53LB_DEVICE_ID) {
@@ -2047,7 +2059,11 @@ static int vl53lb_runtime_resume(struct device *dev)
 	switch (drvdata->suspend_power) {
 	case ULP_MODE:
 		gpiod_set_value_cansleep(drvdata->gpio_xshut, 1);
+#ifdef MOT_DRV_TOF
+		usleep_range(3000, 4000);
+#else
 		usleep_range(500, 600);
+#endif
 		dev_info(dev, "%s: ==> exit ulp mode\n", __func__);
 		if (sensor_state != PROBE_STATE) {
 			ret = VL53LB_SensorInit(&drvdata->dev);
@@ -2148,6 +2164,9 @@ static int vl53lb_runtime_suspend(struct device *dev)
 	case ULP_MODE:
 		if (drvdata->sensor_state != RANGING_STATE) {
 			gpiod_set_value_cansleep(drvdata->gpio_xshut, 0);
+#ifdef MOT_DRV_TOF
+			usleep_range(3000, 4000);
+#endif
 			dev_info(dev, "==> enter ulp mode\n");
 		} else {
 			dev_err(dev, "%s: can't enter ulp during ranging\n", __func__);
