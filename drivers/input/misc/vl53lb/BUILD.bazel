@@ -29,6 +29,6 @@ moto_ddk_module(
     ],
     local_defines = [
         "VL53LB_TIMING_DITHER_MAX_ENABLED",
-        "MOT_DRV_VL53LB_TIMING_DESIGN",
+        "MOT_DRV_TOF",
     ],
 )
