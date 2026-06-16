@@ -853,12 +853,15 @@ static ssize_t fac_compensation_show(struct device *dev,
 		struct device_attribute *attr,
 		char *buf)
 #else
-static ssize_t fac_compensation_show(struct device *dev,,
+static ssize_t fac_compensation_show(struct device *dev,
 		struct device_attribute *attr,
 		char *buf)
 #endif
 {
-	int j= 0;
+	int i = 0;
+	u32 offset = 0;
+	u32 converted_val = 0;
+	u16 cap_integer = 0;
 	u8 reg_data[AW965XX_CHANNEL_NUM_MAX*4] = {0};
 	struct aw965xx *aw965xx = dev_get_drvdata(dev);
 	struct aw_sar *p_sar = NULL;
@@ -874,11 +877,29 @@ static ssize_t fac_compensation_show(struct device *dev,,
 
 	aw965xx_get_cap_offset_send_to_tcmd(p_sar, reg_data);
 
-	for(j=0; j < sizeof(reg_data); j++){
-		buf[j] = reg_data[j];
+	for (i = 0; i < AW965XX_CHANNEL_NUM_MAX; i++) {
+		/* 1. Restore the original offset calculated by the bottom layer (little-endian) */
+		offset = (u32)reg_data[i * 4 + 0] |
+			 ((u32)reg_data[i * 4 + 1] << 8) |
+			 ((u32)reg_data[i * 4 + 2] << 16) |
+			 ((u32)reg_data[i * 4 + 3] << 24);
+
+		/* 2. Perform unit conversion to get cap_integer */
+		converted_val = offset / AW965XX_STEP_LEN_UNSIGNED_CAP_ENLARGE;
+		if (converted_val > 0xFFFF) {
+			AWLOGE(p_sar->dev, "CH%d offset converted value %u exceeds u16 limit!\n", i, converted_val);
+			cap_integer = 0xFFFF; /* Assign maximum value on overflow to prevent wrap-around */
+		} else {
+			cap_integer = (u16)converted_val;
+		}
+
+		/* 3. Write the converted integer back into the return buf in little-endian binary format */
+		buf[i * 2 + 0] = (cap_integer >> 0) & 0xFF;
+		buf[i * 2 + 1] = (cap_integer >> 8) & 0xFF;
 	}
-	return sizeof(reg_data);
+	return AW965XX_CHANNEL_NUM_MAX * 2;
 }
+
 static DEVICE_ATTR_RO(fac_compensation);
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 6, 0))
 static ssize_t fac_raw_show(struct device *dev,
