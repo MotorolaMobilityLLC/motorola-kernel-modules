@@ -1246,6 +1246,8 @@ static int mmi_get_sku_type(struct mmi_glink_chip *chip, u8 *sku_type)
 				*sku_type = MMI_CHARGER_SKU_VZW;
 			} else if (!strncmp("JPN", androidboot_radio_str, 3)) {
 				*sku_type = MMI_CHARGER_SKU_JPN;
+			} else if (!strncmp("JP", androidboot_radio_str, 2)) {
+				*sku_type = MMI_CHARGER_SKU_JPN;
 			} else if (!strncmp("ITA", androidboot_radio_str, 3)) {
 				*sku_type = MMI_CHARGER_SKU_ITA;
 			} else if (!strncmp("NAE", androidboot_radio_str, 3)) {
@@ -1493,9 +1495,11 @@ int mmi_glink_dev_init(struct mmi_glink_chip *chip,
 static int mmi_parse_dt(struct mmi_glink_chip *chip)
 {
 	int rc, byte_len, i, chrg_idx = 0;
-	int limit_capcity_by_sku = 0;
+	int limit_capacity_by_sku_count = 0;
+	u32 limit_capacity_by_sku[8];
 	int sku_upper_limit_capacity = 0;
 	int sku_lower_limit_capacity = 0;
+	bool sku_matched = false;
 	struct device_node *node = chip->dev->of_node, *child;
 
 	chip->enable_charging_limit =
@@ -1533,10 +1537,26 @@ static int mmi_parse_dt(struct mmi_glink_chip *chip)
 	if (rc)
 		chip->lower_limit_capacity = 0;
 
-	rc = of_property_read_u32(node, "mmi,limit-capacity-by-sku",
-			&limit_capcity_by_sku);
-	if (!rc && limit_capcity_by_sku > 0
-			&& limit_capcity_by_sku == chip->sku) {
+	limit_capacity_by_sku_count = of_property_count_u32_elems(node, "mmi,limit-capacity-by-sku");
+	if (limit_capacity_by_sku_count > 0) {
+		if (limit_capacity_by_sku_count > ARRAY_SIZE(limit_capacity_by_sku)) {
+			mmi_warn(chip, "SKU list exceeds max size %zu, truncating\n",
+				 ARRAY_SIZE(limit_capacity_by_sku));
+			limit_capacity_by_sku_count = ARRAY_SIZE(limit_capacity_by_sku);
+		}
+		rc = of_property_read_u32_array(node, "mmi,limit-capacity-by-sku",
+						limit_capacity_by_sku, limit_capacity_by_sku_count);
+		if (!rc) {
+			for (i = 0; i < limit_capacity_by_sku_count; i++) {
+				if (limit_capacity_by_sku[i] == chip->sku) {
+					sku_matched = true;
+					break;
+				}
+			}
+		}
+	}
+
+	if (sku_matched && chip->sku > 0) {
 		rc = of_property_read_u32(node, "mmi,sku-upper-limit-capacity",
 				&sku_upper_limit_capacity);
 		if (!rc && sku_upper_limit_capacity > 0) {
