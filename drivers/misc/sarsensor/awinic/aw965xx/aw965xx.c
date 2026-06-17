@@ -893,9 +893,9 @@ static ssize_t fac_compensation_show(struct device *dev,
 			cap_integer = (u16)converted_val;
 		}
 
-		/* 3. Write the converted integer back into the return buf in little-endian binary format */
-		buf[i * 2 + 0] = (cap_integer >> 0) & 0xFF;
-		buf[i * 2 + 1] = (cap_integer >> 8) & 0xFF;
+		/* 3. Write the converted integer back into the return buf in big-endian binary format */
+		buf[i * 2 + 0] = (cap_integer >> 8) & 0xFF;
+		buf[i * 2 + 1] = (cap_integer >> 0) & 0xFF;
 	}
 	return AW965XX_CHANNEL_NUM_MAX * 2;
 }
