@@ -685,6 +685,7 @@ static ssize_t fac_irq_state_show(struct device *dev,
 {
 	struct aw965xx *aw965xx = dev_get_drvdata(dev);
 	struct aw_sar *p_sar = NULL;
+	int irq_gpio_val = 0;
 
 	if (aw965xx == NULL)
 		return 0;
@@ -693,8 +694,14 @@ static ssize_t fac_irq_state_show(struct device *dev,
 	if (p_sar == NULL)
 		return 0;
 
-	AWLOGE(p_sar->dev, "%d Reading INT line state %d\n",p_sar->dts_info.sar_num, p_sar->irq_status);
-	return sprintf(buf, "%d\n",  p_sar->irq_status);
+	/* Get the actual GPIO pin state instead of the register status */
+	irq_gpio_val = gpio_get_value(p_sar->dts_info.irq_gpio);
+	AWLOGE(p_sar->dev, "%d Reading INT line state %d\n", p_sar->dts_info.sar_num, irq_gpio_val);
+	if (irq_gpio_val < 0) {
+		AWLOGE(p_sar->dev, "Failed to get IRQ GPIO value: %d\n", irq_gpio_val);
+		return irq_gpio_val; // Return the error code directly
+	}
+	return sprintf(buf, "%d\n", irq_gpio_val);
 }
 static DEVICE_ATTR_RO(fac_irq_state);
 
