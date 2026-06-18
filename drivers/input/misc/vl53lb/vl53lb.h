@@ -61,7 +61,11 @@
 #define ABS_XC_SC_OBJ_NUM_ROI ABS_WHEEL
 #define ABS_DMAX_FRAC_BITS ABS_GAS
 #define ABS_XTALK_VALUE ABS_BRAKE
+#ifdef MOT_DRV_TOF
+#define ABS_FLUSH ABS_MISC
+#else
 #define ABS_FLUSH ABS_PRESSURE
+#endif
 
 /* Fixed-point scale factors for converting measurement fields to float.
  * Each factor represents 2^(number_of_fractional_bits) used as divisor
