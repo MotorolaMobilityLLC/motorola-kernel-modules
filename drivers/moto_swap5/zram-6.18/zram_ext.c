@@ -695,6 +695,7 @@ static int zram_writeback_fill_page(struct zram *zram,
 	int size, sizes[2];
 	int header_sz = sizeof(struct zram_wb_header);
 	void *src, *dst;
+	void *map_addr;
 	struct zcomp_strm *zstrm;
 
 	zram_slot_lock(zram, index);
@@ -730,8 +731,17 @@ static int zram_writeback_fill_page(struct zram *zram,
 
 	zstrm = zcomp_stream_get(zram->comps[ZRAM_PRIMARY_COMP]);
 	src = zs_obj_read_begin(zram->mem_pool, handle, zstrm->local_copy);
-	dst = kmap_atomic(buf->page[idx]);
-	zhdr = (struct zram_wb_header *)(dst + offset);
+	if (unlikely(!src)) {
+		pr_err("%s: failed to read zsmalloc object handle=%lx\n", __func__, handle);
+		zcomp_stream_put(zstrm);
+		zram_clear_flag(zram, index, ZRAM_UNDER_WB);
+		zram_clear_flag(zram, index, ZRAM_IDLE);
+		zram_slot_unlock(zram, index);
+		return -EFAULT;
+	}
+
+	map_addr = kmap_atomic(buf->page[idx]);
+	zhdr = (struct zram_wb_header *)(map_addr + offset);
 	zhdr->index = index;
 	zhdr->size = size;
 	dst = (u8 *)(zhdr + 1);
@@ -740,14 +750,14 @@ static int zram_writeback_fill_page(struct zram *zram,
 		sizes[0] = PAGE_SIZE - (offset + header_sz);
 		sizes[1] = size - sizes[0];
 		memcpy(dst, src, sizes[0]);
-		kunmap_atomic(dst);
-		dst = kmap_atomic(buf->page[idx + 1]);
-		memcpy(dst, src + sizes[0], sizes[1]);
+		kunmap_atomic(map_addr);
+		map_addr = kmap_atomic(buf->page[idx + 1]);
+		memcpy(map_addr, src + sizes[0], sizes[1]);
 		buf->off[idx + 1] = sizes[1];
 	} else {
 		memcpy(dst, src, size);
 	}
-	kunmap_atomic(dst);
+	kunmap_atomic(map_addr);
 	zs_obj_read_end(zram->mem_pool, handle, src);
 	zcomp_stream_put(zstrm);
 	zram_slot_unlock(zram, index);
