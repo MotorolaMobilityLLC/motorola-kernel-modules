@@ -728,7 +728,8 @@ static int zram_writeback_fill_page(struct zram *zram,
 		return -ENOENT;
 	}
 
-	src = zs_obj_read_begin(zram->mem_pool, handle, NULL);
+	zstrm = zcomp_stream_get(zram->comps[ZRAM_PRIMARY_COMP]);
+	src = zs_obj_read_begin(zram->mem_pool, handle, zstrm->local_copy);
 	dst = kmap_atomic(buf->page[idx]);
 	zhdr = (struct zram_wb_header *)(dst + offset);
 	zhdr->index = index;
@@ -748,6 +749,7 @@ static int zram_writeback_fill_page(struct zram *zram,
 	}
 	kunmap_atomic(dst);
 	zs_obj_read_end(zram->mem_pool, handle, src);
+	zcomp_stream_put(zstrm);
 	zram_slot_unlock(zram, index);
 
 	return size;
