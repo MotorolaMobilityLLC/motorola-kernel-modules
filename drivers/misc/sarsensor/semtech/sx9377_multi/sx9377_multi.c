@@ -64,7 +64,6 @@
 
 //#define CONFIG_CAPSENSE_HEADSET_STATE
 //#define CONFIG_CAPSENSE_USB_CAL
-//#define CONFIG_CAPSENSE_FLIP_CAL
 //#define CONFIG_CAPSENSE_ATTACH_CAL
 //#define CONFIG_CAPSENSE_POWER_CONTROL_SUPPORT
 
@@ -150,9 +149,6 @@ typedef struct moto_data_s
     bool phone_is_present;
 #endif
 
-#ifdef CONFIG_CAPSENSE_FLIP_CAL
-    struct notifier_block flip_notif;
-    struct extcon_dev *ext_flip_det;
     bool phone_flip_state;
     bool phone_flip_update_regs;
     int phone_flip_open_val;
@@ -160,7 +156,6 @@ typedef struct moto_data_s
     int num_flip_open_regs;
     reg_val_p flip_open_regs;
     reg_val_p flip_close_regs;
-#endif
 
 }moto_data_t, *moto_data_p;
 
@@ -912,7 +907,6 @@ static int ps_notify_callback(struct notifier_block *block,
 }
 #endif //CONFIG_CAPSENSE_USB_CAL
 
-#ifdef CONFIG_CAPSENSE_FLIP_CAL
 static void write_flip_regs(Self self, int num_regs, reg_val_p regs)
 {
     int i;
@@ -945,27 +939,6 @@ static void update_flip_regs(Self self, unsigned long state)
         }
     }
 }
-
-static int flip_notify_callback(struct notifier_block *notifier,
-    unsigned long state, void *p)
-{
-    struct extcon_dev *edev = p;
-    moto_data_p moto_data = container_of(notifier, moto_data_t, flip_notif);
-    Self self = container_of(moto_data, self_t, moto_data);
-
-    if(moto_data->ext_flip_det == edev)
-    {
-        if(moto_data->phone_flip_state != state)
-        {
-            update_flip_regs(self, state);
-            moto_data->phone_flip_state = state;
-            schedule_work(&moto_data->ps_notify_work);
-        }
-    }
-
-    return 0;
-}
-#endif
 //=================================================================================================
 #ifdef CONFIG_CAPSENSE_HEADSET_STATE
 static int init_headset_reg(Self self)
@@ -1013,11 +986,10 @@ SUB_OUT:
 static int reset_and_init_chip_esd(Self self)
 {
     int ret = 0;
-#ifdef CONFIG_CAPSENSE_FLIP_CAL
 	int i;
 	u32 temp = 0;
 	moto_data_p moto_data = &self->moto_data;
-#endif
+
     LOG_INF("Enter");
 
     disable_irq(self->irq_id);
@@ -1030,7 +1002,6 @@ static int reset_and_init_chip_esd(Self self)
     ret = __init_reg_esd(self);
     if(ret){goto SUB_OUT;}
 
-#ifdef CONFIG_CAPSENSE_FLIP_CAL
 	if (moto_data->phone_flip_update_regs) {
 		smtc_i2c_read(self, REG_PHEN, &temp);
 		temp &= 0x000000FF;
@@ -1052,7 +1023,6 @@ static int reset_and_init_chip_esd(Self self)
 		}
 	}
     update_flip_regs(self, self->moto_data.phone_flip_state);
-#endif
 
 SUB_OUT:
     enable_irq(self->irq_id);
@@ -1748,10 +1718,8 @@ DEVICE_ATTR_STORE(reset)
 {
     u32 phen = 0;
     Self self = dev_get_drvdata(dev);
-#ifdef CONFIG_CAPSENSE_FLIP_CAL
     int i;
     moto_data_p moto_data = &self->moto_data;
-#endif
 
     if (!count){
         LOG_ERR("Invalid count= %zu", count);
@@ -1774,7 +1742,6 @@ DEVICE_ATTR_STORE(reset)
         }
     }
 
-#ifdef CONFIG_CAPSENSE_FLIP_CAL
     if (!strncmp(buf, "flip_near", 9)) {
         LOG_INF("capsense_reset_store msg: flip_near");
         if (self->esd.reinit_on) {
@@ -1812,7 +1779,6 @@ DEVICE_ATTR_STORE(reset)
         }
         update_flip_regs(self, moto_data->phone_flip_open_val);
     }
-#endif
 
     return count;
 }
@@ -2282,7 +2248,6 @@ putnode:
 }
 
 //=================================================================================================
-#ifdef CONFIG_CAPSENSE_FLIP_CAL
 static int read_flip_cali_regs(Self self, struct device_node *of_node,
     const char *dt_field, reg_val_p *out_regs)
 {
@@ -2325,8 +2290,8 @@ static int parse_flip_dt_params(Self self, struct device_node *of_node)
     ret = of_property_read_u32(of_node,"flip-gpio-when-open",
     &moto_data->phone_flip_open_val);
     if (ret){
-        LOG_ERR("Failed to parse dts flip-gpio-when-open");
-        return ret;
+        LOG_INF("Can't find flip config, assuming bar phone.");
+        return 0;
     }
 
     ret = read_flip_cali_regs(self, of_node, "flip-open-regs",
@@ -2342,7 +2307,6 @@ static int parse_flip_dt_params(Self self, struct device_node *of_node)
     moto_data->phone_flip_update_regs = true;
     return 0;
 }
-#endif
 
 static int main_map_ref_dts(Self self, struct device_node *of_node)
 {
@@ -2378,7 +2342,7 @@ static int main_map_ref_dts(Self self, struct device_node *of_node)
         ref_phid  = (s8)main_map_ref[phid*2+1];
         LOG_DBG("main_phid=%d ref_phid=%d", main_phid, ref_phid);
 
-        if (main_phid >= NUM_PHASES || (ref_phid != 0xFF && ref_phid >= NUM_PHASES)){
+        if (main_phid >= NUM_PHASES || (ref_phid != -1 && ref_phid >= NUM_PHASES)){
             LOG_ERR("Invalid dts item: main-map-ref main_phid=%d ref_phid=%d",
                 main_phid, ref_phid);
             return -EINVAL;
@@ -2596,10 +2560,8 @@ static int parse_dts(Self self)
     if (ret < 0){return ret;}
 #endif
 
-#ifdef CONFIG_CAPSENSE_FLIP_CAL
     ret = parse_flip_dt_params(self, of_node);
     if (ret < 0){return ret;}
-#endif
 
     esd->reinit_on = of_property_read_bool(of_node, "esd-reinit-on");
     LOG_DBG("cfg_esd_recovery= %d", esd->reinit_on);
@@ -3179,36 +3141,6 @@ static int init_auto_cali(Self self)
         goto FREE_NOTIFIER;
     }
 
-#ifdef CONFIG_CAPSENSE_FLIP_CAL
-    if (!of_property_read_bool(self->dev->of_node, "extcon"))
-    {
-        LOG_ERR("extcon is not in the dts");
-        ret = -EINVAL;
-        goto FREE_NOTIFIER;
-    }
-
-    moto_data->flip_notif.notifier_call = flip_notify_callback;
-    moto_data->ext_flip_det = extcon_get_edev_by_phandle(self->dev, 0);
-
-    if (IS_ERR(moto_data->ext_flip_det)) {
-        LOG_ERR("Failed to get extcon flip dev");
-        ret = -ENODEV;
-        goto FREE_NOTIFIER;
-    }
-
-    if(extcon_register_notifier(moto_data->ext_flip_det,
-        EXTCON_MECHANICAL, &moto_data->flip_notif))
-    {
-        LOG_ERR("failed to register extcon flip dev notifier");
-        ret = -EINVAL;
-        goto FREE_NOTIFIER;
-    }
-
-    moto_data->phone_flip_state =
-        extcon_get_state(moto_data->ext_flip_det, EXTCON_MECHANICAL);
-    update_flip_regs(self, moto_data->phone_flip_state);
-
-#endif //CONFIG_CAPSENSE_FLIP_CAL
     return 0;
 
 FREE_NOTIFIER:
