@@ -44,6 +44,9 @@ struct zcomp_strm {
 	/* local copy of handle memory */
 	void *local_copy;
 	struct zcomp_ctx ctx;
+#ifdef CONFIG_ZRAM_EXT
+	void *tmpbuf;
+#endif
 };
 
 struct zcomp_req {

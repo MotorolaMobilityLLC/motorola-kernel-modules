@@ -36,6 +36,10 @@
 #include <linux/kernel_read_file.h>
 
 #include "zram_drv.h"
+#ifdef CONFIG_ZRAM_EXT
+#include <linux/swap.h>
+#include "zram_ext.h"
+#endif
 #include "zram_ioctl.h"
 
 static DEFINE_IDR(zram_index_idr);
@@ -49,6 +53,10 @@ static const char *default_compressor = CONFIG_ZRAM_DEF_COMP;
 
 /* Module params (documentation at end) */
 static unsigned int num_devices = 1;
+
+#ifdef CONFIG_ZRAM_EXT
+atomic_t am_app_launch = ATOMIC_INIT(0);
+#endif
 /*
  * Pages that compress to sizes equals or greater than this are stored
  * uncompressed in memory.
@@ -80,6 +88,37 @@ static void slot_lock_init(struct zram *zram, u32 index)
  * 4) Use TRY lock variant when in atomic context
  *    - must check return value and handle locking failers
  */
+#ifdef CONFIG_ZRAM_EXT
+static __must_check bool slot_trylock(struct zram *zram, u32 index)
+{
+	unsigned long *lock = &zram->table[index].flags;
+
+	if (!test_and_set_bit_lock(ZRAM_ENTRY_LOCK, lock)) {
+		mutex_acquire(slot_dep_map(zram, index), 0, 1, _RET_IP_);
+		lock_acquired(slot_dep_map(zram, index), _RET_IP_);
+		return true;
+	}
+
+	return false;
+}
+
+static void slot_lock(struct zram *zram, u32 index)
+{
+	unsigned long *lock = &zram->table[index].flags;
+
+	mutex_acquire(slot_dep_map(zram, index), 0, 0, _RET_IP_);
+	wait_on_bit_lock(lock, ZRAM_ENTRY_LOCK, TASK_UNINTERRUPTIBLE);
+	lock_acquired(slot_dep_map(zram, index), _RET_IP_);
+}
+
+static void slot_unlock(struct zram *zram, u32 index)
+{
+	unsigned long *lock = &zram->table[index].flags;
+
+	mutex_release(slot_dep_map(zram, index), _RET_IP_);
+	clear_and_wake_up_bit(ZRAM_ENTRY_LOCK, lock);
+}
+#else
 static __must_check bool slot_trylock(struct zram *zram, u32 index)
 {
 	unsigned long *lock = &zram->table[index].__lock;
@@ -109,6 +148,7 @@ static void slot_unlock(struct zram *zram, u32 index)
 	mutex_release(slot_dep_map(zram, index), _RET_IP_);
 	clear_and_wake_up_bit(ZRAM_ENTRY_LOCK, lock);
 }
+#endif
 
 bool init_done(struct zram *zram)
 {
@@ -120,6 +160,79 @@ static inline struct zram *dev_to_zram(struct device *dev)
 	return (struct zram *)dev_to_disk(dev)->private_data;
 }
 
+#ifdef CONFIG_ZRAM_EXT
+static unsigned long get_slot_handle(struct zram *zram, u32 index)
+{
+	return zram->table[index].handle;
+}
+
+static void set_slot_handle(struct zram *zram, u32 index, unsigned long handle)
+{
+	zram->table[index].handle = handle;
+}
+
+static bool test_slot_flag(struct zram *zram, u32 index,
+			   enum zram_pageflags flag)
+{
+	return zram->table[index].flags & BIT(flag);
+}
+
+static void set_slot_flag(struct zram *zram, u32 index,
+			  enum zram_pageflags flag)
+{
+	zram->table[index].flags |= BIT(flag);
+}
+
+static void clear_slot_flag(struct zram *zram, u32 index,
+			    enum zram_pageflags flag)
+{
+	zram->table[index].flags &= ~BIT(flag);
+}
+
+static size_t get_slot_size(struct zram *zram, u32 index)
+{
+	return zram->table[index].flags & (BIT(ZRAM_FLAG_SHIFT) - 1);
+}
+
+static void set_slot_size(struct zram *zram, u32 index, size_t size)
+{
+	unsigned long flags = zram->table[index].flags >> ZRAM_FLAG_SHIFT;
+
+	zram->table[index].flags = (flags << ZRAM_FLAG_SHIFT) | size;
+}
+
+static inline bool slot_allocated(struct zram *zram, u32 index)
+{
+	return get_slot_size(zram, index) ||
+		test_slot_flag(zram, index, ZRAM_SAME) ||
+		test_slot_flag(zram, index, ZRAM_WB);
+}
+
+static inline void set_slot_comp_priority(struct zram *zram, u32 index,
+					  u32 prio)
+{
+	prio &= ZRAM_COMP_PRIORITY_MASK;
+	zram->table[index].flags &= ~(ZRAM_COMP_PRIORITY_MASK <<
+					   ZRAM_COMP_PRIORITY_BIT1);
+	zram->table[index].flags |= (prio << ZRAM_COMP_PRIORITY_BIT1);
+}
+
+static inline u32 get_slot_comp_priority(struct zram *zram, u32 index)
+{
+	u32 prio = zram->table[index].flags >> ZRAM_COMP_PRIORITY_BIT1;
+
+	return prio & ZRAM_COMP_PRIORITY_MASK;
+}
+
+static void mark_slot_accessed(struct zram *zram, u32 index)
+{
+	clear_slot_flag(zram, index, ZRAM_IDLE);
+	clear_slot_flag(zram, index, ZRAM_PP_SLOT);
+#ifdef CONFIG_ZRAM_TRACK_ENTRY_ACTIME
+	zram->table[index].ac_time = ktime_get_boottime();
+#endif
+}
+#else
 static unsigned long get_slot_handle(struct zram *zram, u32 index)
 {
 	return zram->table[index].handle;
@@ -195,6 +308,7 @@ static void mark_slot_accessed(struct zram *zram, u32 index)
 	zram->table[index].attr.ac_time = (u32)ktime_get_boottime_seconds();
 #endif
 }
+#endif
 
 static inline void update_used_max(struct zram *zram, const unsigned long pages)
 {
@@ -207,7 +321,11 @@ static inline void update_used_max(struct zram *zram, const unsigned long pages)
 					  &cur_max, pages));
 }
 
+#ifdef CONFIG_ZRAM_EXT
+bool zram_can_store_page(struct zram *zram)
+#else
 static bool zram_can_store_page(struct zram *zram)
+#endif
 {
 	unsigned long alloced_pages;
 
@@ -250,7 +368,11 @@ struct zram_pp_ctl *init_pp_ctl(void)
 	return ctl;
 }
 
+#ifdef CONFIG_ZRAM_EXT
+void release_pp_slot(struct zram *zram, struct zram_pp_slot *pps)
+#else
 static void release_pp_slot(struct zram *zram, struct zram_pp_slot *pps)
+#endif
 {
 	list_del_init(&pps->entry);
 
@@ -436,8 +558,13 @@ static void mark_idle(struct zram *zram, ktime_t cutoff)
 		}
 
 #ifdef CONFIG_ZRAM_TRACK_ENTRY_ACTIME
+#ifdef CONFIG_ZRAM_EXT
+		is_idle = !cutoff ||
+			ktime_after(cutoff, zram->table[index].ac_time);
+#else
 		is_idle = !cutoff ||
 			ktime_after(cutoff, zram->table[index].attr.ac_time);
+#endif
 #endif
 		if (is_idle)
 			set_slot_flag(zram, index, ZRAM_IDLE);
@@ -516,6 +643,7 @@ struct zram_rb_req {
 };
 
 #define FOUR_K(x) ((x) * (1 << (PAGE_SHIFT - 12)))
+#ifndef CONFIG_ZRAM_EXT
 static ssize_t bd_stat_show(struct device *dev, struct device_attribute *attr,
 			    char *buf)
 {
@@ -531,6 +659,7 @@ static ssize_t bd_stat_show(struct device *dev, struct device_attribute *attr,
 
 	return ret;
 }
+#endif
 
 static ssize_t compressed_writeback_store(struct device *dev,
 					  struct device_attribute *attr,
@@ -666,18 +795,35 @@ static ssize_t writeback_batch_size_show(struct device *dev,
 
 static void reset_bdev(struct zram *zram)
 {
+#ifdef CONFIG_ZRAM_EXT
+	if (!zram->backing_dev_file)
+		return;
+
+	/* hope filp_close flush all of IO */
+	filp_close(zram->backing_dev_file, NULL);
+	zram->backing_dev_file = NULL;
+	zram->backing_dev = NULL;
+#else
 	if (!zram->backing_dev)
 		return;
 
 	/* hope filp_close flush all of IO */
 	filp_close(zram->backing_dev, NULL);
 	zram->backing_dev = NULL;
+#endif
 	zram->bdev = NULL;
 	zram->disk->fops = &zram_devops;
 
 	zram_prefetch_cache_destroy(zram);
 	kvfree(zram->bitmap);
 	zram->bitmap = NULL;
+#ifdef CONFIG_ZRAM_EXT
+	/*
+	 * Deinitialize MotoSwap5 extensions (CONFIG_ZRAM_EXT) during backing device reset.
+	 * This releases refcount tables, prefetch threads, and custom smaps tracepoints.
+	 */
+	deinit_zram_ext(zram);
+#endif
 }
 
 static ssize_t backing_dev_show(struct device *dev,
@@ -689,7 +835,11 @@ static ssize_t backing_dev_show(struct device *dev,
 	ssize_t ret;
 
 	guard(rwsem_read)(&zram->init_lock);
+#ifdef CONFIG_ZRAM_EXT
+	file = zram->backing_dev_file;
+#else
 	file = zram->backing_dev;
+#endif
 	if (!file) {
 		memcpy(buf, "none\n", 5);
 		return 5;
@@ -764,10 +914,27 @@ static ssize_t backing_dev_store(struct device *dev,
 		goto out;
 	}
 
+#ifdef CONFIG_ZRAM_EXT
+	/*
+	 * Under CONFIG_ZRAM_EXT, we also call init_zram_ext() to initialize our custom allocation bitmaps
+	 * and prefetch threads. The native bitmap is still allocated above to keep GKI 6.18 standard
+	 * writeback functions safe from NULL dereferences.
+	 */
+	err = init_zram_ext(zram, nr_pages, bitmap_sz);
+	if (err)
+		goto out;
+#endif
+
 	reset_bdev(zram);
 
+#ifdef CONFIG_ZRAM_EXT
+	zram->bdev = I_BDEV(inode);
+	zram->backing_dev = I_BDEV(inode);
+	zram->backing_dev_file = backing_dev;
+#else
 	zram->bdev = I_BDEV(inode);
 	zram->backing_dev = backing_dev;
+#endif
 	zram->bitmap = bitmap;
 	zram->nr_pages = nr_pages;
 
@@ -1859,7 +2026,11 @@ static ssize_t read_block_state(struct file *file, char __user *buf,
 
 		copied = snprintf(kbuf + written, count,
 			"%12zd %12u.%06d %c%c%c%c%c%c\n",
+#ifdef CONFIG_ZRAM_EXT
+			index, (u32)(ktime_to_ns(zram->table[index].ac_time) / NSEC_PER_SEC), 0,
+#else
 			index, zram->table[index].attr.ac_time, 0,
+#endif
 			test_slot_flag(zram, index, ZRAM_SAME) ? 's' : '.',
 			test_slot_flag(zram, index, ZRAM_WB) ? 'w' : '.',
 			test_slot_flag(zram, index, ZRAM_HUGE) ? 'h' : '.',
@@ -2276,7 +2447,11 @@ static void slot_free(struct zram *zram, u32 index)
 	unsigned long handle;
 
 #ifdef CONFIG_ZRAM_TRACK_ENTRY_ACTIME
+#ifdef CONFIG_ZRAM_EXT
+	zram->table[index].ac_time = ktime_set(0, 0);
+#else
 	zram->table[index].attr.ac_time = 0;
+#endif
 #endif
 
 	clear_slot_flag(zram, index, ZRAM_IDLE);
@@ -3311,6 +3486,35 @@ static DEVICE_ATTR_WO(recompress);
 #endif
 static DEVICE_ATTR_WO(algorithm_params);
 
+#ifdef CONFIG_ZRAM_EXT
+/*
+ * sysfs attribute to read and write am_app_launch atomic variable.
+ * Used by MotoSwap5 user-space components to coordinate prefetching and app launch.
+ */
+static ssize_t am_app_launch_show(struct device *dev,
+		struct device_attribute *attr, char *buf)
+{
+	return sysfs_emit(buf, "%d\n", atomic_read(&am_app_launch));
+}
+
+static ssize_t am_app_launch_store(struct device *dev,
+		struct device_attribute *attr, const char *buf, size_t len)
+{
+	int val;
+
+	if (kstrtoint(buf, 10, &val))
+		return -EINVAL;
+
+	atomic_set(&am_app_launch, val);
+	return len;
+}
+
+static DEVICE_ATTR_RW(am_app_launch);
+
+/* sysfs attribute to display the MotoSwap5 extension version */
+static DEVICE_ATTR_RO(zram_ext_version);
+#endif
+
 static struct attribute *zram_disk_attrs[] = {
 	&dev_attr_disksize.attr,
 	&dev_attr_initstate.attr,
@@ -3337,6 +3541,10 @@ static struct attribute *zram_disk_attrs[] = {
 	&dev_attr_recompress.attr,
 #endif
 	&dev_attr_algorithm_params.attr,
+#ifdef CONFIG_ZRAM_EXT
+	&dev_attr_am_app_launch.attr,
+	&dev_attr_zram_ext_version.attr,
+#endif
 	NULL,
 };
 
@@ -3567,7 +3775,11 @@ static int __init zram_init(void)
 	struct zram_table_entry zram_te;
 	int ret;
 
+#ifdef CONFIG_ZRAM_EXT
+	BUILD_BUG_ON(__NR_ZRAM_PAGEFLAGS > sizeof(zram_te.flags) * 8);
+#else
 	BUILD_BUG_ON(__NR_ZRAM_PAGEFLAGS > sizeof(zram_te.attr.flags) * 8);
+#endif
 
 	ret = cpuhp_setup_state_multi(CPUHP_ZCOMP_PREPARE, "block/zram:prepare",
 				      zcomp_cpu_up_prepare, zcomp_cpu_dead);
@@ -3620,3 +3832,75 @@ MODULE_PARM_DESC(num_devices, "Number of pre-created zram devices");
 MODULE_LICENSE("Dual BSD/GPL");
 MODULE_AUTHOR("Nitin Gupta <ngupta@vflare.org>");
 MODULE_DESCRIPTION("Compressed RAM Block Device");
+
+#ifdef CONFIG_ZRAM_EXT
+unsigned long zram_get_handle(struct zram *zram, u32 index)
+{
+	return get_slot_handle(zram, index);
+}
+
+void zram_set_handle(struct zram *zram, u32 index, unsigned long handle)
+{
+	set_slot_handle(zram, index, handle);
+}
+
+bool zram_test_flag(struct zram *zram, u32 index, enum zram_pageflags flag)
+{
+	return test_slot_flag(zram, index, flag);
+}
+
+void zram_set_flag(struct zram *zram, u32 index, enum zram_pageflags flag)
+{
+	set_slot_flag(zram, index, flag);
+}
+
+void zram_clear_flag(struct zram *zram, u32 index, enum zram_pageflags flag)
+{
+	clear_slot_flag(zram, index, flag);
+}
+
+size_t zram_get_obj_size(struct zram *zram, u32 index)
+{
+	return get_slot_size(zram, index);
+}
+
+void zram_set_obj_size(struct zram *zram, u32 index, size_t size)
+{
+	set_slot_size(zram, index, size);
+}
+
+bool zram_allocated(struct zram *zram, u32 index)
+{
+	return slot_allocated(zram, index);
+}
+
+u32 zram_get_priority(struct zram *zram, u32 index)
+{
+	return get_slot_comp_priority(zram, index);
+}
+
+void zram_slot_lock(struct zram *zram, u32 index)
+{
+	slot_lock(zram, index);
+}
+
+bool zram_slot_trylock(struct zram *zram, u32 index)
+{
+	return slot_trylock(zram, index);
+}
+
+void zram_slot_unlock(struct zram *zram, u32 index)
+{
+	slot_unlock(zram, index);
+}
+
+void zram_free_page(struct zram *zram, size_t index)
+{
+	slot_free(zram, index);
+}
+
+int zram_read_from_zspool(struct zram *zram, struct page *page, u32 index)
+{
+	return read_from_zspool(zram, page, index);
+}
+#endif
