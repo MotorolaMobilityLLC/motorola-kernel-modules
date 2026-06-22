@@ -708,6 +708,19 @@ static int zram_writeback_fill_page(struct zram *zram,
 		return 0;
 	}
 	size = zram_get_obj_size(zram, index);
+	/*
+	 * [MOTO_SWAP5 0005 Fix Infinite Writeback Retry Loop]:
+	 * GKI 6.18 supports Full Page Storage which may cause size to return exactly 4096 bytes.
+	 * If the compressed page size plus header_sz exceeds a single physical page (4104 > 4096),
+	 * it cannot be packed and written back due to physical limits.
+	 * We must safely unlock and return 0 to skip this slot, strictly avoiding returning -ENOSPC
+	 * which would trigger an infinite retry loop in the upper-level zram_writeback_index.
+	 */
+	if (unlikely(size + header_sz > PAGE_SIZE)) {
+		pr_err_ratelimited("MOTO_SWAP_TRACK: [K]: Skip huge page %u (size %d) that exceeds buffer limit\n", index, size);
+		zram_slot_unlock(zram, index);
+		return 0;
+	}
 	if ((idx == NR_ZWBS - 1 && offset + header_sz + size > PAGE_SIZE) ||
 			offset + header_sz > PAGE_SIZE) {
 		zram_slot_unlock(zram, index);
