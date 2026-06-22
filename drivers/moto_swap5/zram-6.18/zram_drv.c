@@ -1263,8 +1263,21 @@ int zram_prefetch_cache_drop(struct zram *zram, u32 index)
 	int err;
 
 	err = zram_prefetch_cache_pop(zram, index, &blk_idx);
-	if (!err)
+	if (!err) {
+#ifdef CONFIG_ZRAM_EXT
+		/*
+		 * [MOTO_SWAP5 0006 Fix Out-Of-Bounds Paging Fault]:
+		 * Under CONFIG_ZRAM_EXT, the 'blk_idx' stored in the prefetch cache is
+		 * actually an encoded composite handle. Calling the standard
+		 * zram_release_bdev_block() directly with this encoded value would
+		 * cause out-of-bounds bitwise operations and a kernel page fault.
+		 * We must use free_block_bdev() which decodes and releases it safely.
+		 */
+		free_block_bdev(zram, blk_idx);
+#else
 		zram_release_bdev_block(zram, blk_idx);
+#endif
+	}
 
 	return err;
 }
@@ -1321,7 +1334,17 @@ static int zram_populate_table(struct zram *zram, struct page *page, u32 index)
 		zs_free(zram->mem_pool, handle);
 		return err;
 	} else if (err == 0) {
+#ifdef CONFIG_ZRAM_EXT
+		/*
+		 * [MOTO_SWAP5 0006 Fix Out-Of-Bounds Paging Fault]:
+		 * Under CONFIG_ZRAM_EXT, the 'blk_idx' represents the encoded handle.
+		 * We must decode it using free_block_bdev() to release the loop device blocks
+		 * and prevent out-of-bounds memory corruption or page faults.
+		 */
+		free_block_bdev(zram, blk_idx);
+#else
 		zram_release_bdev_block(zram, blk_idx);
+#endif
 	}
 
 	clear_slot_flag(zram, index, ZRAM_WB);
@@ -2471,7 +2494,20 @@ static void slot_free(struct zram *zram, u32 index)
 
 	if (test_slot_flag(zram, index, ZRAM_WB)) {
 		clear_slot_flag(zram, index, ZRAM_WB);
+#ifdef CONFIG_ZRAM_EXT
+		/*
+		 * [MOTO_SWAP5 0006 Fix slot_free Out-Of-Bounds Paging Fault]:
+		 * Under CONFIG_ZRAM_EXT, get_slot_handle() returns an encoded composite handle
+		 * (blk_idx | offset | size) instead of a raw blk_idx. Calling the standard
+		 * zram_release_bdev_block() with this encoded handle would result in an
+		 * out-of-bounds bitwise access in test_and_clear_bit(), leading to a
+		 * Kernel Page Fault (DABT level 3 translation fault) and loop block leaks.
+		 * We must redirect this call to free_block_bdev() which safely decodes the handle.
+		 */
+		free_block_bdev(zram, get_slot_handle(zram, index));
+#else
 		zram_release_bdev_block(zram, get_slot_handle(zram, index));
+#endif
 		goto out;
 	}
 
