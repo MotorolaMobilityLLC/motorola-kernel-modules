@@ -636,9 +636,11 @@ static struct attribute *vl53lb_attributes[] = { &dev_attr_sensor_uid.attr,
 						 &dev_attr_suspend_power.attr,
 						 NULL };
 
+#ifndef MOT_DRV_TOF
 static const struct attribute_group vl53lb_attr_group = {
 	.attrs = vl53lb_attributes,
 };
+#endif
 
 /**
  * vl53lb_read_xtalk_data() - Read xtalk data from sysfs bin file.
@@ -742,6 +744,23 @@ static struct bin_attribute vl53lb_xtalk_data_attr = {
 	.read = vl53lb_read_xtalk_data,
 	.write = vl53lb_write_xtalk_data,
 };
+
+#ifdef MOT_DRV_TOF
+static const struct bin_attribute *const vl53lb_bin_attributes[] = {
+	&vl53lb_xtalk_data_attr,
+	NULL,
+};
+
+static const struct attribute_group vl53lb_attr_group = {
+	.attrs = vl53lb_attributes,
+	.bin_attrs = vl53lb_bin_attributes,
+};
+
+static const struct attribute_group *vl53lb_attr_groups[] = {
+	&vl53lb_attr_group,
+	NULL,
+};
+#endif
 
 /**
  * vl53lb_get_param() - Handle IOCTL to get driver parameters.
@@ -1865,11 +1884,18 @@ static int vl53lb_register_device(struct vl53lb_drvdata *drvdata)
 	input_set_abs_params(drvdata->input, ABS_XTALK_VALUE, 0, 0x7fffffff, 0, 0);
 
 	drvdata->input->dev.parent = &drvdata->client->dev;
+
+#ifdef MOT_DRV_TOF
+	drvdata->input->dev.groups = vl53lb_attr_groups;
+	input_set_drvdata(drvdata->input, drvdata);
+#endif
+
 	ret = input_register_device(drvdata->input);
 	if (ret) {
 		pr_err("%s: Failed to register input device\n", __func__);
 		return ret;
 	}
+#ifndef MOT_DRV_TOF
 	input_set_drvdata(drvdata->input, drvdata);
 
 	/* register sysfs hooks */
@@ -1884,6 +1910,7 @@ static int vl53lb_register_device(struct vl53lb_drvdata *drvdata)
 		dev_err(&drvdata->input->dev, "failed to create sysfs bin file, error: %d\n", ret);
 		return ret;
 	}
+#endif
 
 	/* register misc device */
 	drvdata->misc.minor = MISC_DYNAMIC_MINOR;
@@ -1897,7 +1924,9 @@ static int vl53lb_register_device(struct vl53lb_drvdata *drvdata)
 	ret = misc_register(&drvdata->misc);
 	if (ret) {
 		pr_err("%s: Error for misc_register %d\n", __func__, ret);
+#ifndef MOT_DRV_TOF
 		sysfs_remove_bin_file(&drvdata->input->dev.kobj, &vl53lb_xtalk_data_attr);
+#endif
 		return ret;
 	}
 
@@ -2016,8 +2045,11 @@ static void vl53lb_i2c_remove(struct i2c_client *client)
 		if (sensor_state == RANGING_STATE)
 			cancel_delayed_work_sync(&drvdata->dwork);
 		misc_deregister(&drvdata->misc);
+
+#ifndef MOT_DRV_TOF
 		if (drvdata->input)
 			sysfs_remove_bin_file(&drvdata->input->dev.kobj, &vl53lb_xtalk_data_attr);
+#endif
 
 		pm_runtime_disable(&client->dev);
 		if (drvdata->gpio_xshut)
