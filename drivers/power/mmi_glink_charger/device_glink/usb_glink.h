@@ -28,6 +28,7 @@ enum typec_reset_type
     TYPEC_RESET_ROLE_TRY_SRC = 2,
     TYPEC_RESET_ROLE_SNK_ONLY = 3,
     TYPEC_RESET_ROLE_SRC_ONLY = 4,
+    TYPEC_RESET_ROLE_DISABLE = 5,
 };
 
 enum {
@@ -115,6 +116,7 @@ struct usb_glink_dev {
 
 	u32 otg_boost_limit_vph_mv;
 	u32 otg_boost_recover_vph_mv;
+	enum typec_reset_type reset_type;
 };
 
 struct glink_device *usb_glink_device_register(struct mmi_glink_chip *chip, struct mmi_glink_dev_dts_info *dev_dts);

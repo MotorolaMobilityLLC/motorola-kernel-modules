@@ -72,6 +72,8 @@ static ssize_t typec_reset_store(struct device *dev,
 			&reset,
 			sizeof(reset));
 
+	chip->reset_type = reset;
+
 	return rc ? rc : count;
 }
 static DEVICE_ATTR(typec_reset, 0220, NULL, typec_reset_store);
@@ -177,6 +179,7 @@ static void glink_usb_work(struct work_struct *work)
 {
 	int rc;
 	u32 vph_mv = 0;
+	u32 snk_current = 0, src_current = 0;
 	unsigned int reset_type = 0;
 	struct mmi_pmic_info pmic_info;
 	static bool otg_boost_limited = false;
@@ -332,9 +335,39 @@ static void glink_usb_work(struct work_struct *work)
 			chip->src_thermal_levels[chip->src_therm_state]);
 	}
 
-	if (chip->otg_boost_limit_vph_mv <= 0 ||
-	    chip->otg_boost_recover_vph_mv <= 0) {
-		return;
+	if (chip->num_snk_thermal_levels > chip->snk_therm_state) {
+		snk_current = chip->snk_thermal_levels[chip->snk_therm_state];
+		if (snk_current == 0) {
+			reset_type = TYPEC_RESET_ROLE_DISABLE;
+			rc = qti_charger_set_property(OEM_PROP_TYPEC_RESET,
+				&reset_type,
+				sizeof(reset_type));
+			if (!rc) {
+				chip->reset_type = reset_type;
+				mmi_info(chip->mmi_chip,
+					"Set reset type to %d due to snk_current %d", reset_type, snk_current);
+			}
+			goto schedule;
+		}
+	}
+
+	if (chip->num_src_thermal_levels > chip->src_therm_state) {
+		src_current = chip->src_thermal_levels[chip->src_therm_state];
+		mmi_info(chip->mmi_chip, "SRC current mitigate: %d, src_current %d\n",
+			chip->src_thermal_levels[chip->src_therm_state], src_current);
+
+		if (src_current == 0) {
+			reset_type = TYPEC_RESET_ROLE_SNK_ONLY;
+			rc = qti_charger_set_property(OEM_PROP_TYPEC_RESET,
+				&reset_type,
+				sizeof(reset_type));
+			if (!rc) {
+				chip->reset_type = reset_type;
+				mmi_info(chip->mmi_chip,
+					"Set reset type to %d due to src_current = %d", reset_type, src_current);
+			}
+			goto schedule;
+		}
 	}
 
 	rc = qti_charger_get_property(OEM_PROP_PMIC_INFO,
@@ -345,34 +378,55 @@ static void glink_usb_work(struct work_struct *work)
 		pmic_info = chip->mmi_chip->pmic_info;
 	}
 	vph_mv = pmic_info.pmic_vph_uv / 1000;
-	if (usb_info.otg_st && vph_mv <= chip->otg_boost_limit_vph_mv) {
+	if (usb_info.otg_st &&
+		chip->otg_boost_limit_vph_mv > 0 &&
+		vph_mv <= chip->otg_boost_limit_vph_mv) {
 		reset_type = TYPEC_RESET_ROLE_SNK_ONLY;
 		rc = qti_charger_set_property(OEM_PROP_TYPEC_RESET,
 				&reset_type,
 				sizeof(reset_type));
 		if (!rc) {
 			otg_boost_limited = true;
+			chip->reset_type = reset_type;
 			mmi_warn(chip->mmi_chip,
 				"OTG boost limited for low vph: %dmV\n", vph_mv);
 		}
 	} else if (otg_boost_limited && usb_info.cid_st == 0) {
 		otg_boost_limited = false;
 		mmi_warn(chip->mmi_chip, "OTG boost recovered for otg cable removal\n");
-	} else if (otg_boost_limited && vph_mv > chip->otg_boost_recover_vph_mv) {
+	} else if (otg_boost_limited &&
+		chip->otg_boost_recover_vph_mv > 0 &&
+		vph_mv > chip->otg_boost_recover_vph_mv) {
 		otg_boost_limited = false;
 		reset_type = TYPEC_RESET_ROLE_TRY_SNK;
 		rc = qti_charger_set_property(OEM_PROP_TYPEC_RESET,
 				&reset_type,
 				sizeof(reset_type));
 		if (!rc) {
+			chip->reset_type = reset_type;
 			mmi_warn(chip->mmi_chip,
 				"OTG boost recovered for normal vph: %dmV\n", vph_mv);
 		}
+	} else if ((snk_current !=0 && chip->reset_type == TYPEC_RESET_ROLE_DISABLE) ||
+		(src_current != 0 && chip->reset_type == TYPEC_RESET_ROLE_SNK_ONLY)) {
+		reset_type = TYPEC_RESET_ROLE_TRY_SNK;
+		rc = qti_charger_set_property(OEM_PROP_TYPEC_RESET,
+				&reset_type,
+				sizeof(reset_type));
+		if (!rc) {
+			chip->reset_type = reset_type;
+			mmi_info(chip->mmi_chip,
+				"Typec-CC recovered, src_current %d, snk_current %d\n", src_current, snk_current);
+		}
 	}
 
-	if (otg_boost_limited || usb_info.otg_st) {
+schedule:
+	if (otg_boost_limited || usb_info.otg_st ||
+		((chip->num_src_thermal_levels > 0) && !src_current) ||
+		((chip->num_snk_thermal_levels > 0) && !snk_current)) {
 		schedule_delayed_work(&chip->usb_work, msecs_to_jiffies(5000));
 	}
+	return;
 }
 
 static int usb_snk_therm_get_max_state(struct thermal_cooling_device *cdev,
@@ -402,6 +456,7 @@ static int usb_snk_therm_set_cur_state(struct thermal_cooling_device *cdev,
 	int rc = 0;
 	u32 snk_current = 0;
 	u32 level = state;
+	unsigned int reset_type = 0;
 	struct usb_glink_dev *chip = cdev->devdata;
 
 	if (chip->snk_therm_state == state)
@@ -419,16 +474,16 @@ static int usb_snk_therm_set_cur_state(struct thermal_cooling_device *cdev,
 	snk_current = chip->snk_thermal_levels[level];
 	if ((snk_current > 0 ||
 	     chip->usb_info.partner_type == TYPEC_PARTNER_SNK_TYPEC_DEFAULT) &&
-	    chip->mmi_chip->is_softbank &&
-	    gpio_is_valid(chip->otp_en_gpio) &&
-	    gpio_get_value(chip->otp_en_gpio) > 0) {
+		chip->mmi_chip->is_softbank &&
+		gpio_is_valid(chip->otp_en_gpio) &&
+		gpio_get_value(chip->otp_en_gpio) > 0) {
 		gpio_direction_output(chip->otp_en_gpio, 0);
 		mmi_warn(chip->mmi_chip, "usb otp is disabled\n");
 	} else if (snk_current == 0 &&
-	    chip->mmi_chip->is_softbank &&
-	    gpio_is_valid(chip->otp_en_gpio) &&
-	    gpio_get_value(chip->otp_en_gpio) == 0 &&
-	    chip->usb_info.partner_type != TYPEC_PARTNER_SNK_TYPEC_DEFAULT) {
+		chip->mmi_chip->is_softbank &&
+		gpio_is_valid(chip->otp_en_gpio) &&
+		gpio_get_value(chip->otp_en_gpio) == 0 &&
+		chip->usb_info.partner_type != TYPEC_PARTNER_SNK_TYPEC_DEFAULT) {
 		gpio_direction_output(chip->otp_en_gpio, 1);
 		mmi_warn(chip->mmi_chip, "usb otp is enabled\n");
 	}
@@ -440,6 +495,18 @@ static int usb_snk_therm_set_cur_state(struct thermal_cooling_device *cdev,
 	} else {
 		mmi_warn(chip->mmi_chip, "Limit usb input current: %d\n", snk_current);
 		chip->snk_therm_state = state;
+	}
+
+    if (snk_current == 0) {
+		reset_type = TYPEC_RESET_ROLE_DISABLE;
+		rc = qti_charger_set_property(OEM_PROP_TYPEC_RESET,
+				&reset_type,
+				sizeof(reset_type));
+		if (!rc) {
+			chip->reset_type = reset_type;
+			mmi_info(chip->mmi_chip,
+				"disable Type-C module due to the snk_current is 0");
+		}
 	}
 
 	return rc;
@@ -478,6 +545,7 @@ static int usb_src_therm_set_cur_state(struct thermal_cooling_device *cdev,
 	int rc = 0;
 	u32 src_current = 0;
 	u32 level = state;
+	unsigned int reset_type = 0;
 	struct usb_glink_dev *chip = cdev->devdata;
 
 	if (chip->src_therm_state == state)
@@ -506,6 +574,18 @@ static int usb_src_therm_set_cur_state(struct thermal_cooling_device *cdev,
 	} else {
 		mmi_warn(chip->mmi_chip, "Limit usb output current: %d\n", src_current);
 		chip->src_therm_state = state;
+	}
+
+	if (src_current == 0) {
+		reset_type = TYPEC_RESET_ROLE_SNK_ONLY;
+		rc = qti_charger_set_property(OEM_PROP_TYPEC_RESET,
+				&reset_type,
+				sizeof(reset_type));
+		if (!rc) {
+			chip->reset_type = reset_type;
+			mmi_info(chip->mmi_chip,
+				"Set reset type to SNK_ONLY");
+		}
 	}
 
 	return rc;
