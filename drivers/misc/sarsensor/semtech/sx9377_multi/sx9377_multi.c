@@ -1975,11 +1975,11 @@ DEVICE_ATTR_STORE(fac_enable)
 
     if ( !strncmp(buf, "1", 1)) {
         LOG_INF("enable cap sensor");
-        phen |= self->main_phases;
+        phen |= 0xFF;
         smtc_enable_phases(self, phen);
     } else if ( !strncmp(buf, "0", 1)) {
         LOG_INF("disnable cap sensor");
-        phen &= ~(self->main_phases);
+        phen &= 0xFFFFFF00;
         smtc_enable_phases(self, phen);
         for(phid = 0; phid < NUM_PHASES; phid++) {
             phase_p phase = &self->phases[phid];
