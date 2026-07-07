@@ -716,7 +716,7 @@ static int bm_ulog_kthread(void *param)
 	return 0;
 }
 
-bool bm_ulog_is_bm_ulog_enabled(struct bm_ulog_dev *bmdev)
+static bool bm_ulog_is_bm_ulog_enabled(struct bm_ulog_dev *bmdev)
 {
 	struct device_node *np = of_find_node_by_path("/chosen");
 	bool rt = false;

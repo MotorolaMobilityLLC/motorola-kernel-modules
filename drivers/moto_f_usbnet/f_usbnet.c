@@ -259,7 +259,7 @@ static const char *usb_description = "Motorola BLAN Interface";
 
 static int ether_queue_out(struct usb_request *req ,
 				struct usbnet_context *context);
-struct usb_request *usb_get_recv_request(struct usbnet_context *context);
+static struct usb_request *usb_get_recv_request(struct usbnet_context *context);
 static void defer_kevent(struct usbnet_context *context, int flag);
 static void eth_work(struct work_struct *work);
 static void rx_fill(struct usbnet_context *context)
@@ -413,7 +413,7 @@ fail:
 	return ret;
 }
 
-struct usb_request *usb_get_recv_request(struct usbnet_context *context)
+static struct usb_request *usb_get_recv_request(struct usbnet_context *context)
 {
 	unsigned long flags;
 	struct usb_request *req;
@@ -431,7 +431,7 @@ struct usb_request *usb_get_recv_request(struct usbnet_context *context)
 	return req;
 }
 
-struct usb_request *usb_get_xmit_request(int stop_flag, struct net_device *dev)
+static struct usb_request *usb_get_xmit_request(int stop_flag, struct net_device *dev)
 {
 	struct usbnet_context *context = netdev_priv(dev);
 	unsigned long flags;
