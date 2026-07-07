@@ -3,8 +3,19 @@
 #include <linux/input.h>
 #include <string.h>
 #include <unistd.h>
+#include <stdio.h>
+#include <time.h>
 
 #include "main.h"
+
+static inline int32_t decode_int32(const uint8_t *p_buff)
+{
+
+	uint32_t value = ((uint32_t)p_buff[3] << 24U) | ((uint32_t)p_buff[2] << 16U) |
+			 ((uint32_t)p_buff[1] << 8U) | (uint32_t)p_buff[0];
+
+	return (int32_t)value;
+}
 
 static inline uint32_t decode_uint32(const uint8_t *p_buff)
 {
@@ -33,6 +44,44 @@ static inline void encode_uint32(uint8_t *p_buff, uint32_t value)
 	p_buff[1] = (uint8_t)((value >> 8U) & 0xFFU);
 	p_buff[2] = (uint8_t)((value >> 16U) & 0xFFU);
 	p_buff[3] = (uint8_t)((value >> 24U) & 0xFFU);
+}
+
+uint32_t decode_adaptive_xtalk(uint8_t *pbuff, adaptive_xtalk_t *pstruct)
+{
+	uint32_t buff_count = 0;
+	uint8_t *p_buff = pbuff;
+
+	pstruct->xtalk_monitor_mcps_per_spad = decode_uint32(&p_buff[buff_count]);
+	buff_count += 4U;
+
+	pstruct->xtalk_monitor_mcps_per_spad_sigma = decode_uint32(&p_buff[buff_count]);
+	buff_count += 4U;
+
+	pstruct->xtalk_monitor_mcps_per_spad_scaled = decode_uint32(&p_buff[buff_count]);
+	buff_count += 4U;
+
+	pstruct->xtalk_monitor_location = decode_int32(&p_buff[buff_count]);
+	buff_count += 4U;
+
+	pstruct->xtalk_monitor_status = decode_int32(&p_buff[buff_count]);
+	buff_count += 4U;
+
+	pstruct->xtalk_monitor_change_flag = decode_uint32(&p_buff[buff_count]);
+	buff_count += 4U;
+
+	pstruct->xtalk_adaptive_mcps_per_spad = decode_uint32(&p_buff[buff_count]);
+	buff_count += 4U;
+
+	pstruct->xtalk_adaptive_use_default = decode_uint32(&p_buff[buff_count]);
+	buff_count += 4U;
+
+	pstruct->xtalk_applied_mcps_per_spad = decode_uint32(&p_buff[buff_count]);
+	buff_count += 4U;
+
+	pstruct->xtalk_rate_fractional_bits = decode_uint32(&p_buff[buff_count]);
+	buff_count += 4U;
+
+	return buff_count;
 }
 
 uint32_t decode_cal_buf(uint8_t *cal_buf, cal_xtalk_rate_t *rate, cal_xtalk_shape *shape)
@@ -131,6 +180,143 @@ static inline uint32_t encode_xtalk_shape(cal_xtalk_shape *pstruct, uint8_t *pbu
 	buff_count += 1U;
 
 	return buff_count;
+}
+
+int vl53lb_write_nvm_cal(vl53lb_ctx_t *ctx)
+{
+	int rc = 0;
+	char nvm_cal_path[128];
+	FILE *fp;
+	size_t write_count;
+	struct vl53lb_nvm_cal_data nvm_cal = { 0 };
+
+	rc = ioctl(ctx->fd_dev, IOCTL_GET_NVM_CAL, &nvm_cal);
+	if (rc) {
+		DBG_ERR("failed to IOCTL_GET_NVM_CAL : %s\n", strerror(errno));
+		return rc;
+	}
+
+	snprintf(nvm_cal_path, sizeof(nvm_cal_path), "%s/nvm_cal.bin", ctx->debug_folder);
+	fp = fopen(nvm_cal_path, "wb");
+	if (!fp) {
+		DBG_ERR("failed to open %s for write!\n", nvm_cal_path);
+		return -1;
+	}
+	write_count = fwrite(&nvm_cal, 1, sizeof(nvm_cal), fp);
+	if (write_count != sizeof(nvm_cal)) {
+		DBG_ERR("failed. write bytes=%zu (expected %zu) for %s\n", write_count,
+			sizeof(nvm_cal), nvm_cal_path);
+		fclose(fp);
+		return -1;
+	}
+	fclose(fp);
+
+	return 0;
+}
+
+int vl53lb_write_config(vl53lb_ctx_t *ctx)
+{
+	int rc = 0;
+	char config_path[128];
+	FILE *fp;
+	size_t write_count;
+	struct vl53lb_config_data config = { 0 };
+
+	rc = ioctl(ctx->fd_dev, IOCTL_GET_CONFIG, &config);
+	if (rc) {
+		DBG_ERR("failed to IOCTL_GET_CONFIG : %s\n", strerror(errno));
+		return rc;
+	}
+
+	snprintf(config_path, sizeof(config_path), "%s/config.bin", ctx->debug_folder);
+	fp = fopen(config_path, "wb");
+	if (!fp) {
+		DBG_ERR("failed to open %s for write!\n", config_path);
+		return -1;
+	}
+	write_count = fwrite(&config, 1, sizeof(config), fp);
+	if (write_count != sizeof(config)) {
+		DBG_ERR("failed. write bytes=%zu (expected %zu) for %s\n", write_count,
+			sizeof(config), config_path);
+		fclose(fp);
+		return -1;
+	}
+	fclose(fp);
+
+	return 0;
+}
+
+int vl53lb_write_adaptive_buf(vl53lb_ctx_t *ctx)
+{
+	int rc = 0;
+	char file_path[128];
+	FILE *fp;
+	size_t write_count;
+	struct vl53lb_adaptive_buf adaptive_buf = { 0 };
+
+	rc = ioctl(ctx->fd_dev, IOCTL_GET_ADAPTIVE_BUF, &adaptive_buf);
+	if (rc) {
+		DBG_ERR("failed to IOCTL_GET_ADAPTIVE_BUF : %s\n", strerror(errno));
+		return rc;
+	}
+
+	snprintf(file_path, sizeof(file_path), "%s/adaptive_buf.bin", ctx->debug_folder);
+	fp = fopen(file_path, "wb");
+	if (!fp) {
+		DBG_ERR("failed to open %s for write!\n", file_path);
+		return -1;
+	}
+	write_count = fwrite(&adaptive_buf, 1, sizeof(adaptive_buf), fp);
+	if (write_count != sizeof(adaptive_buf)) {
+		DBG_ERR("failed. write bytes=%zu (expected %zu) for %s\n", write_count,
+			sizeof(adaptive_buf), adaptive_buf);
+		fclose(fp);
+		return -1;
+	}
+	fclose(fp);
+
+	return 0;
+}
+
+int vl53lb_write_raw_data(vl53lb_ctx_t *ctx)
+{
+	FILE *fp;
+	size_t write_count;
+	char raw_data_path[128];
+	uint16_t sample_number;
+	uint8_t stream_count;
+	size_t size;
+	int index = 0;
+
+	size = read(ctx->fd_dev, &ctx->raw_data, sizeof(ctx->raw_data));
+	if (size < 0) {
+		DBG_ERR("failed to read raw data : %s\n", strerror(errno));
+		return -1;
+	}
+
+	while (size >= sizeof(struct vl53lb_debug_sample)) {
+		sample_number = ctx->raw_data[index].sample_number;
+		stream_count = ctx->raw_data[index].stream_count;
+		snprintf(raw_data_path, sizeof(raw_data_path), "%s/raw_data_%u_%u.bin",
+			 ctx->debug_folder, sample_number, stream_count);
+		fp = fopen(raw_data_path, "wb");
+		if (!fp) {
+			DBG_ERR("failed to open %s for write!\n", raw_data_path);
+			return -1;
+		}
+		write_count = fwrite(&ctx->raw_data[index].raw_data, 1,
+				     ctx->raw_data[index].raw_size, fp);
+		if (write_count != ctx->raw_data[index].raw_size) {
+			DBG_ERR("failed. write bytes=%zu (expected %u) for %s\n", write_count,
+				ctx->raw_data[index].raw_size, raw_data_path);
+			fclose(fp);
+			return -1;
+		}
+		fclose(fp);
+		index++;
+		size -= sizeof(struct vl53lb_debug_sample);
+	}
+	return index;
 }
 
 uint32_t encode_cal_buf(uint8_t *pbuff, cal_xtalk_rate_t *rate, cal_xtalk_shape *shape)
@@ -322,6 +508,23 @@ int vl53lb_start_ranging(vl53lb_ctx_t *ctx)
 	if (rc) {
 		DBG_ERR("failed to IOCTL_RANGING start : %s\n", strerror(errno));
 	}
+	if (ctx->debug == 1) {
+		rc = vl53lb_write_nvm_cal(ctx);
+		if (rc) {
+			DBG_ERR("failed to write nvm cal data : %d\n", rc);
+			return rc;
+		}
+		rc = vl53lb_write_config(ctx);
+		if (rc) {
+			DBG_ERR("failed to write config data : %d\n", rc);
+			return rc;
+		}
+		rc = vl53lb_write_adaptive_buf(ctx);
+		if (rc) {
+			DBG_ERR("failed to write adaptive buffer : %d\n", rc);
+			return rc;
+		}
+	}
 	return rc;
 }
 
@@ -341,6 +544,14 @@ int vl53lb_get_result(vl53lb_ctx_t *ctx, struct vl53lb_range_data *range_data)
 	if (rc) {
 		DBG_ERR("failed to IOCTL_GET_RESULT : %s\n", strerror(errno));
 	}
+	if (ctx->debug == 1) {
+		rc = vl53lb_write_raw_data(ctx);
+		if (rc < 0) {
+			DBG_ERR("failed to write raw data : %d\n", rc);
+			return rc;
+		}
+		rc = 0;
+	}
 	return rc;
 }
 
@@ -353,10 +564,30 @@ int vl53lb_set_delay(vl53lb_ctx_t *ctx, int delay_ms)
 	return rc;
 }
 
+int vl53lb_set_debug(vl53lb_ctx_t *ctx, uint8_t debug)
+{
+	int rc;
+	char data[32];
+	time_t now = time(NULL);
+	struct tm *tm_info = localtime(&now);
+	char time_str[32];
+	strftime(time_str, sizeof(time_str), "%Y-%m-%d_%H_%M_%S", tm_info);
+
+	snprintf(data, sizeof(data), "%u", debug);
+	rc = write(ctx->fd_debug, &data, strlen(data));
+	if (rc < 0) {
+		DBG_ERR("failed to write debug file : %s\n", strerror(errno));
+		return rc;
+	}
+
+	snprintf(ctx->debug_folder, sizeof(ctx->debug_folder), "debug_%s", time_str);
+	return 0;
+}
+
 int vl53lb_reset_config(vl53lb_ctx_t *ctx)
 {
 	int rc;
-	struct vl53lb_param range_mode = { 0 };
+	struct vl53lb_param range_mode;
 
 	/* the default continuous mode */
 	range_mode.id = RANGE_MODE;
@@ -374,10 +605,13 @@ void print_range_data(const struct vl53lb_range_data *range_data)
 	float amr = (float)range_data->ambient_rate_mcps_per_spad / rate_scale_factor * 1000;
 	float spad = (float)range_data->spad_count / SPAD_SCALE_FACTOR;
 	float xtalk_value = (float)range_data->xtalk_value / 1000;
+	float xtalk_monitor = (float)range_data->xtalk_monitor / 1000;
 
-	DBG_LOG("sc=%4u amr=%.3fkcps spad=%.3f dmax=%u xc=%u, xtk=%.3fkcps, num_obj=%u\n",
-		range_data->stream_count, amr, spad, range_data->dmax, range_data->xtalk_change,
-		xtalk_value, range_data->num_obj);
+	DBG_LOG("[%.6f] sc=%4u amr=%.3fkcps spad=%.3f dmax=%u xc=%u, xtk_app=%.3fkcps, "
+		"xtk_mon=%.3fkcps, num_obj=%u\n",
+		(double)range_data->time_stamp_us / 1000000.0, range_data->stream_count, amr, spad,
+		range_data->dmax, range_data->xtalk_change, xtalk_value, xtalk_monitor,
+		range_data->num_obj);
 
 	for (int i = 0; i < range_data->num_obj; i++) {
 		distance = (float)range_data->target[i].distance_mm / RANGE_SCALE_FACTOR;
@@ -387,8 +621,8 @@ void print_range_data(const struct vl53lb_range_data *range_data)
 		signal_rate = (float)range_data->target[i].signal_rate_mcps_per_spad /
 			      rate_scale_factor * 1000;
 		snr = (float)range_data->target[i].range_snr / SNR_SCALE_FACTOR;
-		DBG_LOG("%d: status=%4u d=%.3f near=%.3f far=%.3f sigma=%.3f, sr=%.3fkcps, "
-			"snr=%.3f\n",
+		DBG_LOG("                 %d: status=%4u d=%.3f near=%.3f far=%.3f sigma=%.3f, "
+			"sr=%.3fkcps, snr=%.3f\n",
 			i, range_data->target[i].range_status, distance, near, far, sigma,
 			signal_rate, snr);
 	}

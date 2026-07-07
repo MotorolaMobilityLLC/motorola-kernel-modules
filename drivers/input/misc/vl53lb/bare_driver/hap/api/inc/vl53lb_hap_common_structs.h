@@ -464,7 +464,47 @@ struct vl53lb_hap_xmon_edge_data {
 
 	int32_t    edge_location;
 
+	int32_t    edge_status;
+
 	uint32_t   edge_snr;
+};
+
+struct vl53lb_hap_xmon_window_data {
+
+	int32_t    state;
+
+	uint32_t   thresh_events;
+
+	uint32_t   thresh_snr;
+
+	int32_t    is_bin_valid;
+
+	int32_t    start_bin;
+
+	int32_t    end_bin;
+
+	int32_t    width_bins;
+
+	int32_t    peak_location;
+
+	uint32_t   peak_events;
+
+	uint32_t   peak_snr;
+
+	int32_t    xmon_location;
+
+	uint32_t   xmon_events;
+
+	uint32_t   xmon_snr;
+};
+
+struct vl53lb_hap_xmon_phase_data {
+
+	uint32_t   start_phase;
+
+	uint32_t   end_phase;
+
+	uint32_t   width_phase;
 };
 
 struct vl53lb_hap_xmon_events_data {
@@ -491,7 +531,11 @@ struct vl53lb_hap_rng_xtalk_data {
 
 	uint32_t   xtalk_monitor_mcps_per_spad_sigma;
 
+	uint32_t   xtalk_monitor_mcps_per_spad_scaled;
+
 	int32_t    xtalk_monitor_location;
+
+	int32_t    xtalk_monitor_status;
 
 	uint32_t   xtalk_monitor_change_flag;
 

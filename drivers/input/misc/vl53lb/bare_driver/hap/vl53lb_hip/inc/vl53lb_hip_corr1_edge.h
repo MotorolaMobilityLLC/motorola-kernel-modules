@@ -42,6 +42,12 @@ void vl53lb_hip_corr1_find_xtalk_edge(
 	struct  vl53lb_hip_corr1_work        *pwork,
 	struct  vl53lb_hap_target_corr_data  *ptgt_corr);
 
+void vl53lb_hip_corr1_xtalk_edge_status(
+	struct vl53lb_hap_hist_pipe_cfg     *pcfg,
+	struct vl53lb_hap_rng_target_data   *pref_target,
+	struct vl53lb_hap_xmon_edge_data    *pedge,
+	struct vl53lb_hap_rng_xtalk_data    *prng_xtalk);
+
 #ifdef __cplusplus
 }
 #endif

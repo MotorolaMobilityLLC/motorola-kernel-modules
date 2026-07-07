@@ -50,6 +50,10 @@ struct vl53lb_hip_corr1_cfg {
 
 	uint32_t   corr_peak_sigma_coeff;
 
+	uint32_t   corr_window_thresh_scaler;
+
+	int32_t    corr_window_max_size;
+
 	uint32_t   corr_gradient_snr_thresh;
 
 	int32_t    corr_gradient_max_window;

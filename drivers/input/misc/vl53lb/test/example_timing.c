@@ -6,7 +6,7 @@
 int example_get_timing(vl53lb_ctx_t *ctx)
 {
 	int rc;
-	struct vl53lb_param timing = { 0 };
+	struct vl53lb_param timing;
 	timing.id = RANGE_TIMING;
 	rc = vl53lb_get_param(ctx, &timing);
 	if (rc)
@@ -19,8 +19,12 @@ int example_get_timing(vl53lb_ctx_t *ctx)
 int example_set_timing(vl53lb_ctx_t *ctx)
 {
 	int rc;
-	struct vl53lb_param timing = { 0 };
+	struct vl53lb_param timing;
 	struct vl53lb_range_data range_data = { 0 };
+
+	rc = vl53lb_sensor_init(ctx);
+	if (rc)
+		return rc;
 
 	timing.id = RANGE_TIMING;
 	if (ctx->range_rate_hz == 0 || ctx->integration_time_us == 0) {

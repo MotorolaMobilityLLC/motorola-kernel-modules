@@ -132,10 +132,28 @@ int32_t vl53lb_hip_corr1_shape_init(
 }
 
 void vl53lb_hip_corr1_clear_xmon_edge(
-	struct  vl53lb_hap_xmon_edge_data *pedge)
+	struct  vl53lb_hap_xmon_edge_data  *pedge)
 {
 	pedge->edge_location = (int32_t)VL53LB_DEF__HIP_INVALID_BIN_LOCATION;
+	pedge->edge_status = 0;
 	pedge->edge_snr = 0U;
+}
+
+void vl53lb_hip_corr1_clear_rng_xtalk_data(
+	struct  vl53lb_hap_hist_pipe_cal_xtalk_rate  *pcal,
+	struct  vl53lb_hap_rng_xtalk_data            *pdata)
+{
+
+	pdata->xtalk_monitor_mcps_per_spad        = 0U;
+	pdata->xtalk_monitor_mcps_per_spad_sigma  = 0U;
+	pdata->xtalk_monitor_mcps_per_spad_scaled = 0U;
+	pdata->xtalk_monitor_location       = (int32_t)VL53LB_DEF__HIP_INVALID_BIN_LOCATION;
+	pdata->xtalk_monitor_status         = 0;
+	pdata->xtalk_monitor_change_flag    = 0U;
+
+	pdata->xtalk_adaptive_use_default   = 1U;
+	pdata->xtalk_applied_mcps_per_spad  = 0U;
+	pdata->xtalk_rate_fractional_bits   = (uint32_t)pcal->mcps_frac_bits;
 }
 
 void vl53lb_hip_corr1_clear_target(
@@ -346,19 +364,27 @@ void vl53lb_hip_corr1_calc_xtalk(
 
 	int32_t   i  = 0;
 	int32_t   f  = 0;
+	int32_t   peak_location = ptgt_corr->peak_location;
+	int32_t   coeffs_size = 0;
 	uint32_t  tmp32u0  = 0U;
 	uint32_t  corr_sum = 0U;
 
 	struct  vl53lb_hip_corr1_filter  *pfilter = &(palgo->filter);
 	struct  vl53lb_hip_corr1_hist    *pxtalk  = &(pwork->hist);
 
+	coeffs_size =
+		(pfilter->coeffs_size <= (int32_t)VL53LB_DEF__CORR_FILTER_COEFFS_SIZE) ?
+		pfilter->coeffs_size :
+		(int32_t)VL53LB_DEF__CORR_FILTER_COEFFS_SIZE;
+
 	ptgt_corr->xtalk_corr = 0U;
 
-	if (palgo->ip.corr_ctrl_xtalk_en > 0U) {
+	if ((palgo->ip.corr_ctrl_xtalk_en > 0U) &&
+		(peak_location < (int32_t)VL53LB_DEF__HIP_HIST_MAX_BINS)) {
 
 		corr_sum = 0U;
-		for (i = 0; i < pfilter->coeffs_size; i++) {
-			f = ptgt_corr->peak_location + i;
+		for (i = 0; i < coeffs_size; i++) {
+			f = peak_location + i;
 			tmp32u0 = pxtalk->data[f] * pfilter->coeffs_data[i];
 			corr_sum += tmp32u0;
 		}
@@ -424,6 +450,12 @@ uint32_t vl53lb_hip_corr1_find_peak(
 			ppeak->peak_location = b;
 			ppeak->peak_corr = corr_max;
 		}
+	}
+
+	if (ppeak->peak_location >= (int32_t)VL53LB_DEF__HIP_HIST_MAX_BINS) {
+		VL53LB_HAP_LOGI(
+			"No Peak found in range: %d to %d\n", bs, be);
+		return ppeak->peak_status;
 	}
 
 	vl53lb_hip_corr1_calc_xtalk(

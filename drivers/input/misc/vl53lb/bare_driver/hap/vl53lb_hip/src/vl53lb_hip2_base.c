@@ -26,6 +26,7 @@
 #include "vl53lb_hip_pw_hist.h"
 #include "vl53lb_hip_rng_sigma_est.h"
 #include "vl53lb_hip_reflectance_estimator.h"
+#include "vl53lb_hip_double_reflection_filter.h"
 #include "vl53lb_xtalk_cal_gen1.h"
 
 #include "vl53lb_hip2_defs.h"
@@ -104,6 +105,73 @@ int32_t vl53lb_hip2_start_rng_init(
 		vl53lb_xtalk_cal_gen1_init(
 			pcal);
 
+	vl53lb_hip2_clear_rng_xtalk_data(
+		0U,
+
+		&(pdevice->cfg.xtalk_rate),
+		&(pdevice->results.rng_xtalk));
+
+	return status;
+}
+
+int32_t vl53lb_hip2_target_processing(
+	uint32_t                             hist__type,
+	uint32_t 					         cal_select,
+	struct  vl53lb_hap_algo_input       *pdevice,
+	struct  vl53lb_hap_hist_data        *phist,
+	struct  vl53lb_hip2_algo            *palgo,
+	struct  vl53lb_hip2_work            *pwork,
+	struct  vl53lb_hap_rng_target_data  *ptarget)
+{
+
+	int32_t status = VL53LB_HIP2_NO_ERROR;
+
+	vl53lb_hip2_peak_rate(
+		phist,
+		&(pdevice->results.hist_meta),
+		&(pdevice->cfg.hist_pipe_cfg),
+		&(pdevice->results.rng_common),
+		&(pwork->rate),
+		ptarget);
+
+	status =
+		vl53lb_hip_rng_sigma_est_main(
+			pdevice,
+			&(pdevice->results.ref_target),
+			ptarget,
+			&(palgo->rng_se));
+
+	if (status < VL53LB_HIP2_NO_ERROR) {
+		VL53LB_HAP_LOGD(
+			"vl53lb_hip_rng_sigma_est_main() failed\n");
+		return status;
+	}
+
+	vl53lb_hip2_median_range(
+		hist__type,
+		pdevice->cal.cal_offset.median_range_mm[cal_select],
+		&(pdevice->cfg.hist_pipe_cfg),
+		&(pdevice->results.hist_meta),
+		&(pdevice->results.ref_target),
+		ptarget);
+
+	status =
+		vl53lb_hip_reflectance_estimator_main(
+			pdevice,
+			&(palgo->refl_est),
+			ptarget);
+
+	if (status < VL53LB_HIP2_NO_ERROR) {
+		VL53LB_HAP_LOGD(
+			"vl53lb_hip_reflectance_estimator_main() failed\n");
+		return status;
+	}
+
+	vl53lb_hip2_target_status(
+		&(palgo->cfg.checkers),
+		phist,
+		ptarget);
+
 	return status;
 }
 
@@ -133,7 +201,6 @@ int32_t vl53lb_hip2_base(
 	pmeta    = &(pdevice->results.hist_meta);
 	pcommon  = &(pdevice->results.rng_common);
 	pchannel = &(pdevice->results.rtn_channel);
-	ptarget  = &(pwork->target);
 
 	hist__type = phist->channel.hist__type;
 	cal_select = pdevice->results.cfg_meta.cal_select;
@@ -141,6 +208,8 @@ int32_t vl53lb_hip2_base(
 	pcommon->rate_fractional_bits = pcfg->rate_fractional_bits;
 
 	vl53lb_hip2_clear_rng_xtalk_data(
+		0U,
+
 		&(pdevice->cfg.xtalk_rate),
 		&(pdevice->results.rng_xtalk));
 
@@ -183,12 +252,12 @@ int32_t vl53lb_hip2_base(
 		return status;
 	}
 
+	ptarget  = &(pdevice->results.xmon_target);
+
 	if (hist__type == VL53LB_HIST_TYPE__RTN_ARRAY) {
 
 		status =
 			vl53lb_hip_corr_gen1_xtalk_edge(
-				phist,
-				&(pwork->hist_xtalk),
 				pdevice,
 				&(palgo->corr),
 				&(pwork->corr));
@@ -197,6 +266,60 @@ int32_t vl53lb_hip2_base(
 			VL53LB_HAP_LOGD(
 				"vl53lb_hip_corr_gen1_xtalk_edge() failed\n");
 			return status;
+		}
+
+		status =
+			vl53lb_hip_corr_gen1_xtalk_window(
+				pdevice,
+				phist,
+				&(palgo->corr),
+				&(pwork->corr));
+
+		if (status < VL53LB_HIP2_NO_ERROR) {
+			VL53LB_HAP_LOGD(
+				"vl53lb_hip_corr_gen1_xtalk_window() failed\n");
+			return status;
+		}
+
+		if (pdevice->results.xmon_target.corr.peak_status > 0U) {
+
+			status =
+				vl53lb_hip_pw_hist_main(
+					pdevice,
+					phist,
+
+					&(pwork->hist_xtalk),
+
+					ptarget,
+					&(palgo->pw_hist),
+					&(pwork->pw_hist));
+
+			if (status < VL53LB_HIP2_NO_ERROR) {
+				VL53LB_HAP_LOGD(
+					"vl53lb_hip_pw_hist_main() failed\n");
+					return status;
+				}
+		}
+
+		if (ptarget->range.median_bin != VL53LB_DEF__HIP_INVALID_BIN_LOCATION) {
+
+			status =
+				vl53lb_hip2_target_processing(
+					hist__type,
+					cal_select,
+					pdevice,
+					phist,
+
+					palgo,
+					pwork,
+					ptarget);
+
+			if (status < VL53LB_HIP2_NO_ERROR) {
+				VL53LB_HAP_LOGD(
+					"vl53lb_hip2_target_processing() failed\n");
+					return status;
+			}
+
 		}
 
 		status =
@@ -222,6 +345,8 @@ int32_t vl53lb_hip2_base(
 			return status;
 		}
 	}
+
+	ptarget  = &(pwork->target);
 
 	status =
 		vl53lb_hip_xtalk_histogram_main(
@@ -369,6 +494,13 @@ int32_t vl53lb_hip2_base(
 		(VL53LB_HIP2_NO_ERROR) &&
 		(peak_status != 0U) &&
 		(target_status != VL53LB_TARGET_STATUS__VALID_PILE_UP)));
+
+	if (hist__type == VL53LB_HIST_TYPE__RTN_ARRAY) {
+		status =
+			vl53lb_hip_double_reflection_filter_main(
+				pdevice,
+				&(palgo->dbl_refl));
+	}
 
 	return status;
 }

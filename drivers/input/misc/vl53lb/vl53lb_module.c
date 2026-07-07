@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: GPL-2.0-only OR BSD-3-Clause
 /**
  ******************************************************************************
  * @file    vl53lb_module.c
@@ -6,7 +5,7 @@
  ******************************************************************************
  * @attention
  *
- * Copyright (c) 2026 STMicroelectronics.
+ * Copyright (c) 2026 STMicroelectronics
  * All rights reserved.
  *
  ******************************************************************************
@@ -31,15 +30,11 @@
 #include "platform.h"
 #include "vl53lb_module.h"
 
-#define VL53LB_DRIVER_VERSION "1.1.0"
+#define VL53LB_DRIVER_VERSION "1.1.4"
 #define VL53LB_DEVICE_ID 0x53334C42
 #define VL53LB_POLLING_MARGIN_MS 1
 #define VL53LB_RANGE_RATE_MIN_HZ 1
-#ifdef MOT_DRV_TOF
-#define VL53LB_RANGE_RATE_MAX_HZ 40
-#else
 #define VL53LB_RANGE_RATE_MAX_HZ 60
-#endif
 #define VL53LB_INTEGRATION_MIN_US 10
 #define VL53LB_AUTOSUSPEND_MS 1000
 
@@ -624,23 +619,99 @@ static ssize_t suspend_power_store(struct device *dev, struct device_attribute *
 
 static DEVICE_ATTR_RW(suspend_power);
 
-static struct attribute *vl53lb_attributes[] = { &dev_attr_sensor_uid.attr,
-						 &dev_attr_polling_time.attr,
-						 &dev_attr_enable_ps_sensor.attr,
-						 &dev_attr_range_mode.attr,
-						 &dev_attr_distance_mode.attr,
-						 &dev_attr_range_timing.attr,
-						 &dev_attr_set_delay_ms.attr,
-						 &dev_attr_do_flush.attr,
-						 &dev_attr_init.attr,
-						 &dev_attr_suspend_power.attr,
-						 NULL };
+/**
+ * debug_show() - Show current debug flag via sysfs.
+ * @dev:  Device associated with the input interface.
+ * @attr: Device attribute (unused).
+ * @buf:  Output buffer to store the debug flag.
+ *
+ * Returns: number of bytes written on success, negative errno on failure.
+ */
+static ssize_t debug_show(struct device *dev, struct device_attribute *attr, char *buf)
+{
+	struct vl53lb_drvdata *drvdata = dev_get_drvdata(dev);
+	u32 debug;
 
-#ifndef MOT_DRV_TOF
-static const struct attribute_group vl53lb_attr_group = {
-	.attrs = vl53lb_attributes,
+	if (!drvdata) {
+		dev_err(dev, "%s: drvdata is NULL\n", __func__);
+		return -ENODEV;
+	}
+
+	mutex_lock(&drvdata->lock);
+	debug = drvdata->debug;
+	mutex_unlock(&drvdata->lock);
+
+	return scnprintf(buf, PAGE_SIZE, "%u\n", debug);
+}
+
+/**
+ * debug_store() - Set the debug flag via sysfs.
+ * @dev:   Device associated with the input interface.
+ * @attr:  Device attribute (unused).
+ * @buf:   Input buffer containing the desired debug flag.
+ * @count: Length of @buf.
+ *
+ * Accepted values:
+ *   0 = Debug off
+ *   1 = Dump ranging raw data for debug
+ *   others reserved for future use
+ *
+ * Returns: number of bytes consumed on success, negative errno on failure.
+ */
+static ssize_t debug_store(struct device *dev, struct device_attribute *attr, const char *buf,
+			   size_t count)
+{
+	struct vl53lb_drvdata *drvdata = dev_get_drvdata(dev);
+	u32 val;
+	long ret;
+
+	if (!drvdata) {
+		dev_err(dev, "%s: drvdata is NULL\n", __func__);
+		return -ENODEV;
+	}
+
+	ret = kstrtouint(buf, 10, &val);
+	if (ret) {
+		dev_err(dev, "%s: invalid debug syntax\n", __func__);
+		return ret;
+	}
+
+	mutex_lock(&drvdata->lock);
+	switch (val) {
+	case 0:
+		kfree(drvdata->dev.psample_ring);
+		drvdata->dev.psample_ring = NULL;
+		break;
+	case 1:
+		if (!drvdata->dev.psample_ring) {
+			drvdata->dev.psample_ring =
+				kzalloc(sizeof(struct vl53lb_debug_sample_ring), GFP_KERNEL);
+			if (!drvdata->dev.psample_ring) {
+				mutex_unlock(&drvdata->lock);
+				return -ENOMEM;
+			}
+		}
+		break;
+	default:
+		/* future debug modes: currently no extra resource required */
+		kfree(drvdata->dev.psample_ring);
+		drvdata->dev.psample_ring = NULL;
+		break;
+	}
+	drvdata->debug = val;
+	mutex_unlock(&drvdata->lock);
+
+	return count;
+}
+
+static DEVICE_ATTR_RW(debug);
+
+static struct attribute *vl53lb_attributes[] = {
+	&dev_attr_sensor_uid.attr,    &dev_attr_polling_time.attr,  &dev_attr_enable_ps_sensor.attr,
+	&dev_attr_range_mode.attr,    &dev_attr_distance_mode.attr, &dev_attr_range_timing.attr,
+	&dev_attr_set_delay_ms.attr,  &dev_attr_do_flush.attr,	    &dev_attr_init.attr,
+	&dev_attr_suspend_power.attr, &dev_attr_debug.attr,	    NULL
 };
-#endif
 
 /**
  * vl53lb_read_xtalk_data() - Read xtalk data from sysfs bin file.
@@ -670,7 +741,7 @@ static ssize_t vl53lb_read_xtalk_data(struct file *filp, struct kobject *kobj,
 		return -ENODEV;
 	}
 	dev_dbg(dev, "%s: off = %lld / count = %zu", __func__, off, count);
-	if (off < 0 || off > sizeof(struct vl53lb_xtalk_data)) {
+	if (off < 0 || off >= sizeof(struct vl53lb_xtalk_data)) {
 		dev_err(dev, "%s: invalid syntax\n", __func__);
 		return -EINVAL;
 	}
@@ -745,22 +816,17 @@ static struct bin_attribute vl53lb_xtalk_data_attr = {
 	.write = vl53lb_write_xtalk_data,
 };
 
-#ifdef MOT_DRV_TOF
-static const struct bin_attribute *const vl53lb_bin_attributes[] = {
+static const struct bin_attribute *const vl53lb_bin_attrs[] = {
 	&vl53lb_xtalk_data_attr,
 	NULL,
 };
 
 static const struct attribute_group vl53lb_attr_group = {
 	.attrs = vl53lb_attributes,
-	.bin_attrs = vl53lb_bin_attributes,
+	.bin_attrs = vl53lb_bin_attrs,
 };
 
-static const struct attribute_group *vl53lb_attr_groups[] = {
-	&vl53lb_attr_group,
-	NULL,
-};
-#endif
+static const struct attribute_group *vl53lb_attr_groups[] = { &vl53lb_attr_group, NULL };
 
 /**
  * vl53lb_get_param() - Handle IOCTL to get driver parameters.
@@ -937,6 +1003,44 @@ static u32 vl53lb_get_enabled(struct vl53lb_drvdata *drvdata)
 }
 
 /**
+ * vl53lb_reset() - Reset the sensor using XSHUT GPIO if available.
+ * @drvdata: Driver private data.
+ *
+ * If the XSHUT GPIO is defined, toggles it to reset the sensor and
+ * re-initializes the device. If not defined, logs an error.
+ *
+ * Returns: 0 on success, negative errno on failure.
+ */
+static int vl53lb_reset(struct vl53lb_drvdata *drvdata)
+{
+	VL53LB_Error status;
+
+	if (!drvdata->gpio_xshut) {
+		pr_err("%s: no xshut gpio for reset\n", __func__);
+		return -ENODEV;
+	}
+	gpiod_set_value_cansleep(drvdata->gpio_xshut, 0);
+#ifdef MOT_DRV_TOF
+	usleep_range(3000, 4000);
+#else
+	usleep_range(500, 600);
+#endif
+	gpiod_set_value_cansleep(drvdata->gpio_xshut, 1);
+#ifdef MOT_DRV_TOF
+	usleep_range(3000, 4000);
+#else
+	usleep_range(500, 600);
+#endif
+	status = VL53LB_SensorInit(&drvdata->dev);
+	if (status) {
+		pr_err("%s: failed to reset sensor. status=0x%x\n", __func__, (unsigned int)status);
+		return -EFAULT;
+	}
+	pr_info("%s: reset sensor", __func__);
+	return 0;
+}
+
+/**
  * vl53lb_start() - Start ranging on the sensor.
  * @drvdata: Driver private data.
  *
@@ -1011,10 +1115,13 @@ static long vl53lb_stop(struct vl53lb_drvdata *drvdata)
 	status = VL53LB_StopRanging(&drvdata->dev);
 	if (status) {
 		pr_err("%s: failed to stop ranging. status=0x%x\n", __func__, (int)status);
-		return -EFAULT;
+		if ((status >> 8) == VL53LB_ERROR_NEED_FOR_XSHUT_RESET)
+			status = vl53lb_reset(drvdata);
+		else
+			return -EFAULT;
 	}
 	vl53lb_insert_flush_events(drvdata);
-	return 0;
+	return (long)status;
 }
 
 /**
@@ -1194,8 +1301,8 @@ static long vl53lb_set_xtalk(struct vl53lb_drvdata *drvdata, struct vl53lb_xtalk
 				return -EFAULT;
 			}
 			drvdata->dev.xtalk_value[i] =
-				(uint32_t)((xc1_dev->xr_cal.mcps_per_spad_default * 1000000ULL) >>
-					   xc1_dev->xr_cal.mcps_frac_bits);
+				(u32)((xc1_dev->xr_cal.mcps_per_spad_default * 1000000ULL) >>
+				      xc1_dev->xr_cal.mcps_frac_bits);
 
 			pr_info("xtalk[%d]: %u.%03u\n", i, drvdata->dev.xtalk_value[i] / 1000,
 				drvdata->dev.xtalk_value[i] % 1000);
@@ -1447,7 +1554,10 @@ static long vl53lb_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 			pr_err("%s: copy_from_user failed\n", __func__);
 			return -EFAULT;
 		}
-
+		if (param.in_distance_mode > VL53LB_DISTANCE_MODE__LONG) {
+			pr_err("%s: invalid distance mode %u\n", __func__, param.in_distance_mode);
+			return -EINVAL;
+		}
 		ret = pm_runtime_resume_and_get(&drvdata->client->dev);
 		if (ret < 0) {
 			pr_err("%s: pm resume failed: %d\n", __func__, (int)ret);
@@ -1539,6 +1649,40 @@ static long vl53lb_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 		pm_runtime_put_autosuspend(&drvdata->client->dev);
 		break;
 	}
+	case IOCTL_GET_NVM_CAL: {
+		if (copy_to_user(argp, &drvdata->dev.nvm_cal, sizeof(drvdata->dev.nvm_cal))) {
+			pr_err("%s: copy_to_user failed\n", __func__);
+			return -EFAULT;
+		}
+		break;
+	}
+	case IOCTL_GET_CONFIG: {
+		uint8_t config_data[VL53LB_EXPECTED_CONFIG_BUFFER_SIZE];
+
+		mutex_lock(&drvdata->lock);
+		memcpy(config_data, drvdata->dev.config_data, VL53LB_EXPECTED_CONFIG_BUFFER_SIZE);
+		mutex_unlock(&drvdata->lock);
+		if (copy_to_user(argp, config_data, sizeof(config_data))) {
+			pr_err("%s: copy_to_user failed\n", __func__);
+			return -EFAULT;
+		}
+		break;
+	}
+	case IOCTL_GET_ADAPTIVE_BUF: {
+		uint8_t adaptive_buf[VL53LB_DEF__HIP2_ADAPTIVE_BUFFER_SIZE];
+		int32_t distance_mode;
+
+		mutex_lock(&drvdata->lock);
+		distance_mode = drvdata->dev.range_config.distance_mode;
+		memcpy(adaptive_buf, drvdata->dev.adaptive_buf[distance_mode],
+		       VL53LB_DEF__HIP2_ADAPTIVE_BUFFER_SIZE);
+		mutex_unlock(&drvdata->lock);
+		if (copy_to_user(argp, adaptive_buf, sizeof(adaptive_buf))) {
+			pr_err("%s: copy_to_user failed\n", __func__);
+			return -EFAULT;
+		}
+		break;
+	}
 	default:
 		return -EINVAL;
 	}
@@ -1560,12 +1704,55 @@ static long vl53lb_compat_ioctl(struct file *file, unsigned int cmd, unsigned lo
 }
 #endif
 
+/**
+ * vl53lb_read_raw_data() - Read raw debug samples from the driver.
+ * @file: File handle from user space.
+ * @buf:  User-space buffer to copy data into.
+ * @count: Size of the user buffer in bytes.
+ * @ppos: File position pointer (ignored).
+ */
+static ssize_t vl53lb_read_raw_data(struct file *file, char __user *buf, size_t count, loff_t *ppos)
+{
+	(void)ppos;
+	struct vl53lb_drvdata *drvdata =
+		container_of(file->private_data, struct vl53lb_drvdata, misc);
+	struct vl53lb_debug_sample sample = { 0 };
+	size_t size = 0;
+
+	if (!drvdata)
+		return -ENODEV;
+	while ((size + sizeof(sample)) <= count) {
+		mutex_lock(&drvdata->lock);
+		if (!drvdata->dev.psample_ring) {
+			mutex_unlock(&drvdata->lock);
+			return size ? size : -EINVAL;
+		}
+		if (drvdata->dev.psample_ring->read_pos == drvdata->dev.psample_ring->write_pos) {
+			mutex_unlock(&drvdata->lock);
+			break;
+		}
+		sample = drvdata->dev.psample_ring->sample[drvdata->dev.psample_ring->read_pos];
+		drvdata->dev.psample_ring->read_pos =
+			(drvdata->dev.psample_ring->read_pos + 1) % VL53LB_SAMPLE_NUM;
+		mutex_unlock(&drvdata->lock);
+
+		if (copy_to_user(buf + size, &sample, sizeof(sample))) {
+			pr_err("%s: copy_to_user failed\n", __func__);
+			return size ? size : -EFAULT;
+		}
+		size += sizeof(sample);
+	}
+	return size;
+}
+
 static const struct file_operations vl53lb_fops = {
 	.owner = THIS_MODULE,
 	.unlocked_ioctl = vl53lb_ioctl,
 #ifdef CONFIG_COMPAT
 	.compat_ioctl = vl53lb_compat_ioctl,
 #endif
+	.read = vl53lb_read_raw_data,
+	.llseek = noop_llseek,
 };
 
 /**
@@ -1639,6 +1826,7 @@ static int vl53lb_data_process(struct vl53lb_drvdata *drvdata)
 	struct vl53lb_results_targets_data *ptargets = &drvdata->dev.results.targets;
 	struct timespec64 ts;
 	int i;
+	uint8_t error;
 
 	status = VL53LB_CheckForDataReady(&drvdata->dev, &is_ready);
 	if (status) {
@@ -1647,6 +1835,23 @@ static int vl53lb_data_process(struct vl53lb_drvdata *drvdata)
 	}
 	if (!is_ready) {
 		pr_debug("%s: data not ready yet\n", __func__);
+		return 0;
+	}
+	status = VL53LB_CheckError(&drvdata->dev, &error);
+	if (status) {
+		pr_err("%s: check_error failed. status = %d\n", __func__, (int)status);
+		return (int)status;
+	}
+	if (error) {
+		if (error == VL53LB_ERROR_RESTART_RANGE) {
+			vl53lb_stop(drvdata);
+			status = vl53lb_reset(drvdata);
+			if (status != 0)
+				return status;
+			vl53lb_start(drvdata);
+		} else {
+			pr_warn("%s: mcu shows error. drop data\n", __func__);
+		}
 		return 0;
 	}
 
@@ -1664,8 +1869,11 @@ static int vl53lb_data_process(struct vl53lb_drvdata *drvdata)
 	pdata->dmax = drvdata->dev.results.channel.system_dmax;
 	pdata->xtalk_change = drvdata->dev.results.xtalk.xtalk_monitor_changed_flag;
 	pdata->xtalk_value =
-		(uint32_t)((drvdata->dev.results.xtalk.xtalk_applied_mcps_per_spad * 1000000ULL) >>
-			   drvdata->dev.results.xtalk.xtalk_rate_fractional_bits);
+		(u32)((drvdata->dev.results.xtalk.xtalk_applied_mcps_per_spad * 1000000ULL) >>
+		      drvdata->dev.results.xtalk.xtalk_rate_fractional_bits);
+	pdata->xtalk_monitor =
+		(u32)((drvdata->dev.results.xtalk.xtalk_monitor_mcps_per_spad * 1000000ULL) >>
+		      drvdata->dev.results.xtalk.xtalk_rate_fractional_bits);
 	pdata->num_obj = (u8)min_t(u32, ptargets->no_of_targets, VL53LB_TARGETS_PER_ZONE);
 
 	for (i = 0; i < pdata->num_obj; i++) {
@@ -1681,12 +1889,12 @@ static int vl53lb_data_process(struct vl53lb_drvdata *drvdata)
 
 	complete(&drvdata->completion);
 	vl53lb_on_newdata_event(drvdata);
-	pr_debug("%s: [%llu, %4u, %6u, %4u, %4u, %6u, %4u, %6u, %4u]\n", __func__,
+	pr_debug("%s: [%llu, %4u, %6u, %4u, %4u, %6u, %4u, %6u, %6u]\n", __func__,
 		 pdata->time_stamp_us, pdata->stream_count, pdata->ambient_rate_mcps_per_spad,
 		 pdata->rtn_rate_fractional_bits, pdata->spad_count, pdata->dmax,
-		 pdata->xtalk_change, pdata->xtalk_value, pdata->num_obj);
+		 pdata->xtalk_change, pdata->xtalk_value, pdata->xtalk_monitor);
 	for (i = 0; i < pdata->num_obj; i++) {
-		pr_debug("%s: [%4u, %4u, %4u, %4u, %4u, %6u, %6u]\n", __func__,
+		pr_debug("%s: [%4u, %4u, %4u, %4u, %4u, %4u, %6u, %6u]\n", __func__, pdata->num_obj,
 			 pdata->target[i].range_status, pdata->target[i].distance_mm,
 			 pdata->target[i].range_mm_min, pdata->target[i].range_mm_max,
 			 pdata->target[i].range_sigma_mm,
@@ -1884,33 +2092,13 @@ static int vl53lb_register_device(struct vl53lb_drvdata *drvdata)
 	input_set_abs_params(drvdata->input, ABS_XTALK_VALUE, 0, 0x7fffffff, 0, 0);
 
 	drvdata->input->dev.parent = &drvdata->client->dev;
-
-#ifdef MOT_DRV_TOF
 	drvdata->input->dev.groups = vl53lb_attr_groups;
 	input_set_drvdata(drvdata->input, drvdata);
-#endif
-
 	ret = input_register_device(drvdata->input);
 	if (ret) {
 		pr_err("%s: Failed to register input device\n", __func__);
 		return ret;
 	}
-#ifndef MOT_DRV_TOF
-	input_set_drvdata(drvdata->input, drvdata);
-
-	/* register sysfs hooks */
-	ret = devm_device_add_group(&drvdata->input->dev, &vl53lb_attr_group);
-	if (ret) {
-		dev_err(&drvdata->input->dev, "failed to create sysfs attributes, error: %d\n",
-			ret);
-		return ret;
-	}
-	ret = sysfs_create_bin_file(&drvdata->input->dev.kobj, &vl53lb_xtalk_data_attr);
-	if (ret) {
-		dev_err(&drvdata->input->dev, "failed to create sysfs bin file, error: %d\n", ret);
-		return ret;
-	}
-#endif
 
 	/* register misc device */
 	drvdata->misc.minor = MISC_DYNAMIC_MINOR;
@@ -1924,9 +2112,6 @@ static int vl53lb_register_device(struct vl53lb_drvdata *drvdata)
 	ret = misc_register(&drvdata->misc);
 	if (ret) {
 		pr_err("%s: Error for misc_register %d\n", __func__, ret);
-#ifndef MOT_DRV_TOF
-		sysfs_remove_bin_file(&drvdata->input->dev.kobj, &vl53lb_xtalk_data_attr);
-#endif
 		return ret;
 	}
 
@@ -2033,6 +2218,7 @@ static void vl53lb_i2c_remove(struct i2c_client *client)
 {
 	struct vl53lb_drvdata *drvdata;
 	enum vl53lb_state sensor_state;
+	int ret;
 
 	drvdata = i2c_get_clientdata(client);
 	if (!drvdata) {
@@ -2040,20 +2226,20 @@ static void vl53lb_i2c_remove(struct i2c_client *client)
 	} else {
 		mutex_lock(&drvdata->lock);
 		sensor_state = drvdata->sensor_state;
-		vl53lb_stop(drvdata);
+		ret = vl53lb_stop(drvdata);
 		mutex_unlock(&drvdata->lock);
+		if (ret)
+			dev_warn(&client->dev, "%s: vl53lb_stop failed: %d\n", __func__, ret);
 		if (sensor_state == RANGING_STATE)
 			cancel_delayed_work_sync(&drvdata->dwork);
 		misc_deregister(&drvdata->misc);
-
-#ifndef MOT_DRV_TOF
-		if (drvdata->input)
-			sysfs_remove_bin_file(&drvdata->input->dev.kobj, &vl53lb_xtalk_data_attr);
-#endif
-
 		pm_runtime_disable(&client->dev);
 		if (drvdata->gpio_xshut)
 			gpiod_set_value_cansleep(drvdata->gpio_xshut, 0);
+		mutex_lock(&drvdata->lock);
+		kfree(drvdata->dev.psample_ring);
+		drvdata->dev.psample_ring = NULL;
+		mutex_unlock(&drvdata->lock);
 	}
 
 #if KERNEL_VERSION(6, 1, 0) > LINUX_VERSION_CODE

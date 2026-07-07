@@ -131,7 +131,7 @@ int32_t vl53lb_hip_xtalk_monitor_start_rng_init(
 
 	vl53lb_hip_xmon_calc_xmon_rate_datum(
 		&(pdevice->cfg.xtalk_rate),
-		&(palgo->cfg),
+		&(pdevice->cfg.hist_pipe_cfg),
 		&(palgo->ip));
 
 	return status;
@@ -145,8 +145,6 @@ int32_t vl53lb_hip_xtalk_monitor_main(
 
 	int32_t  status    = VL53LB_HAP_NO_ERR;
 
-	uint32_t  ref_median_bin = 0U;
-	int32_t   edge_delta     = 0;
 	uint32_t  amb_var        = 0U;
 	uint32_t  xtalk_var      = 0U;
 
@@ -211,44 +209,15 @@ int32_t vl53lb_hip_xtalk_monitor_main(
 		return status;
 	}
 
-	pevents->xtalk_monitor_events = 0U;
-	pevents->xtalk_monitor_sigma = 0U;
+	vl53lb_hip_xmon_rate_clear(
+		&(palgo->cfg),
+		pcal,
+		&(pdevice->results));
 
-	prates->xtalk_monitor_mcps_per_spad = 0U;
-	prates->xtalk_monitor_mcps_per_spad_sigma = 0U;
-	prates->xtalk_monitor_location = VL53LB_DEF__HIP_INVALID_BIN_LOCATION;
-	prates->xtalk_monitor_change_flag = 0U;
-
-	prates->xtalk_adaptive_mcps_per_spad = 0U;
-	prates->xtalk_adaptive_use_default   = 1U;
-	prates->xtalk_applied_mcps_per_spad  = pcal->mcps_per_spad_default;
-	prates->xtalk_rate_fractional_bits   = pcal->mcps_frac_bits;
-
-	if (pedge->edge_location == VL53LB_DEF__HIP_INVALID_BIN_LOCATION) {
+	if (pedge->edge_status == 0) {
 		VL53LB_HAP_LOGD(
-			"Xtalk edge location (%d) is invalid\n",
-			pedge->edge_location);
-		return status;
-	}
-
-	ref_median_bin =
-		(pdevice->results.ref_target.range.median_phase >> 10U);
-
-	edge_delta =
-		pedge->edge_location - (int32_t)ref_median_bin;
-
-	if (edge_delta < (int32_t)pcfg->xtalk_adaptive_lower.valid) {
-		VL53LB_HAP_LOGD(
-			"Xtalk edge location (%d) < lower valid threshold (%d)\n",
-			pedge->edge_location,
-			(int32_t)pcfg->xtalk_adaptive_lower.valid);
-		return status;
-	}
-	if (edge_delta > (int32_t)pcfg->xtalk_adaptive_upper.valid) {
-		VL53LB_HAP_LOGD(
-			"Xtalk edge location (%d) > upper valid threshold (%d)\n",
-			pedge->edge_location,
-			(int32_t)pcfg->xtalk_adaptive_upper.valid);
+			"Xtalk edge status (%d) is invalid\n",
+			pedge->edge_status);
 		return status;
 	}
 
@@ -280,6 +249,12 @@ int32_t vl53lb_hip_xtalk_monitor_main(
 			palgo->cfg.xmon_rate_gain_corr_factor,
 			prates->xtalk_rate_fractional_bits);
 
+	prates->xtalk_monitor_mcps_per_spad_scaled =
+		VL53LB_MUL_32X32_32(
+			prates->xtalk_monitor_mcps_per_spad,
+			(uint32_t)pcfg->xtalk_adaptive_scaler,
+			12U);
+
 	prates->xtalk_monitor_mcps_per_spad_sigma =
 		vl53lb_hip_xmon_calc_rate_per_spad(
 			pevents->xtalk_monitor_sigma,
@@ -287,6 +262,19 @@ int32_t vl53lb_hip_xtalk_monitor_main(
 			(uint32_t)pchan->hist__effective_spad_count,
 			palgo->cfg.xmon_rate_gain_corr_factor,
 			prates->xtalk_rate_fractional_bits);
+
+	vl53lb_hip_xmon_rate_status(
+		pcal,
+		&(palgo->cfg),
+		&(pdevice->results.xmon_edge),
+		&(pdevice->results.xmon_window),
+		&(pdevice->results.xmon_target),
+		prates);
+
+	vl53lb_hip_xmon_adaptive_xtalk_rate(
+		pcfg,
+		&(palgo->cfg),
+		prates);
 
 	return status;
 }
@@ -331,16 +319,13 @@ int32_t vl53lb_hip_xtalk_monitor_flag(
 	pxtalk->xtalk_monitor_change_flag = 0U;
 	paccum->xmon_accum_reset = 0U;
 
-	paccum->xmon_is_valid = 1U;
-
-	if ((pxtalk->xtalk_monitor_location >= VL53LB_DEF__HIP_INVALID_BIN_LOCATION) ||
-		(pxtalk->xtalk_monitor_mcps_per_spad > pcfg->xmon_valid_mcps_per_spad_upper)) {
-		paccum->xmon_is_valid = 0U;
+	if (pxtalk->xtalk_monitor_status == 0) {
 		VL53LB_HAP_LOGD(
-			"Xtalk monitor sample is not valid. Location: %d, Rate: %d\n",
+			"Skipping Xtalk monitor sample in valid. Status: %d, Location: %d, Rate: %d\n",
+			pxtalk->xtalk_monitor_status,
 			pxtalk->xtalk_monitor_location,
-			pxtalk->xtalk_monitor_mcps_per_spad);
-		return status;
+			pxtalk->xtalk_monitor_mcps_per_spad_scaled);
+			return status;
 	}
 
 	paccum->xmon_accum_reset =

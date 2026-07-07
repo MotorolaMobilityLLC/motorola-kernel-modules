@@ -1,4 +1,3 @@
-/* SPDX-License-Identifier: GPL-2.0-only OR BSD-3-Clause */
 /**
  ******************************************************************************
  * @file    vl53lb_api.h
@@ -22,6 +21,7 @@
 #include "vl53lb_llutils.h"
 #include "vl53lb_xc1_luts.h"
 #include "vl53lb_xtalk_cal_gen1.h"
+#include "vl53lb_config_mapper.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -29,7 +29,44 @@ extern "C" {
 
 #define VL53LB_RANGING_MODE_INVALID ((uint8_t)255U)
 #define VL53LB_DISTANCE_MODE_INVALID ((uint8_t)255U)
+#define VL53LB_SAMPLE_NUM (128U)
 
+/**
+ * struct vl53lb_debug_sample - Structure for storing raw data samples for debugging
+ * @sample_number: Sequential number of the sample since ranging started.
+ * @stream_count: Count of the data stream (e.g., frame count).
+ * @raw_data: Raw ranging data packet captured from the sensor.
+ * @raw_size: Size of the valid data in the raw_data packet.
+ */
+struct vl53lb_debug_sample {
+	uint16_t sample_number;
+	uint8_t stream_count;
+	vl53lb_range_packet_t raw_data;
+	uint16_t raw_size;
+};
+
+/**
+ * struct vl53lb_debug_sample_ring - Ring buffer structure for storing debug samples
+ * @read_pos: Current read position in the ring buffer.
+ * @write_pos: Current write position in the ring buffer.
+ * @sample: Array of debug samples stored in the ring buffer.
+ * @sample_count: Total number of samples since ranging.
+ */
+struct vl53lb_debug_sample_ring {
+	uint8_t read_pos;
+	uint8_t write_pos;
+	struct vl53lb_debug_sample sample[VL53LB_SAMPLE_NUM];
+	uint16_t sample_count;
+};
+
+/**
+ * struct vl53lb_range_config - Range configuration for VL53LB sensor.
+ * @range_mode: Ranging mode.
+ * @distance_mode: Distance mode.
+ * @range_rate_hz: Range rate in Hz.
+ * @integration_time_us: Integration time in microseconds.
+ * @is_cal: Flag indicating if the configuration is for calibration.
+ */
 struct vl53lb_range_config {
 	uint8_t range_mode;
 	uint8_t distance_mode;
@@ -38,6 +75,25 @@ struct vl53lb_range_config {
 	uint8_t is_cal;
 };
 
+/**
+ * struct VL53LB_Dev - Device context structure for VL53LB sensor and host algorithm
+ * @init_param: Initialization parameters for the core driver.
+ * @core_dev: Core driver device context.
+ * @nvm_cal: Cached NVM calibration data read from the device.
+ * @hap_dev: Host algorithm processing device context.
+ * @cal: Host algorithm calibration data and status.
+ * @is_nvm_cal: Flag indicating if valid NVM calibration data is available.
+ * @is_xtalk: Flags indicating if xtalk data is available for each distance mode.
+ * @xtalk_data: Cached xtalk data for each distance mode.
+ * @xtalk_value: Cached crosstalk value for each distance mode.
+ * @has_adaptive: Flags indicating if adaptive buffer is available for each distance mode.
+ * @adaptive_buf: Cached adaptive buffer for each distance mode.
+ * @range_config: Cached range configuration currently applied to the device.
+ * @thresholds: Cached detection threshold configuration.
+ * @results: Cached results from the host algorithm processing.
+ * @config_data: Buffer for encoding configuration data to be sent to the core driver.
+ * @psample_ring: Optional pointer to a debug sample ring buffer for dumping raw data frames
+ */
 struct VL53LB_Dev {
 	vl53lb_init_param_t init_param;
 	vl53lb_configuration_t core_dev;
@@ -48,13 +104,20 @@ struct VL53LB_Dev {
 	uint8_t is_xtalk[3];
 	uint8_t xtalk_data[3][VL53LB_DEF__XC1_CAL_DATA_BUF_SZ];
 	uint32_t xtalk_value[3];
+	uint8_t has_adaptive[3];
+	uint8_t adaptive_buf[3][VL53LB_DEF__HIP2_ADAPTIVE_BUFFER_SIZE];
 	struct vl53lb_range_config range_config;
 	vl53lb_threshold_config_t thresholds;
 	struct vl53lb_results_data results;
+	uint8_t config_data[VL53LB_EXPECTED_CONFIG_BUFFER_SIZE];
+	struct vl53lb_debug_sample_ring *psample_ring;
 };
 
 typedef int32_t VL53LB_Error;
 #define VL53LB_ERR_NONE ((VL53LB_Error)0)
+#define VL53LB_LS_ERROR_CONTINUITY_FAIL ((uint8_t)5U)
+#define VL53LB_ERROR_DROP_DATA ((uint8_t)200U)
+#define VL53LB_ERROR_RESTART_RANGE ((uint8_t)201U)
 
 /**
  * @brief Initialize the VL53LB sensor and host algorithm structures.
@@ -116,6 +179,21 @@ VL53LB_Error VL53LB_StopRanging(struct VL53LB_Dev *dev);
  *  - Core error wrapped by @ref core_err() on failure.
  */
 VL53LB_Error VL53LB_CheckForDataReady(struct VL53LB_Dev *dev, uint8_t *p_is_data_ready);
+
+/**
+ * @brief Query runtime error status from the VL53LB sensor.
+ *
+ * This function reads the device error registers and maps low-level
+ * error information to a simplified driver-level status for callers.
+ *
+ * @param dev    Pointer to device instance.
+ * @param error  Pointer to output error status.
+ *
+ * @return
+ *  - VL53LB_ERR_NONE when the query succeeds.
+ *  - Core error wrapped by @ref core_err() on low-level access failure.
+ */
+VL53LB_Error VL53LB_CheckError(struct VL53LB_Dev *dev, uint8_t *error);
 
 /**
  * @brief Retrieve and process a single ranging result.

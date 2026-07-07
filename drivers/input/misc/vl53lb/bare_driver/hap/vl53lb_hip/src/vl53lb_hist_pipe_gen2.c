@@ -26,6 +26,7 @@
 #include "vl53lb_hip_pw_hist.h"
 #include "vl53lb_hip_rng_sigma_est.h"
 #include "vl53lb_hip_reflectance_estimator.h"
+#include "vl53lb_hip_double_reflection_filter.h"
 
 #include "vl53lb_xc1_defs.h"
 #include "vl53lb_xc1_luts.h"
@@ -35,6 +36,7 @@
 #include "vl53lb_hip2_version.h"
 #include "vl53lb_hip2_base.h"
 #include "vl53lb_hip2_config.h"
+#include "vl53lb_hip2_mapper.h"
 #include "vl53lb_hip2_internal.h"
 
 #include "vl53lb_hist_pipe_gen2.h"
@@ -119,6 +121,15 @@ int32_t vl53lb_hist_pipe_gen2_get_version(
 	if (status < VL53LB_HIP2_NO_ERROR) {
 		VL53LB_HAP_LOGD(
 			"vl53lb_hip_reflectance_estimator_get_version() failed\n");
+		return status;
+	}
+
+	status =
+		vl53lb_hip_double_reflection_filter_get_version(
+			&(pversion->dbl_refl_version));
+	if (status < VL53LB_HIP2_NO_ERROR) {
+		VL53LB_HAP_LOGD(
+			"vl53lb_hip_double_reflection_filter_get_version() failed\n");
 		return status;
 	}
 
@@ -254,6 +265,194 @@ int32_t vl53lb_hist_pipe_gen2_set_defaults(
 	status =
 		vl53lb_xc1_set_defaults(
 			pcal);
+
+	return status;
+}
+
+int32_t vl53lb_hist_pipe_gen2_adaptive_init_buffer(
+	struct  vl53lb_hap_algo_input  *pdevice,
+	uint8_t                        *pbuff,
+	uint32_t                        buff_size)
+{
+
+	int32_t status     = VL53LB_HIP2_NO_ERROR;
+	uint32_t data_size = 0U;
+	uint32_t sz_bytes  = VL53LB_DEF__HIP2_ADAPTIVE_BUFFER_SIZE;
+
+	if (pdevice == NULL) {
+		status = vl53lb_hap_error_handler(
+			VL53LB_HIST_PIPE_GEN2_ID,
+			VL53LB_HIP2_FUNC_ID__ADAPTIVE_INIT_BUF,
+			(uint8_t)VL53LB_HAP_NULL_PTR,
+			(uint8_t)1);
+		return status;
+	}
+	if (pbuff == NULL) {
+		VL53LB_HAP_LOGD("pbuff is NULL\n");
+		status = vl53lb_hap_error_handler(
+			(uint8_t)VL53LB_HIST_PIPE_GEN2_ID,
+			(uint8_t)VL53LB_HIP2_FUNC_ID__ADAPTIVE_INIT_BUF,
+			(uint8_t)VL53LB_HAP_NULL_PTR,
+			(uint8_t)2U);
+		return status;
+	}
+
+	if (buff_size != sz_bytes) {
+		VL53LB_HAP_LOGE(
+			"Buffer size invalid - Expected: %u, Actual: %u\n",
+			sz_bytes, buff_size);
+		status = vl53lb_hap_error_handler(
+			(uint8_t)VL53LB_HIST_PIPE_GEN2_ID,
+			(uint8_t)VL53LB_HIP2_FUNC_ID__ADAPTIVE_INIT_BUF,
+			(uint8_t)VL53LB_HAP_INVALID_BUFFER_SIZE,
+			(uint8_t)3U);
+		return status;
+	}
+
+	vl53lb_hip2_clear_rng_xtalk_data(
+		1U,
+
+		&(pdevice->cfg.xtalk_rate),
+		&(pdevice->results.rng_xtalk));
+
+	data_size =
+		vl53lb_hap_rng_xtalk_data_encode(
+			&(pdevice->results.rng_xtalk),
+			&pbuff[0]);
+
+	if (data_size != sz_bytes) {
+		VL53LB_HAP_LOGE(
+			"Encoded data size invalid - Expected: %u, Actual: %u\n",
+			sz_bytes, data_size);
+		status = vl53lb_hap_error_handler(
+			(uint8_t)VL53LB_HIST_PIPE_GEN2_ID,
+			(uint8_t)VL53LB_HIP2_FUNC_ID__ADAPTIVE_INIT_BUF,
+			(uint8_t)VL53LB_HAP_INVALID_BUFFER_SIZE,
+			(uint8_t)4U);
+		return status;
+	}
+
+	return status;
+}
+
+int32_t vl53lb_hist_pipe_gen2_adaptive_encode_buffer(
+	struct  vl53lb_hap_algo_input  *pdevice,
+	uint8_t                        *pbuff,
+	uint32_t                        buff_size)
+{
+
+	int32_t  status    = VL53LB_HIP2_NO_ERROR;
+	uint32_t data_size = 0U;
+	uint32_t sz_bytes  = VL53LB_DEF__HIP2_ADAPTIVE_BUFFER_SIZE;
+
+	if (pdevice == NULL) {
+		VL53LB_HAP_LOGD("pdevice is NULL\n");
+		status = vl53lb_hap_error_handler(
+			(uint8_t)VL53LB_HIST_PIPE_GEN2_ID,
+			(uint8_t)VL53LB_HIP2_FUNC_ID__ADAPTIVE_ENCODE_BUF,
+			(uint8_t)VL53LB_HAP_NULL_PTR,
+			(uint8_t)1U);
+		return status;
+	}
+	if (pbuff == NULL) {
+		VL53LB_HAP_LOGD("pbuff is NULL\n");
+		status = vl53lb_hap_error_handler(
+			(uint8_t)VL53LB_HIST_PIPE_GEN2_ID,
+			(uint8_t)VL53LB_HIP2_FUNC_ID__ADAPTIVE_ENCODE_BUF,
+			(uint8_t)VL53LB_HAP_NULL_PTR,
+			(uint8_t)2U);
+		return status;
+	}
+
+	if (buff_size != sz_bytes) {
+		VL53LB_HAP_LOGE(
+			"Buffer size invalid - Expected: %u, Actual: %u\n",
+			sz_bytes, buff_size);
+		status = vl53lb_hap_error_handler(
+			(uint8_t)VL53LB_HIST_PIPE_GEN2_ID,
+			(uint8_t)VL53LB_HIP2_FUNC_ID__ADAPTIVE_ENCODE_BUF,
+			(uint8_t)VL53LB_HAP_INVALID_BUFFER_SIZE,
+			(uint8_t)3U);
+		return status;
+	}
+
+	data_size =
+		vl53lb_hap_rng_xtalk_data_encode(
+			&(pdevice->results.rng_xtalk),
+			&pbuff[0]);
+
+	if (data_size != sz_bytes) {
+		VL53LB_HAP_LOGE(
+			"Encoded data size invalid - Expected: %u, Actual: %u\n",
+			sz_bytes, data_size);
+		status = vl53lb_hap_error_handler(
+			(uint8_t)VL53LB_HIST_PIPE_GEN2_ID,
+			(uint8_t)VL53LB_HIP2_FUNC_ID__ADAPTIVE_ENCODE_BUF,
+			(uint8_t)VL53LB_HAP_INVALID_BUFFER_SIZE,
+			(uint8_t)4U);
+		return status;
+	}
+
+	return status;
+}
+
+int32_t vl53lb_hist_pipe_gen2_adaptive_decode_buffer(
+	uint8_t                        *pbuff,
+	uint32_t                        buff_size,
+	struct  vl53lb_hap_algo_input  *pdevice)
+{
+
+	int32_t  status    = VL53LB_HIP2_NO_ERROR;
+	uint32_t data_size = 0U;
+	uint32_t sz_bytes  = VL53LB_DEF__HIP2_ADAPTIVE_BUFFER_SIZE;
+
+	if (pbuff == NULL) {
+		VL53LB_HAP_LOGD("pbuff is NULL\n");
+		status = vl53lb_hap_error_handler(
+			(uint8_t)VL53LB_HIST_PIPE_GEN2_ID,
+			(uint8_t)VL53LB_HIP2_FUNC_ID__ADAPTIVE_DECODE_BUF,
+			(uint8_t)VL53LB_HAP_NULL_PTR,
+			(uint8_t)1U);
+		return status;
+	}
+
+	if (buff_size != sz_bytes) {
+		VL53LB_HAP_LOGE(
+			"Buffer size invalid - Expected: %u, Actual: %u\n",
+			sz_bytes, buff_size);
+		status = vl53lb_hap_error_handler(
+			(uint8_t)VL53LB_HIST_PIPE_GEN2_ID,
+			(uint8_t)VL53LB_HIP2_FUNC_ID__ADAPTIVE_DECODE_BUF,
+			(uint8_t)VL53LB_HAP_INVALID_BUFFER_SIZE,
+			(uint8_t)2U);
+		return status;
+	}
+	if (pdevice == NULL) {
+		VL53LB_HAP_LOGD("pdevice is NULL\n");
+		status = vl53lb_hap_error_handler(
+			(uint8_t)VL53LB_HIST_PIPE_GEN2_ID,
+			(uint8_t)VL53LB_HIP2_FUNC_ID__ADAPTIVE_DECODE_BUF,
+			(uint8_t)VL53LB_HAP_NULL_PTR,
+			(uint8_t)3U);
+		return status;
+	}
+
+	data_size =
+		vl53lb_hap_rng_xtalk_data_decode(
+			&pbuff[0],
+			&(pdevice->results.rng_xtalk));
+
+	if (data_size != sz_bytes) {
+		VL53LB_HAP_LOGE(
+			"Decoded data size invalid - Expected: %u, Actual: %u\n",
+			sz_bytes, data_size);
+		status = vl53lb_hap_error_handler(
+			(uint8_t)VL53LB_HIST_PIPE_GEN2_ID,
+			(uint8_t)VL53LB_HIP2_FUNC_ID__ADAPTIVE_DECODE_BUF,
+			(uint8_t)VL53LB_HAP_INVALID_BUFFER_SIZE,
+			(uint8_t)4U);
+		return status;
+	}
 
 	return status;
 }

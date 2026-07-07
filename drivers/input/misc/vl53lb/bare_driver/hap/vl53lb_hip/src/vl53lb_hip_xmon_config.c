@@ -26,16 +26,15 @@ void vl53lb_hip_xmon_set_defaults(
 	struct  vl53lb_hip_xmon_algo  *palgo)
 {
 
-	palgo->cfg.cal_rate_margin_scaler      =    6144U;
+	palgo->cfg.xmon_thresh_max_width_bins = 16;
 
-	palgo->cfg.cal_rate_margin_mcps_per_spad = (0U << 14U);
-
-	palgo->cfg.xmon_valid_mcps_per_spad_upper =  4096U;
+	palgo->cfg.xmon_thresh_max_range_mm   = (int32_t)(50 * 4);
 
 	palgo->cfg.xmon_change_max_samples = 1U;
-
 	palgo->cfg.xmon_change_confidence_thresh_upper = (3U << 4U);
-	palgo->cfg.xmon_change_confidence_thresh_lower = (4U << 4U);
+	palgo->cfg.xmon_change_confidence_thresh_lower = (5U << 4U);
+
+	palgo->cfg.xadapt_update_mode_sel = 0U;
 
 	(void)vl53lb_hip_xmon_set_config(
 			VL53LB_DISTANCE_MODE__LONG,

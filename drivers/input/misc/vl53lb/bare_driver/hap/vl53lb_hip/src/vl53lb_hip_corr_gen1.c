@@ -23,6 +23,7 @@
 #include "vl53lb_hip_corr1_version.h"
 #include "vl53lb_hip_corr1_internal.h"
 #include "vl53lb_hip_corr1_edge.h"
+#include "vl53lb_hip_corr1_window.h"
 #include "vl53lb_hip_corr_gen1.h"
 
 int32_t vl53lb_hip_corr_gen1_get_version(
@@ -71,6 +72,9 @@ int32_t vl53lb_hip_corr_gen1_set_defaults(
 
 	palgo->cfg.corr_peak_sigma_coeff     = 2U << 4U;
 
+	palgo->cfg.corr_window_thresh_scaler = 2048U;
+
+	palgo->cfg.corr_window_max_size      = 12;
 	palgo->cfg.corr_gradient_snr_thresh  = 0U << 4U;
 
 	palgo->cfg.corr_gradient_max_window  = 3;
@@ -251,18 +255,18 @@ int32_t vl53lb_hip_corr_gen1_min_value(
 }
 
 int32_t vl53lb_hip_corr_gen1_xtalk_edge(
-	struct  vl53lb_hap_hist_data      *phist,
-	struct  vl53lb_hap_hist_data      *pxtalk,
 	struct  vl53lb_hap_algo_input     *pdevice,
 	struct  vl53lb_hip_corr1_algo     *palgo,
 	struct  vl53lb_hip_corr1_work     *pwork)
 {
 
-	int32_t  status   = VL53LB_HIP_CORR1_NO_ERROR;
+	int32_t   status   = VL53LB_HIP_CORR1_NO_ERROR;
 
+	struct vl53lb_hap_hist_pipe_cfg   *pcfg = NULL;
 	struct vl53lb_hap_xmon_edge_data  *pedge = NULL;
+	struct vl53lb_hap_rng_xtalk_data  *prng_xtalk = NULL;
 
-	if (phist == NULL) {
+	if (pdevice == NULL) {
 		status = vl53lb_hap_error_handler(
 			VL53LB_HIP_ALGO_CORR_GEN1_ID,
 			VL53LB_HIP_CORR1_FUNC_ID__XTALK_EDGE,
@@ -271,7 +275,7 @@ int32_t vl53lb_hip_corr_gen1_xtalk_edge(
 		return status;
 	}
 
-	if (pxtalk == NULL) {
+	if (palgo == NULL) {
 		status = vl53lb_hap_error_handler(
 			VL53LB_HIP_ALGO_CORR_GEN1_ID,
 			VL53LB_HIP_CORR1_FUNC_ID__XTALK_EDGE,
@@ -280,7 +284,7 @@ int32_t vl53lb_hip_corr_gen1_xtalk_edge(
 		return status;
 	}
 
-	if (pdevice == NULL) {
+	if (pwork == NULL) {
 		status = vl53lb_hap_error_handler(
 			VL53LB_HIP_ALGO_CORR_GEN1_ID,
 			VL53LB_HIP_CORR1_FUNC_ID__XTALK_EDGE,
@@ -289,25 +293,9 @@ int32_t vl53lb_hip_corr_gen1_xtalk_edge(
 		return status;
 	}
 
-	if (palgo == NULL) {
-		status = vl53lb_hap_error_handler(
-			VL53LB_HIP_ALGO_CORR_GEN1_ID,
-			VL53LB_HIP_CORR1_FUNC_ID__XTALK_EDGE,
-			(uint8_t)VL53LB_HAP_NULL_PTR,
-			(uint8_t)4);
-		return status;
-	}
-
-	if (pwork == NULL) {
-		status = vl53lb_hap_error_handler(
-			VL53LB_HIP_ALGO_CORR_GEN1_ID,
-			VL53LB_HIP_CORR1_FUNC_ID__XTALK_EDGE,
-			(uint8_t)VL53LB_HAP_NULL_PTR,
-			(uint8_t)5);
-		return status;
-	}
-
+	pcfg  = &(pdevice->cfg.hist_pipe_cfg);
 	pedge = &(pdevice->results.xmon_edge);
+	prng_xtalk = &(pdevice->results.rng_xtalk);
 
 	vl53lb_hip_corr1_init_xtalk_edge(
 		&(pdevice->cfg.hist_pipe_cfg),
@@ -315,6 +303,9 @@ int32_t vl53lb_hip_corr_gen1_xtalk_edge(
 
 	vl53lb_hip_corr1_find_xtalk_edge_fsm_init(&(palgo->xtalk_edge_fsm));
 	vl53lb_hip_corr1_clear_xmon_edge(pedge);
+	vl53lb_hip_corr1_clear_rng_xtalk_data(
+		&(pdevice->cfg.xtalk_rate),
+		prng_xtalk);
 
 	vl53lb_hip_corr1_find_xtalk_edge(
 		&(pdevice->cfg.hist_pipe_cfg),
@@ -324,6 +315,113 @@ int32_t vl53lb_hip_corr_gen1_xtalk_edge(
 
 	pedge->edge_location = palgo->xtalk_edge_fsm.edge_location;
 	pedge->edge_snr      = palgo->xtalk_edge_fsm.edge_snr;
+
+	vl53lb_hip_corr1_xtalk_edge_status(
+		pcfg,
+		&(pdevice->results.ref_target),
+		pedge,
+		prng_xtalk);
+
+	return status;
+}
+
+int32_t vl53lb_hip_corr_gen1_xtalk_window(
+	struct  vl53lb_hap_algo_input     *pdevice,
+	struct  vl53lb_hap_hist_data      *phist,
+	struct  vl53lb_hip_corr1_algo     *palgo,
+	struct  vl53lb_hip_corr1_work     *pwork)
+{
+
+	int32_t  status     = VL53LB_HIP_CORR1_NO_ERROR;
+	int32_t  xmon_location      = 0;
+	uint32_t xmon_events        = 0U;
+	uint32_t amb_events_per_bin = 0U;
+	uint32_t thresh_events      = 0U;
+
+	struct vl53lb_hap_hist_pipe_cfg     *pcfg = NULL;
+	struct vl53lb_hap_xmon_edge_data    *pedge = NULL;
+	struct vl53lb_hap_xmon_window_data  *pwindow = NULL;
+	struct vl53lb_hap_rng_xtalk_data    *prng_xtalk = NULL;
+	struct vl53lb_hap_rng_target_data   *ptgt_xmon = NULL;
+
+	if (pdevice == NULL) {
+		status = vl53lb_hap_error_handler(
+			VL53LB_HIP_ALGO_CORR_GEN1_ID,
+			VL53LB_HIP_CORR1_FUNC_ID__XTALK_PULSE,
+			(uint8_t)VL53LB_HAP_NULL_PTR,
+			(uint8_t)1);
+		return status;
+	}
+
+	if (phist == NULL) {
+		status = vl53lb_hap_error_handler(
+			VL53LB_HIP_ALGO_CORR_GEN1_ID,
+			VL53LB_HIP_CORR1_FUNC_ID__XTALK_PULSE,
+			(uint8_t)VL53LB_HAP_NULL_PTR,
+			(uint8_t)2);
+		return status;
+	}
+
+	if (palgo == NULL) {
+		status = vl53lb_hap_error_handler(
+			VL53LB_HIP_ALGO_CORR_GEN1_ID,
+			VL53LB_HIP_CORR1_FUNC_ID__XTALK_PULSE,
+			(uint8_t)VL53LB_HAP_NULL_PTR,
+			(uint8_t)3);
+		return status;
+	}
+
+	if (pwork == NULL) {
+		status = vl53lb_hap_error_handler(
+			VL53LB_HIP_ALGO_CORR_GEN1_ID,
+			VL53LB_HIP_CORR1_FUNC_ID__XTALK_PULSE,
+			(uint8_t)VL53LB_HAP_NULL_PTR,
+			(uint8_t)4);
+		return status;
+	}
+
+	pcfg    = &(pdevice->cfg.hist_pipe_cfg);
+	pedge   = &(pdevice->results.xmon_edge);
+	pwindow = &(pdevice->results.xmon_window);
+	ptgt_xmon = &(pdevice->results.xmon_target);
+	prng_xtalk = &(pdevice->results.rng_xtalk);
+
+	amb_events_per_bin = phist->amb.amb_events_per_bin_int;
+
+	vl53lb_hip_corr1_init_xtalk_edge(
+		&(pdevice->cfg.hist_pipe_cfg),
+		palgo);
+
+	vl53lb_hip_corr1_find_xtalk_window_fsm_init(pwindow);
+	vl53lb_hip_corr1_clear_target(ptgt_xmon);
+
+	if (pedge->edge_status) {
+
+		xmon_location = prng_xtalk->xtalk_monitor_location;
+		xmon_events = phist->events.hist__bin_events[xmon_location];
+
+		thresh_events =
+			(xmon_events > amb_events_per_bin) ?
+			(xmon_events - amb_events_per_bin) : 0U;
+
+		thresh_events =
+			VL53LB_MUL_32X32_32(
+				thresh_events,
+				palgo->cfg.corr_window_thresh_scaler,
+				12U);
+
+		thresh_events += amb_events_per_bin;
+
+		vl53lb_hip_corr1_find_xtalk_window(
+			thresh_events,
+			xmon_location,
+			phist,
+			pcfg,
+			palgo,
+			pwork,
+			ptgt_xmon,
+			pwindow);
+	}
 
 	return status;
 }

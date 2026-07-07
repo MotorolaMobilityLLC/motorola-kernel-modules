@@ -146,3 +146,28 @@ void vl53lb_hip_corr1_find_xtalk_edge(
 
 	}
 }
+
+void vl53lb_hip_corr1_xtalk_edge_status(
+	struct vl53lb_hap_hist_pipe_cfg     *pcfg,
+	struct vl53lb_hap_rng_target_data   *pref_target,
+	struct vl53lb_hap_xmon_edge_data    *pedge,
+	struct vl53lb_hap_rng_xtalk_data    *prng_xtalk)
+
+{
+
+	int32_t ref_median_bin = (int32_t)pref_target->range.median_bin;
+	int32_t edge_delta = pedge->edge_location - ref_median_bin;
+
+	pedge->edge_status =
+		((edge_delta >= (int32_t)pcfg->xtalk_adaptive_lower.valid) &&
+		 (edge_delta <= (int32_t)pcfg->xtalk_adaptive_upper.valid)) ? 1 : 0;
+
+	if (pedge->edge_status) {
+		prng_xtalk->xtalk_monitor_location = pedge->edge_location;
+		prng_xtalk->xtalk_monitor_location += (int32_t)pcfg->xtalk_adaptive_edge_offset;
+		prng_xtalk->xtalk_monitor_status = 1;
+	} else {
+		prng_xtalk->xtalk_monitor_location = (int32_t)VL53LB_DEF__HIP_INVALID_BIN_LOCATION;
+		prng_xtalk->xtalk_monitor_status = 0;
+	}
+}

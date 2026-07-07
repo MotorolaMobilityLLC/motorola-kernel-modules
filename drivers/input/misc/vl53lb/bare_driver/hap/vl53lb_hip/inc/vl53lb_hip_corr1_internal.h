@@ -45,6 +45,10 @@ int32_t vl53lb_hip_corr1_shape_init(
 void vl53lb_hip_corr1_clear_xmon_edge(
 	struct  vl53lb_hap_xmon_edge_data *pedge);
 
+void vl53lb_hip_corr1_clear_rng_xtalk_data(
+	struct  vl53lb_hap_hist_pipe_cal_xtalk_rate  *pcal,
+	struct  vl53lb_hap_rng_xtalk_data            *pdata);
+
 void vl53lb_hip_corr1_clear_target(
 	struct  vl53lb_hap_rng_target_data *ptgt);
 

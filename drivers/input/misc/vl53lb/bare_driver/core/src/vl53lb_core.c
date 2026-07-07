@@ -362,7 +362,7 @@ vl53lb_error_t vl53lb_load_config(vl53lb_configuration_t *p_dev, uint8_t *p_conf
 #define HCE_OFFSET             (GO2CFG_UI__SRAM_RAW_HIST_COPY_EN - GO2CFG_MCU__DEBUG_MODES)
 #define RATE_FRACT_OFFSET      (GO2CFG_HIST_PIPE_CFG__RATE_FRACTIONAL_BITS - GO2CFG_MCU__DEBUG_MODES)
     vl53lb_error_t status = VL53LB_ERROR_NONE;
-    uint8_t spare;
+    uint8_t spare = 0;
 
     _LOG_FUNCTION_START("");
 
@@ -733,6 +733,7 @@ vl53lb_error_t vl53lb_stop_ranging(vl53lb_configuration_t *p_dev) {
             }
         }
         if (status == VL53LB_ERROR_NONE) {
+            loops = 0;
             do {
                 status = vl53lb_read8(p_dev, GO2HOST_STATUS__SYSTEM_STATUS, &val8);
                 if (status != VL53LB_ERROR_NONE) {
@@ -745,16 +746,20 @@ vl53lb_error_t vl53lb_stop_ranging(vl53lb_configuration_t *p_dev) {
                 _LOG_TRACE_PRINT("\nStop Ranging failed\n\n");
             } else {
                 if ((val8 & 2U) == 2U) {
-                    status = vl53lb_read16(p_dev, p_dev->data.cfg.highest_address, &Value);
-                    if (status == VL53LB_ERROR_NONE) {
-                        status = vl53lb_read8(p_dev, GO2HOST_STATUS__SYSTEM_STATUS, &val8);
-                    }
-                    if (status == VL53LB_ERROR_NONE) {
-                        if ((val8 & 2U) == 2U) {
-                            status = VL53LB_ERROR_NEED_FOR_XSHUT_RESET;
-                        } else {
-                            device_has_stopped = true;
+                    loops = 0;
+                    do {
+                        status = vl53lb_read16(p_dev, p_dev->data.cfg.highest_address, &Value);
+                        vl53lb_wait_us(p_dev, 100);
+                        if (status == VL53LB_ERROR_NONE) {
+                            status = vl53lb_read8(p_dev, GO2HOST_STATUS__SYSTEM_STATUS, &val8);
                         }
+                        vl53lb_wait_us(p_dev, 100);
+                        loops++;
+                    } while (((val8 & 2U) == 2U) && (loops < 5U));
+                    if ((val8 & 2U) == 2U) {
+                        status = VL53LB_ERROR_NEED_FOR_XSHUT_RESET;
+                    } else {
+                        device_has_stopped = true;
                     }
                 } else {
                     device_has_stopped = true;

@@ -1,4 +1,3 @@
-// SPDX-License-Identifier: GPL-2.0-only OR BSD-3-Clause
 /**
  ******************************************************************************
  * @file    vl53lb_api.c
@@ -19,7 +18,6 @@
 #include "vl53lb_host_algo_processing_calibration.h"
 #include "vl53lb_xc1_errors.h"
 
-#define VL53LB_CFG_BLOCK_SIZE 193
 #define VL53LB_CAL_MAX_SAMPLES 102
 
 /**
@@ -260,12 +258,28 @@ VL53LB_Error VL53LB_SensorInit(struct VL53LB_Dev *dev)
 VL53LB_Error VL53LB_StartRanging(struct VL53LB_Dev *dev)
 {
 	vl53lb_error_t ret_core;
+	VL53LB_Error ret = VL53LB_ERR_NONE;
+	int32_t distance_mode = dev->range_config.distance_mode;
 
 	if (dev == NULL)
 		return core_err(VL53LB_ERROR_INVALID_ARGUMENT, 0);
+
+	if (dev->has_adaptive[distance_mode])
+		ret = vl53lb_host_algo_processing_adaptive_decode(
+			&dev->hap_dev, dev->adaptive_buf[distance_mode],
+			VL53LB_DEF__HIP2_ADAPTIVE_BUFFER_SIZE);
+	else
+		ret = vl53lb_host_algo_processing_calibration_adaptive(
+			&dev->hap_dev, dev->adaptive_buf[distance_mode],
+			VL53LB_DEF__HIP2_ADAPTIVE_BUFFER_SIZE);
+	if (ret != VL53LB_HAP_NO_ERR)
+		return ret;
+
 	ret_core = vl53lb_start_ranging(&dev->core_dev);
 	if (ret_core != VL53LB_ERROR_NONE)
 		return core_err(ret_core, 1);
+	if (dev->psample_ring)
+		memset(dev->psample_ring, 0, sizeof(struct vl53lb_debug_sample_ring));
 	return VL53LB_ERR_NONE;
 }
 
@@ -281,13 +295,21 @@ VL53LB_Error VL53LB_StartRanging(struct VL53LB_Dev *dev)
 VL53LB_Error VL53LB_StopRanging(struct VL53LB_Dev *dev)
 {
 	vl53lb_error_t ret_core;
+	VL53LB_Error ret = VL53LB_ERR_NONE;
+	int32_t distance_mode = dev->range_config.distance_mode;
 
 	if (dev == NULL)
 		return core_err(VL53LB_ERROR_INVALID_ARGUMENT, 0);
 	ret_core = vl53lb_stop_ranging(&dev->core_dev);
 	if (ret_core != VL53LB_ERROR_NONE)
 		return core_err(ret_core, 1);
-	return VL53LB_ERR_NONE;
+
+	ret = vl53lb_host_algo_processing_adaptive_encode(&dev->hap_dev,
+							  dev->adaptive_buf[distance_mode],
+							  VL53LB_DEF__HIP2_ADAPTIVE_BUFFER_SIZE);
+	if (ret == VL53LB_HAP_NO_ERR)
+		dev->has_adaptive[distance_mode] = 1;
+	return ret;
 }
 
 /**
@@ -314,6 +336,39 @@ VL53LB_Error VL53LB_CheckForDataReady(struct VL53LB_Dev *dev, uint8_t *p_is_data
 }
 
 /**
+ * @brief Query runtime error status from the VL53LB sensor.
+ *
+ * This function reads the device error registers and maps low-level
+ * error information to a simplified driver-level status for callers.
+ *
+ * @param dev    Pointer to device instance.
+ * @param error  Pointer to output error status.
+ *
+ * @return
+ *  - VL53LB_ERR_NONE when the query succeeds.
+ *  - Core error wrapped by @ref core_err() on low-level access failure.
+ */
+VL53LB_Error VL53LB_CheckError(struct VL53LB_Dev *dev, uint8_t *error)
+{
+	vl53lb_error_t ret_core;
+	uint8_t status, has_error, error_code;
+
+	if (dev == NULL || error == NULL)
+		return core_err(VL53LB_ERROR_INVALID_ARGUMENT, 0);
+	ret_core = vl53lb_check_error(&dev->core_dev, &status, &has_error, &error_code);
+	if (ret_core != VL53LB_ERROR_NONE)
+		return core_err(ret_core, 1);
+	if (has_error) {
+		if (error_code == VL53LB_LS_ERROR_CONTINUITY_FAIL)
+			*error = VL53LB_ERROR_RESTART_RANGE;
+		else
+			*error = VL53LB_ERROR_DROP_DATA;
+	} else
+		*error = VL53LB_ERROR_NONE;
+	return VL53LB_ERR_NONE;
+}
+
+/**
  * @brief Configure the ranging mode, distance mode and timing for the
  * VL53LB sensor.
  *
@@ -330,8 +385,7 @@ VL53LB_Error VL53LB_SetRangeConfig(struct VL53LB_Dev *dev, struct vl53lb_range_c
 	VL53LB_Error ret = VL53LB_ERR_NONE;
 	vl53lb_error_t ret_core = VL53LB_ERROR_NONE;
 	struct vl53lb_host_algo_processing_timing_dev timing = { 0 };
-	uint8_t *config_data;
-	uint8_t start_stop_gpio_not_reg = dev->init_param.start_stop_use_gpio_not_reg;
+	uint8_t start_stop_gpio_not_reg;
 
 	if (dev == NULL || range_config == NULL)
 		return core_err(VL53LB_ERROR_INVALID_ARGUMENT, 0);
@@ -343,6 +397,7 @@ VL53LB_Error VL53LB_SetRangeConfig(struct VL53LB_Dev *dev, struct vl53lb_range_c
 
 	/* Load FW patch if range mode has changed. */
 	if (range_config->range_mode != dev->range_config.range_mode) {
+		start_stop_gpio_not_reg = dev->init_param.start_stop_use_gpio_not_reg;
 		if (range_config->range_mode == VL53LB_RANGING_MODE_CONTINUOUS) {
 			ret_core =
 				vl53lb_load_fw_patch(&dev->core_dev, VL53LB_PATCH_DATA_ADDR,
@@ -382,27 +437,33 @@ VL53LB_Error VL53LB_SetRangeConfig(struct VL53LB_Dev *dev, struct vl53lb_range_c
 		/* Select configuration table by distance mode. */
 		if (range_config->is_cal) {
 			if (range_config->distance_mode == VL53LB_DISTANCE_MODE__LONG)
-				config_data = VL53LB_CFG_CAL_XTALK_LONG_30HZ_28MS_DATA;
+				memcpy(dev->config_data, VL53LB_CFG_CAL_XTALK_LONG_30HZ_28MS_DATA,
+				       sizeof(dev->config_data));
 			else if (range_config->distance_mode == VL53LB_DISTANCE_MODE__SHORT)
-				config_data = VL53LB_CFG_CAL_XTALK_SHORT_30HZ_28MS_DATA;
+				memcpy(dev->config_data, VL53LB_CFG_CAL_XTALK_SHORT_30HZ_28MS_DATA,
+				       sizeof(dev->config_data));
 			else if (range_config->distance_mode == VL53LB_DISTANCE_MODE__MEDIUM)
-				config_data = VL53LB_CFG_CAL_XTALK_MEDIUM_30HZ_28MS_DATA;
+				memcpy(dev->config_data, VL53LB_CFG_CAL_XTALK_MEDIUM_30HZ_28MS_DATA,
+				       sizeof(dev->config_data));
 			else
 				return core_err(VL53LB_ERROR_INVALID_ARGUMENT, 3);
 		} else {
 			if (range_config->distance_mode == VL53LB_DISTANCE_MODE__LONG)
-				config_data = VL53LB_CFG_RNG_CONT_LONG_30HZ_28MS_DATA;
+				memcpy(dev->config_data, VL53LB_CFG_RNG_CONT_LONG_30HZ_28MS_DATA,
+				       sizeof(dev->config_data));
 			else if (range_config->distance_mode == VL53LB_DISTANCE_MODE__SHORT)
-				config_data = VL53LB_CFG_RNG_CONT_SHORT_30HZ_28MS_DATA;
+				memcpy(dev->config_data, VL53LB_CFG_RNG_CONT_SHORT_30HZ_28MS_DATA,
+				       sizeof(dev->config_data));
 			else if (range_config->distance_mode == VL53LB_DISTANCE_MODE__MEDIUM)
-				config_data = VL53LB_CFG_RNG_CONT_MEDIUM_30HZ_28MS_DATA;
+				memcpy(dev->config_data, VL53LB_CFG_RNG_CONT_MEDIUM_30HZ_28MS_DATA,
+				       sizeof(dev->config_data));
 			else
 				return core_err(VL53LB_ERROR_INVALID_ARGUMENT, 3);
 		}
 
 		/* Map raw configuration into HAP structures. */
-		ret = vl53lb_host_algo_processing_config_mapper(&dev->hap_dev, config_data,
-								VL53LB_CFG_BLOCK_SIZE);
+		ret = vl53lb_host_algo_processing_config_mapper(&dev->hap_dev, dev->config_data,
+								sizeof(dev->config_data));
 		if (ret != VL53LB_HAP_NO_ERR)
 			return ret;
 
@@ -423,13 +484,14 @@ VL53LB_Error VL53LB_SetRangeConfig(struct VL53LB_Dev *dev, struct vl53lb_range_c
 			return ret;
 
 		/* Encode configuration back to binary format for the core driver. */
-		ret = vl53lb_host_algo_processing_config_encode(&dev->hap_dev, config_data,
-								VL53LB_CFG_BLOCK_SIZE);
+		ret = vl53lb_host_algo_processing_config_encode(&dev->hap_dev, dev->config_data,
+								sizeof(dev->config_data));
 		if (ret != VL53LB_HAP_NO_ERR)
 			return ret;
 
 		/* Load configuration into the device. */
-		ret_core = vl53lb_load_config(&dev->core_dev, config_data, VL53LB_CFG_BLOCK_SIZE);
+		ret_core = vl53lb_load_config(&dev->core_dev, dev->config_data,
+					      sizeof(dev->config_data));
 		if (ret_core != VL53LB_ERROR_NONE)
 			return core_err(ret_core, 4);
 
@@ -440,6 +502,32 @@ VL53LB_Error VL53LB_SetRangeConfig(struct VL53LB_Dev *dev, struct vl53lb_range_c
 	/* Cache current configuration in device context. */
 	dev->range_config = *range_config;
 	return ret;
+}
+
+/**
+ * @brief Helper to dump raw ranging data into the debug sample ring buffer.
+ *
+ * @param psample_ring Pointer to the debug sample ring buffer.
+ * @param raw_data     Pointer to the raw ranging data packet.
+ * @param raw_size     Size of the raw data packet.
+ * @param stream_count Current stream count from the ranging metadata.
+ *
+ * @return void
+ */
+static inline void vl53lb_dump_data_frame(struct vl53lb_debug_sample_ring *psample_ring,
+					  vl53lb_range_packet_t *raw_data, uint16_t raw_size,
+					  uint8_t stream_count)
+{
+	uint8_t index = psample_ring->write_pos;
+
+	psample_ring->sample[index].sample_number = psample_ring->sample_count;
+	psample_ring->sample[index].raw_data = *raw_data;
+	psample_ring->sample[index].raw_size = raw_size;
+	psample_ring->sample[index].stream_count = stream_count;
+	psample_ring->sample_count++;
+	psample_ring->write_pos = (psample_ring->write_pos + 1) % VL53LB_SAMPLE_NUM;
+	if (psample_ring->write_pos == psample_ring->read_pos)
+		psample_ring->read_pos = (psample_ring->read_pos + 1) % VL53LB_SAMPLE_NUM;
 }
 
 /**
@@ -456,7 +544,7 @@ VL53LB_Error VL53LB_GetResult(struct VL53LB_Dev *dev)
 {
 	VL53LB_Error ret = VL53LB_ERR_NONE;
 	vl53lb_error_t ret_core;
-	vl53lb_range_packet_t raw_data;
+	vl53lb_range_packet_t raw_data = { 0 };
 	uint16_t raw_size;
 
 	if (dev == NULL)
@@ -466,6 +554,9 @@ VL53LB_Error VL53LB_GetResult(struct VL53LB_Dev *dev)
 		return core_err(ret_core, 1);
 	ret = vl53lb_host_algo_processing(&dev->hap_dev, &dev->results, (uint8_t *)&raw_data,
 					  raw_size);
+	if (dev->psample_ring)
+		vl53lb_dump_data_frame(dev->psample_ring, &raw_data, raw_size,
+				       dev->results.meta.stream_count);
 	if (ret != VL53LB_HAP_NO_ERR)
 		return ret;
 	return ret;
@@ -658,9 +749,11 @@ VL53LB_Error VL53LB_CalibrateXtalk(struct VL53LB_Dev *dev, uint8_t distance_mode
 		return ret;
 
 	/* Start continuous ranging. */
-	ret = VL53LB_StartRanging(dev);
-	if (ret != VL53LB_ERR_NONE)
-		return core_err(ret, 3);
+	ret_core = vl53lb_start_ranging(&dev->core_dev);
+	if (ret_core != VL53LB_ERROR_NONE)
+		return core_err(ret_core, 3);
+	if (dev->psample_ring)
+		memset(dev->psample_ring, 0, sizeof(struct vl53lb_debug_sample_ring));
 
 	/* Main loop: collect and process range data. */
 	do {
@@ -681,6 +774,7 @@ VL53LB_Error VL53LB_CalibrateXtalk(struct VL53LB_Dev *dev, uint8_t distance_mode
 		}
 
 		/* Read histogram and range buffer. */
+		memset(&raw_data, 0, sizeof(raw_data));
 		ret_core = vl53lb_get_range_packet(&dev->core_dev, &raw_data, &raw_size);
 		if (ret_core != VL53LB_ERROR_NONE) {
 			ret = core_err(ret_core, 6);
@@ -690,6 +784,9 @@ VL53LB_Error VL53LB_CalibrateXtalk(struct VL53LB_Dev *dev, uint8_t distance_mode
 		/* Process calibration with HAP*/
 		ret = vl53lb_host_algo_processing_calibration(&dev->hap_dev, &dev->cal,
 							      (uint8_t *)&raw_data, raw_size);
+		if (dev->psample_ring)
+			vl53lb_dump_data_frame(dev->psample_ring, &raw_data, raw_size,
+					       dev->cal.cal_data.status.call_count);
 		if (ret != VL53LB_HAP_NO_ERR)
 			goto FAIL_XTALK;
 	} while (dev->cal.cal_data.status.call_count < VL53LB_CAL_MAX_SAMPLES);

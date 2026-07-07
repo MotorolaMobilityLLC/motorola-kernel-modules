@@ -56,6 +56,12 @@ struct vl53lb_hap_device_results {
 
 	struct vl53lb_hap_xmon_edge_data        xmon_edge;
 
+	struct vl53lb_hap_xmon_window_data      xmon_window;
+
+	struct vl53lb_hap_xmon_phase_data       xmon_phase;
+
+	struct vl53lb_hap_rng_target_data       xmon_target;
+
 	struct vl53lb_hap_xmon_events_data      xmon_events;
 
 	struct vl53lb_hap_xmon_stats_data       xmon_stats;

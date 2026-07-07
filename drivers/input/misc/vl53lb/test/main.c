@@ -2,9 +2,7 @@
  *
  * Copyright (c) 2026 STMicroelectronics.
  * All rights reserved.
- *
- * This software is licensed under terms that can be found in the LICENSE file
- * in the root directory of this software component.
+
  * If no LICENSE file comes with this software, it is provided AS-IS.
  *
  *******************************************************************************
@@ -17,6 +15,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <sys/stat.h>
+#include <sys/types.h>
 
 #include "main.h"
 
@@ -34,10 +34,13 @@ typedef struct {
 static vl53lb_ctx_t g_ctx = {
 	.fd_dev = -1,
 	.fd_input = -1,
+	.fd_debug = -1,
 	.use_gpio2 = 0,
 	.xtalk_ready = false,
 	.dev_name = "/dev/vl53lb",
 	.input_name = "/dev/input/event",
+	.sysfs_path = "",
+	.debug_folder = "",
 };
 
 /* -------------------------------------------------------------------------- */
@@ -85,6 +88,33 @@ static int vl53lb_open_input(vl53lb_ctx_t *ctx)
 	if (ioctl(ctx->fd_input, EVIOCGNAME(sizeof(name)), name) == 0) {
 		DBG_LOG("input device name: %s\n", name);
 	}
+	return 0;
+}
+
+static void vl53lb_close_debug(vl53lb_ctx_t *ctx)
+{
+	if (ctx->fd_debug >= 0) {
+		close(ctx->fd_debug);
+		ctx->fd_debug = -1;
+	}
+}
+
+static int vl53lb_open_debug(vl53lb_ctx_t *ctx)
+{
+	char name[256];
+
+	if (strlen(ctx->sysfs_path) > 0) {
+		strcpy(name, ctx->sysfs_path);
+		strcat(name, "/debug");
+		ctx->fd_debug = open(name, O_RDWR);
+		if (ctx->fd_debug < 0) {
+			DBG_ERR("failed to open %s\n", name);
+			ctx->debug = 0;
+			return -1;
+		}
+		DBG_LOG("open %s\n", name);
+	}
+
 	return 0;
 }
 
@@ -158,11 +188,22 @@ static void print_usage(const char *prog)
 	DBG_LOG("  -M <num>                Number of measurements (loop count)\n");
 	DBG_LOG("\n");
 	DBG_LOG("Calibration file handling:\n");
-	DBG_LOG("  -c <file>               Read calibration from device and write binary file\n");
-	DBG_LOG("  -C <file>               Load calibration from binary file and program driver\n");
+	DBG_LOG("  -c[<file>]              Read adaptive xtalk buffer and write json file\n");
+	DBG_LOG("  -C <file>               Load calibration from binary file and program "
+		"driver\n");
 	DBG_LOG("  -l \"<bin json>\"         Convert calibration binary file to JSON file\n");
 	DBG_LOG("  -L \"<json bin>\"         Convert calibration JSON file to binary file\n");
 	DBG_LOG("\n");
+	DBG_LOG("Dump data:\n");
+	DBG_LOG("  -O                      Set debug=1 and start ranging first and then dump "
+		"data\n");
+	DBG_LOG("  -S <sysfs path>         Specify sysfs path to set debug mode\n");
+	DBG_LOG("  -s <num>                Specify debug mode\n");
+	DBG_LOG("                            num         : debug mode, integer in range [0, 1]\n");
+	DBG_LOG("                              0         : disable debug\n");
+	DBG_LOG("                              1         : dump data\n");
+	DBG_LOG("\n");
+	DBG_LOG("Help:\n");
 	DBG_LOG("  -h                      Show this help and exit\n");
 	DBG_LOG("\n");
 	DBG_LOG("Example:\n");
@@ -176,6 +217,9 @@ static void print_usage(const char *prog)
 	DBG_LOG("  sudo build/test -l \"vl53lb_cal_data.bin vl53lb_cal_data.json\"\n");
 	DBG_LOG("  sudo build/test -R                      Get threshold\n");
 	DBG_LOG("  sudo build/test -R1,0,0,10,800,0,0,0    Set threshold\n");
+	DBG_LOG("  sudo build/test -O                      Dump data while another application is "
+		"ranging\n");
+	DBG_LOG("  sudo build/test -S\"/sys/...\" -s1 -X     Dump data for calibration\n");
 	DBG_LOG("\n");
 }
 
@@ -254,8 +298,9 @@ static int parse_options(int argc, char **argv, cmd_options_t *opt, vl53lb_ctx_t
 	memset(&ctx->detection_thd, 0, sizeof(ctx->detection_thd));
 	strcpy(ctx->cal_filename, "vl53lb_cal_data.bin");
 	strcpy(ctx->char_filename, "vl53lb_cal_char.bin");
+	strcpy(ctx->adaptive_xtalk_filename, "vl53lb_adaptive_xtalk.json");
 
-	while ((option = getopt(argc, argv, "d:g:e:t:X::C:c:l:L:T::D::P:R::M:h")) != -1) {
+	while ((option = getopt(argc, argv, "C:c::D::d:e:g:l:L:M:P:R::OS:s:T::t:X::h")) != -1) {
 		switch (option) {
 		case 'd': {
 			int id = atoi(optarg);
@@ -325,6 +370,11 @@ static int parse_options(int argc, char **argv, cmd_options_t *opt, vl53lb_ctx_t
 			}
 			break;
 		}
+		case 'O': {
+			opt->test_case = 10;
+			DBG_LOG("test case: %d\n", opt->test_case);
+			break;
+		}
 		case 'P': {
 			if (optarg) {
 				ctx->suspend_power = atoi(optarg);
@@ -356,15 +406,32 @@ static int parse_options(int argc, char **argv, cmd_options_t *opt, vl53lb_ctx_t
 			}
 			break;
 		}
-		case 'c': {
+		case 'S': {
 			if (optarg) {
-				opt->test_case = 56;
-				strcpy(ctx->cal_filename, optarg);
-				DBG_LOG("input calibration file: %s\n", ctx->cal_filename);
+				strcpy(ctx->sysfs_path, optarg);
+				DBG_LOG("input sysfs path: %s\n", ctx->sysfs_path);
 			} else {
 				print_usage(argv[0]);
 				return -1;
 			}
+			break;
+		}
+		case 's': {
+			if (optarg) {
+				ctx->debug = atoi(optarg);
+				DBG_LOG("debug mode = %d\n", ctx->debug);
+			} else {
+				print_usage(argv[0]);
+				return -1;
+			}
+			break;
+		}
+		case 'c': {
+			if (optarg) {
+				strcpy(ctx->adaptive_xtalk_filename, optarg);
+			}
+			DBG_LOG("adaptive xtalk file: %s\n", ctx->adaptive_xtalk_filename);
+			opt->test_case = 56;
 			break;
 		}
 		case 'C': {
@@ -464,9 +531,19 @@ int main(int argc, char **argv)
 			goto EXIT;
 	}
 
-	rc = vl53lb_sensor_init(&g_ctx);
-	if (rc)
-		goto EXIT;
+	if (strlen(g_ctx.sysfs_path) > 0) {
+		rc = vl53lb_open_debug(&g_ctx);
+		if (rc)
+			goto EXIT;
+	}
+
+	if (g_ctx.debug) {
+		rc = vl53lb_set_debug(&g_ctx, g_ctx.debug);
+		if (rc)
+			goto EXIT;
+		if (g_ctx.debug == 1 && opt.test_case != 55)
+			mkdir(g_ctx.debug_folder, 0755);
+	}
 
 	switch (opt.test_case) {
 	case 5:
@@ -484,6 +561,9 @@ int main(int argc, char **argv)
 	case 9:
 		rc = example_get_params(&g_ctx);
 		break;
+	case 10:
+		rc = example_dump_data(&g_ctx);
+		break;
 	case 51:
 		rc = example_set_timing(&g_ctx);
 		break;
@@ -500,7 +580,7 @@ int main(int argc, char **argv)
 		rc = example_xtalk_calibration(&g_ctx);
 		break;
 	case 56:
-		rc = example_get_cali_data(&g_ctx);
+		rc = example_get_adaptive_xtalk(&g_ctx);
 		break;
 	case 57:
 		rc = example_set_cali_data(&g_ctx);
@@ -527,6 +607,10 @@ int main(int argc, char **argv)
 	}
 
 EXIT:
+	if (g_ctx.debug) {
+		vl53lb_set_debug(&g_ctx, 0);
+	}
+	vl53lb_close_debug(&g_ctx);
 	vl53lb_close_device(&g_ctx);
 	vl53lb_close_input(&g_ctx);
 	return rc;

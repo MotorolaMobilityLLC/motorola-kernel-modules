@@ -200,6 +200,8 @@ int32_t vl53lb_populate_results(
 		pdevice->results.rng_xtalk.xtalk_applied_mcps_per_spad;
 	presults->xtalk.xtalk_rate_fractional_bits =
 		pdevice->results.rng_xtalk.xtalk_rate_fractional_bits;
+	presults->xtalk.xtalk_monitor_status =
+		pdevice->results.rng_xtalk.xtalk_monitor_status;
 
 	presults->common.rate_fractional_bits =
 		pdevice->results.rng_common.rate_fractional_bits;

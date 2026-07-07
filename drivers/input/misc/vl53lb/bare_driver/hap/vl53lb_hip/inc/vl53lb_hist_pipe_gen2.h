@@ -36,6 +36,21 @@ int32_t vl53lb_hist_pipe_gen2_set_defaults(
 	struct  vl53lb_hip2_algo       *palgo,
 	struct  vl53lb_xc1_algo        *pcal);
 
+int32_t vl53lb_hist_pipe_gen2_adaptive_init_buffer(
+	struct  vl53lb_hap_algo_input  *pdevice,
+	uint8_t                        *pbuff,
+	uint32_t                        buff_size);
+
+int32_t vl53lb_hist_pipe_gen2_adaptive_encode_buffer(
+	struct  vl53lb_hap_algo_input  *pdevice,
+	uint8_t                        *pbuff,
+	uint32_t                        buff_size);
+
+int32_t vl53lb_hist_pipe_gen2_adaptive_decode_buffer(
+	uint8_t                        *pbuff,
+	uint32_t                        buff_size,
+	struct  vl53lb_hap_algo_input  *pdevice);
+
 int32_t vl53lb_hist_pipe_gen2_main(
 	struct  vl53lb_hap_algo_input  *pdevice,
 	struct  vl53lb_hip2_algo       *palgo,

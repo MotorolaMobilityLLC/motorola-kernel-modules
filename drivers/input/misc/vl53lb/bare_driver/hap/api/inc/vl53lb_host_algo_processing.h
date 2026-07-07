@@ -81,6 +81,18 @@ int32_t vl53lb_host_algo_processing_timing(
 
 #endif
 
+int32_t vl53lb_host_algo_processing_adaptive_encode(
+		struct vl53lb_host_algo_processing_dev *pdev,
+		uint8_t *pbuff, uint32_t buff_size);
+
+int32_t vl53lb_host_algo_processing_adaptive_decode(
+		struct vl53lb_host_algo_processing_dev *pdev,
+		uint8_t *pbuff, uint32_t buff_size);
+
+int32_t vl53lb_host_algo_processing_calibration_adaptive(
+		struct vl53lb_host_algo_processing_dev *pdev,
+		uint8_t *pbuff, uint32_t buff_size);
+
 #ifdef __cplusplus
 }
 #endif

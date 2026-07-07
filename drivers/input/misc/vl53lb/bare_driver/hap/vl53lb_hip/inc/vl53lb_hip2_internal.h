@@ -29,6 +29,7 @@ int32_t vl53lb_hip2_check_input(
 	struct  vl53lb_hip2_work           *pwork);
 
 void vl53lb_hip2_clear_rng_xtalk_data(
+	uint32_t                          init_adaptive_en,
 	struct  vl53lb_hap_hist_pipe_cal_xtalk_rate  *pcal,
 	struct  vl53lb_hap_rng_xtalk_data            *pdata);
 

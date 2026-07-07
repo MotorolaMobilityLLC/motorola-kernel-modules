@@ -103,6 +103,8 @@ extern "C" {
 
 #define VL53LB_HIP_ALGO_REFLECTANCE_EST_ID			((uint8_t) 83U)
 
+#define VL53LB_HIP_ALGO_DBL_REFLECTION_FILTER_ID	((uint8_t) 84U)
+
 #define VL53LB_TARGET_ALGO_PROCESSING_ID			((uint8_t) 34U)
 
 #define VL53LB_POPULATE_RESULTS_ID				((uint8_t) 35U)

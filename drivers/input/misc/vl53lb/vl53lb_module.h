@@ -1,4 +1,3 @@
-/* SPDX-License-Identifier: GPL-2.0-only OR BSD-3-Clause */
 /**
  ******************************************************************************
  * @file    vl53lb_module.h
@@ -6,7 +5,7 @@
  ******************************************************************************
  * @attention
  *
- * Copyright (c) 2026 STMicroelectronics.
+ * Copyright (c) 2026 STMicroelectronics
  * All rights reserved.
  *
  ******************************************************************************
@@ -78,6 +77,7 @@ enum vl53lb_suspend_power {
  * @flush_count:   Number of flush-complete events reported so far.
  * @suspend_power: Power mode selected for runtime suspend transitions.
  * @sensor_state:  Current internal sensor state tracked by the driver.
+ * @debug:         Debug flag to dump raw data.
  */
 struct vl53lb_drvdata {
 	struct i2c_client *client;
@@ -104,6 +104,7 @@ struct vl53lb_drvdata {
 	u32 flush_count;
 	enum vl53lb_suspend_power suspend_power;
 	enum vl53lb_state sensor_state;
+	u8 debug;
 };
 
 #endif /* VL53LB_MODULE_H_ */

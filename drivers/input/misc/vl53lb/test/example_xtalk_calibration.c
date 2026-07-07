@@ -2,6 +2,10 @@
 #include <linux/input.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <sys/types.h>
+#include <stdio.h>
+#include <time.h>
 
 #include "cJSON.h"
 #include "main.h"
@@ -93,6 +97,10 @@ int example_xtalk_calibration(vl53lb_ctx_t *ctx)
 	fflush(stdout);
 	getchar();
 
+	rc = vl53lb_sensor_init(ctx);
+	if (rc)
+		return rc;
+
 	for (loop = 0; loop < 3; loop++) {
 		if (((ctx->cal_mode >> loop) & 0x1) == 0)
 			continue;
@@ -109,6 +117,32 @@ int example_xtalk_calibration(vl53lb_ctx_t *ctx)
 		xtalk_data.is_xtalk[loop] = 1;
 		memcpy(xtalk_data.cal_buf[loop], xtalk_cali.out_cal_buf, XTALK_CAL_BUF_SIZE);
 		memcpy(xtalk_char_buf[loop], xtalk_cali.out_char_buf, XTALK_CHAR_BUF_SIZE);
+
+		if (ctx->debug == 1) {
+			time_t now = time(NULL);
+			struct tm *tm_info = localtime(&now);
+			char time_str[32];
+			strftime(time_str, sizeof(time_str), "%Y-%m-%d_%H_%M_%S", tm_info);
+			snprintf(ctx->debug_folder, sizeof(ctx->debug_folder), "debug_cal_%d_%s",
+				 loop, time_str);
+			mkdir(ctx->debug_folder, 0755);
+
+			rc = vl53lb_write_nvm_cal(ctx);
+			if (rc) {
+				DBG_ERR("failed to write nvm cal data : %d\n", rc);
+				return rc;
+			}
+			rc = vl53lb_write_config(ctx);
+			if (rc) {
+				DBG_ERR("failed to write config data : %d\n", rc);
+				return rc;
+			}
+			rc = vl53lb_write_raw_data(ctx);
+			if (rc < 0) {
+				DBG_ERR("failed to write raw data : %d\n", rc);
+				return rc;
+			}
+		}
 	}
 
 	rc = write_xtalk_file(ctx->cal_filename, (const uint8_t *)&xtalk_data, sizeof(xtalk_data));
@@ -124,7 +158,63 @@ int example_xtalk_calibration(vl53lb_ctx_t *ctx)
 	return 0;
 }
 
-int example_get_cali_data(vl53lb_ctx_t *ctx) { return 0; }
+int example_get_adaptive_xtalk(vl53lb_ctx_t *ctx)
+{
+	int rc = 0;
+	FILE *fp;
+	char *json_str;
+	struct vl53lb_adaptive_buf adaptive_buf = { 0 };
+	adaptive_xtalk_t data = { 0 };
+
+	rc = ioctl(ctx->fd_dev, IOCTL_GET_ADAPTIVE_BUF, &adaptive_buf);
+	if (rc) {
+		DBG_ERR("failed to IOCTL_GET_ADAPTIVE_BUF : %s\n", strerror(errno));
+		return rc;
+	}
+	decode_adaptive_xtalk(&adaptive_buf.data[0], &data);
+
+	cJSON *root = cJSON_CreateObject();
+	cJSON *adaptive_xtalk = cJSON_CreateObject();
+	if (root == NULL || adaptive_xtalk == NULL) {
+		DBG_ERR("failed to create json object\n");
+		return -1;
+	}
+	cJSON_AddStringToObject(root, "device", "vl53lb");
+	cJSON_AddItemToObject(root, "adaptive_xtalk", adaptive_xtalk);
+	cJSON_AddNumberToObject(adaptive_xtalk, "xtalk_monitor_mcps_per_spad",
+				data.xtalk_monitor_mcps_per_spad);
+	cJSON_AddNumberToObject(adaptive_xtalk, "xtalk_monitor_mcps_per_spad_sigma",
+				data.xtalk_monitor_mcps_per_spad_sigma);
+	cJSON_AddNumberToObject(adaptive_xtalk, "xtalk_monitor_mcps_per_spad_scaled",
+				data.xtalk_monitor_mcps_per_spad_scaled);
+	cJSON_AddNumberToObject(adaptive_xtalk, "xtalk_monitor_location",
+				data.xtalk_monitor_location);
+	cJSON_AddNumberToObject(adaptive_xtalk, "xtalk_monitor_status", data.xtalk_monitor_status);
+	cJSON_AddNumberToObject(adaptive_xtalk, "xtalk_monitor_change_flag",
+				data.xtalk_monitor_change_flag);
+	cJSON_AddNumberToObject(adaptive_xtalk, "xtalk_adaptive_mcps_per_spad",
+				data.xtalk_adaptive_mcps_per_spad);
+	cJSON_AddNumberToObject(adaptive_xtalk, "xtalk_adaptive_use_default",
+				data.xtalk_adaptive_use_default);
+	cJSON_AddNumberToObject(adaptive_xtalk, "xtalk_applied_mcps_per_spad",
+				data.xtalk_applied_mcps_per_spad);
+	cJSON_AddNumberToObject(adaptive_xtalk, "xtalk_rate_fractional_bits",
+				data.xtalk_rate_fractional_bits);
+	json_str = cJSON_Print(root);
+	fp = fopen(ctx->adaptive_xtalk_filename, "w");
+	if (fp) {
+		fputs(json_str, fp);
+		fclose(fp);
+		DBG_LOG("write %s successfully!\n", ctx->adaptive_xtalk_filename);
+	} else {
+		DBG_ERR("failed to write %s!\n", ctx->adaptive_xtalk_filename);
+		return -1;
+	}
+	cJSON_Delete(root);
+	free(json_str);
+
+	return 0;
+}
 
 int example_set_cali_data(vl53lb_ctx_t *ctx)
 {

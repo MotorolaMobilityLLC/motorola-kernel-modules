@@ -595,3 +595,105 @@ static inline void _config_enables(struct vl53lb_hap_device_cfg *pcfg)
 		VL53LB_HAP_LOGI("Corrected invalid signal map disable\n");
 	}
 }
+
+int32_t vl53lb_host_algo_processing_adaptive_encode(
+		struct vl53lb_host_algo_processing_dev *pdev,
+		uint8_t *pbuff, uint32_t buff_size)
+{
+	int32_t status = VL53LB_HOST_ALGO_PROCESSING_NO_ERROR;
+
+	if (pdev == NULL) {
+		status = vl53lb_hap_error_handler(
+				(uint8_t)VL53LB_HOST_ALGO_PROCESSING_ID,
+				(uint8_t)VL53LB_HAP_FUNC_ID__CONFIG,
+				(uint8_t)VL53LB_HAP_NULL_PTR,
+				(uint8_t)0);
+		vl53lb_hap_error_decode(status);
+		return status;
+	}
+
+	if (pbuff == NULL) {
+		status = vl53lb_hap_error_handler(
+				(uint8_t)VL53LB_HOST_ALGO_PROCESSING_ID,
+				(uint8_t)VL53LB_HAP_FUNC_ID__CONFIG,
+				(uint8_t)VL53LB_HAP_NULL_PTR,
+				(uint8_t)1);
+		vl53lb_hap_error_decode(status);
+		return status;
+	}
+
+	vl53lb_hist_pipe_gen2_adaptive_encode_buffer(
+		&pdev->input,
+		pbuff,
+		buff_size);
+
+	return status;
+}
+
+int32_t vl53lb_host_algo_processing_adaptive_decode(
+		struct vl53lb_host_algo_processing_dev *pdev,
+		uint8_t *pbuff, uint32_t buff_size)
+{
+	int32_t status = VL53LB_HOST_ALGO_PROCESSING_NO_ERROR;
+
+	if (pdev == NULL) {
+		status = vl53lb_hap_error_handler(
+				(uint8_t)VL53LB_HOST_ALGO_PROCESSING_ID,
+				(uint8_t)VL53LB_HAP_FUNC_ID__CONFIG,
+				(uint8_t)VL53LB_HAP_NULL_PTR,
+				(uint8_t)0);
+		vl53lb_hap_error_decode(status);
+		return status;
+	}
+
+	if (pbuff == NULL) {
+		status = vl53lb_hap_error_handler(
+				(uint8_t)VL53LB_HOST_ALGO_PROCESSING_ID,
+				(uint8_t)VL53LB_HAP_FUNC_ID__CONFIG,
+				(uint8_t)VL53LB_HAP_NULL_PTR,
+				(uint8_t)1);
+		vl53lb_hap_error_decode(status);
+		return status;
+	}
+
+	vl53lb_hist_pipe_gen2_adaptive_decode_buffer(
+		pbuff,
+		buff_size,
+		&pdev->input);
+
+	return status;
+}
+
+int32_t vl53lb_host_algo_processing_calibration_adaptive(
+		struct vl53lb_host_algo_processing_dev *pdev,
+		uint8_t *pbuff, uint32_t buff_size)
+{
+	int32_t status = VL53LB_HOST_ALGO_PROCESSING_NO_ERROR;
+
+	if (pdev == NULL) {
+		status = vl53lb_hap_error_handler(
+				(uint8_t)VL53LB_HOST_ALGO_PROCESSING_ID,
+				(uint8_t)VL53LB_HAP_FUNC_ID__CONFIG,
+				(uint8_t)VL53LB_HAP_NULL_PTR,
+				(uint8_t)0);
+		vl53lb_hap_error_decode(status);
+		return status;
+	}
+
+	if (pbuff == NULL) {
+		status = vl53lb_hap_error_handler(
+				(uint8_t)VL53LB_HOST_ALGO_PROCESSING_ID,
+				(uint8_t)VL53LB_HAP_FUNC_ID__CONFIG,
+				(uint8_t)VL53LB_HAP_NULL_PTR,
+				(uint8_t)1);
+		vl53lb_hap_error_decode(status);
+		return status;
+	}
+
+	vl53lb_hist_pipe_gen2_adaptive_init_buffer(
+		&pdev->input,
+		pbuff,
+		buff_size);
+
+	return status;
+}

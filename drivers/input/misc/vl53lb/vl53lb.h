@@ -1,4 +1,3 @@
-/* SPDX-License-Identifier: GPL-2.0-only OR BSD-3-Clause */
 /**
  ******************************************************************************
  * @file    vl53lb.h
@@ -6,7 +5,7 @@
  ******************************************************************************
  * @attention
  *
- * Copyright (c) 2026 STMicroelectronics.
+ * Copyright (c) 2026 STMicroelectronics
  * All rights reserved.
  *
  ******************************************************************************
@@ -205,7 +204,8 @@ struct vl53lb_target_data {
  * @xtalk_change:               Crosstalk-change flag; when non-zero indicates
  *                               that a new internal xtalk value has been
  *                               computed since the last report.
- * @xtalk_value:                Current crosstalk value in cps/SPAD.
+ * @xtalk_value:                Current applied crosstalk value in cps/SPAD.
+ * @xtalk_monitor:              Current monitored crosstalk value in cps/SPAD.
  * @num_obj:                    Number of valid targets stored in @target[]
  *                               (0..8).
  * @target:                     Per-target result array; only the first
@@ -220,6 +220,7 @@ struct vl53lb_range_data {
 	__u16 dmax;
 	__u8 xtalk_change;
 	__u32 xtalk_value;
+	__u32 xtalk_monitor;
 	__u8 num_obj;
 	struct vl53lb_target_data target[8];
 };
@@ -252,6 +253,30 @@ struct vl53lb_xtalk_cali {
 struct vl53lb_xtalk_data {
 	__u8 is_xtalk[3];
 	__u8 cal_buf[3][30];
+};
+
+/**
+ * struct vl53lb_nvm_cal_data - NVM calibration data.
+ * @data: Calibration data buffer (61 bytes).
+ */
+struct vl53lb_nvm_cal_data {
+	__u8 data[61];
+};
+
+/**
+ * struct vl53lb_config_data - Configuration data.
+ * @data: Configuration data buffer (193 bytes).
+ */
+struct vl53lb_config_data {
+	__u8 data[193];
+};
+
+/**
+ * struct vl53lb_adaptive_buf - Adaptive xtalk data
+ * @data: Adaptive xtalk data buffer (40 bytes).
+ */
+struct vl53lb_adaptive_buf {
+	__u8 data[40];
 };
 
 /*
@@ -355,5 +380,29 @@ struct vl53lb_xtalk_data {
  *            2 = SW_STDBY_MODE;
  */
 #define IOCTL_SET_SUSPEND_POWER _IOW('a', 0x0c, __u32)
+
+/**
+ * IOCTL_GET_NVM_CAL - Get NVM calibration data.
+ *
+ * Direction: read-only
+ * Argument : struct vl53lb_nvm_cal_data
+ */
+#define IOCTL_GET_NVM_CAL _IOR('a', 0x0d, struct vl53lb_nvm_cal_data)
+
+/**
+ * IOCTL_GET_CONFIG - Get configuration data.
+ *
+ * Direction: read-only
+ * Argument : struct vl53lb_config_data
+ */
+#define IOCTL_GET_CONFIG _IOR('a', 0x0e, struct vl53lb_config_data)
+
+/**
+ * IOCTL_GET_ADAPTIVE_BUF - Get adaptive xtalk data.
+ *
+ * Direction: read-only
+ * Argument : struct vl53lb_adaptive_buf
+ */
+#define IOCTL_GET_ADAPTIVE_BUF _IOR('a', 0x0e, struct vl53lb_adaptive_buf)
 
 #endif /* VL53LB_H_ */

@@ -18,7 +18,7 @@ extern "C" {
 #endif
 
 #define VL53LB_HAP_COMMON_DATATYPE_MAJOR	((uint32_t) 2)
-#define VL53LB_HAP_COMMON_DATATYPE_MINOR	((uint32_t) 0)
+#define VL53LB_HAP_COMMON_DATATYPE_MINOR	((uint32_t) 6)
 #define VL53LB_HAP_COMMON_DATATYPE_BUILD	((uint32_t) 0)
 #define VL53LB_HAP_COMMON_DATATYPE_REVISION	((uint32_t) 0)
 

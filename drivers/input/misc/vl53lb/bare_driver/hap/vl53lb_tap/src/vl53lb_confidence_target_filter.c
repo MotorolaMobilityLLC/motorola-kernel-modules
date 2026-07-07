@@ -10,6 +10,7 @@
 *
 *******************************************************************************/
 
+#include "vl53lb_confidence_target_filter.h"
 #include "vl53lb_confidence_target_filter_errors.h"
 #include "vl53lb_results_data.h"
 #include "vl53lb_confidence_target_filter_version.h"

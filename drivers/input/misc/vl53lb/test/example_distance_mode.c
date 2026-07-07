@@ -7,7 +7,7 @@
 int example_get_distance_mode(vl53lb_ctx_t *ctx)
 {
 	int rc;
-	struct vl53lb_param distance_mode = { 0 };
+	struct vl53lb_param distance_mode;
 	distance_mode.id = DISTANCE_MODE;
 	rc = vl53lb_get_param(ctx, &distance_mode);
 	if (rc) {
@@ -21,8 +21,12 @@ int example_get_distance_mode(vl53lb_ctx_t *ctx)
 int example_set_distance_mode(vl53lb_ctx_t *ctx)
 {
 	int rc;
-	struct vl53lb_param distance_mode = { 0 };
+	struct vl53lb_param distance_mode;
 	struct vl53lb_range_data range_data = { 0 };
+
+	rc = vl53lb_sensor_init(ctx);
+	if (rc)
+		return rc;
 
 	distance_mode.id = DISTANCE_MODE;
 	distance_mode.u.distance_mode = ctx->distance_mode;

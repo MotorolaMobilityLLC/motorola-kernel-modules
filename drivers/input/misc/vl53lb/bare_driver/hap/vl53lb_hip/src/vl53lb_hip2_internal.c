@@ -137,16 +137,27 @@ int32_t vl53lb_hip2_check_input(
 }
 
 void vl53lb_hip2_clear_rng_xtalk_data(
+	uint32_t                          init_adaptive_en,
 	struct  vl53lb_hap_hist_pipe_cal_xtalk_rate  *pcal,
 	struct  vl53lb_hap_rng_xtalk_data            *pdata)
 {
 
-	memset(pdata, 0U, sizeof(struct vl53lb_hap_rng_xtalk_data));
+	pdata->xtalk_monitor_mcps_per_spad        = 0U;
+	pdata->xtalk_monitor_mcps_per_spad_sigma  = 0U;
+	pdata->xtalk_monitor_mcps_per_spad_scaled = 0U;
+	pdata->xtalk_monitor_location        = (int32_t)VL53LB_DEF__HIP_INVALID_BIN_LOCATION;
+	pdata->xtalk_monitor_status          = 0;
+	pdata->xtalk_monitor_change_flag     = 0U;
 
-	pdata->xtalk_monitor_location =
-		(int32_t)VL53LB_DEF__HIP_INVALID_BIN_LOCATION;
-	pdata->xtalk_adaptive_use_default = 1U;
-	pdata->xtalk_rate_fractional_bits = (uint32_t)pcal->mcps_frac_bits;
+	if (init_adaptive_en > 0U) {
+		pdata->xtalk_adaptive_mcps_per_spad = (uint32_t)pcal->mcps_per_spad_default;
+		VL53LB_HAP_LOGD(
+			"vl53lb_hip2_clear_rng_xtalk_data() init adaptive xtalk\n");
+	}
+
+	pdata->xtalk_adaptive_use_default   = 1U;
+	pdata->xtalk_applied_mcps_per_spad  = 0U;
+	pdata->xtalk_rate_fractional_bits   = (uint32_t)pcal->mcps_frac_bits;
 }
 
 void vl53lb_hip2_clear_xtalk_hist_data(

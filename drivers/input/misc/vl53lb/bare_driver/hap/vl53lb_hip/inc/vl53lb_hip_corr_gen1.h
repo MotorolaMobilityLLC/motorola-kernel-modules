@@ -40,9 +40,13 @@ int32_t vl53lb_hip_corr_gen1_min_value(
 	struct  vl53lb_hip_corr1_work     *pwork);
 
 int32_t vl53lb_hip_corr_gen1_xtalk_edge(
-	struct  vl53lb_hap_hist_data      *phist,
-	struct  vl53lb_hap_hist_data      *pxtalk,
 	struct  vl53lb_hap_algo_input     *pdevice,
+	struct  vl53lb_hip_corr1_algo     *palgo,
+	struct  vl53lb_hip_corr1_work     *pwork);
+
+int32_t vl53lb_hip_corr_gen1_xtalk_window(
+	struct  vl53lb_hap_algo_input     *pdevice,
+	struct  vl53lb_hap_hist_data      *phist,
 	struct  vl53lb_hip_corr1_algo     *palgo,
 	struct  vl53lb_hip_corr1_work     *pwork);
 

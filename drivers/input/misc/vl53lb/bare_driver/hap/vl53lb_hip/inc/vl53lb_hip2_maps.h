@@ -23,6 +23,7 @@
 #include "vl53lb_hip_pw_hist_maps.h"
 #include "vl53lb_hip_rng_se_maps.h"
 #include "vl53lb_hip_refl_est_maps.h"
+#include "vl53lb_hip_drf_maps.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -37,6 +38,7 @@ struct vl53lb_hip2_algo {
 	struct vl53lb_hip_pw_hist_algo          pw_hist;
 	struct vl53lb_hip_rng_se_algo           rng_se;
 	struct vl53lb_hip_refl_est_algo         refl_est;
+	struct vl53lb_hip_drf_algo              dbl_refl;
 };
 
 struct vl53lb_hip2_work {
@@ -71,6 +73,8 @@ struct vl53lb_hip2_version {
 	struct vl53lb_version                   rng_sigma_version;
 
 	struct vl53lb_version                   refl_est_version;
+
+	struct vl53lb_version                   dbl_refl_version;
 
 	struct vl53lb_version                   xtalk_correction_version;
 

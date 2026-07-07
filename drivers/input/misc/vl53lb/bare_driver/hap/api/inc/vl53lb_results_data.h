@@ -50,6 +50,8 @@ struct vl53lb_results_xtalk_data {
 
 	int32_t    xtalk_monitor_location;
 
+	int32_t    xtalk_monitor_status;
+
 	uint32_t   xtalk_monitor_changed_flag;
 
 	uint32_t   xtalk_applied_mcps_per_spad;

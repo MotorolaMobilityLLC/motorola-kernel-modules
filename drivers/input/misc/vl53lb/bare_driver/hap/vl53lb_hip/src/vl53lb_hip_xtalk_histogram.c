@@ -12,7 +12,6 @@
 
 #include "vl53lb_hap_common_defs.h"
 #include "vl53lb_hap_common_luts.h"
-#include "vl53lb_hap_common_errors.h"
 #include "vl53lb_hap_platform_log.h"
 
 #include "vl53lb_maths_macros.h"
@@ -27,21 +26,21 @@ int32_t vl53lb_hip_xtalk_histogram_get_version(
 	struct vl53lb_version   *pversion)
 {
 
-	int32_t status = VL53LB_HAP_NO_ERR;
+	int32_t status = VL53LB_HIP_XTALK_HIST_NO_ERROR;
 
 	if (pversion == NULL) {
 		status = vl53lb_hap_error_handler(
-			VL53LB_HIP_ALGO_XTALK_SHAPE_ID,
+			VL53LB_HIP_ALGO_XTALK_HISTOGRAM_ID,
 			VL53LB_HIP_XTALK_HIST_FUNC_ID__GET_VERSION,
 			(uint8_t)VL53LB_HAP_NULL_PTR,
 			(uint8_t)0);
 		return status;
 	}
 
-	pversion->major = VL53LB_HIP_XTALK_HIST_MAJOR;
-	pversion->minor = VL53LB_HIP_XTALK_HIST_MINOR;
-	pversion->build = VL53LB_HIP_XTALK_HIST_BUILD;
-	pversion->revision = VL53LB_HIP_XTALK_HIST_REVISION;
+	pversion->major = VL53LB_HIP_XTALK_HIST__VERSION__MAJOR;
+	pversion->minor = VL53LB_HIP_XTALK_HIST__VERSION__MINOR;
+	pversion->build = VL53LB_HIP_XTALK_HIST__VERSION__BUILD;
+	pversion->revision = VL53LB_HIP_XTALK_HIST__VERSION__REVISION;
 
 	return status;
 }
@@ -51,7 +50,7 @@ int32_t vl53lb_hip_xtalk_histogram_clear(
 	struct  vl53lb_hap_hist_data    *pxtalk_hist)
 {
 
-	int32_t   status = VL53LB_HAP_NO_ERR;
+	int32_t   status = VL53LB_HIP_XTALK_HIST_NO_ERROR;
 
 	if (pip_hist == NULL) {
 		status = vl53lb_hap_error_handler(
@@ -97,7 +96,7 @@ int32_t vl53lb_hip_xtalk_histogram_main(
 	struct  vl53lb_hap_hist_data                 *pxtalk_hist)
 {
 
-	int32_t   status = VL53LB_HAP_NO_ERR;
+	int32_t   status = VL53LB_HIP_XTALK_HIST_NO_ERROR;
 	int32_t   i = 0;
 
 	uint32_t  cal_select    = 0U;
@@ -158,14 +157,14 @@ int32_t vl53lb_hip_xtalk_histogram_main(
 	pcfg     = &(pdevice->cfg);
 	pcal     = &(pdevice->cal.cal_offset);
 
-	cal_select = (uint32_t)presults->cfg_meta.cal_select;
+	cal_select = (uint32_t)pdevice->results.cfg_meta.cal_select;
 
 	if (cal_select >= VL53LB_DEF__CAL_OFFSET__DATA_SETS) {
 		status = vl53lb_hap_error_handler(
 			VL53LB_HIP_ALGO_XTALK_HISTOGRAM_ID,
 			VL53LB_HIP_XTALK_HIST_FUNC_ID__MAIN,
 			(uint8_t)VL53LB_HAP_INVALID_DEVICE_CFG_PARM,
-			(uint8_t)5);
+			(uint8_t)6);
 		return status;
 	}
 
@@ -176,44 +175,32 @@ int32_t vl53lb_hip_xtalk_histogram_main(
 			pip_hist,
 			pxtalk_hist);
 
-	if (status) {
+	if (status != VL53LB_HIP_XTALK_HIST_NO_ERROR) {
 		VL53LB_HAP_LOGD(
 			"vl53lb_hip_xtalk_histogram_clear() failed\n");
 		return status;
 	}
 
 	if ((pip_hist->channel.hist__type != VL53LB_HIST_TYPE__RTN_ARRAY) ||
-	    (pcfg->hist_pipe_cfg.xtalk_corr_mode.mode_en == 0U)) {
+			(pcfg->hist_pipe_cfg.xtalk_corr_mode.mode_en == 0U)) {
 		VL53LB_HAP_LOGD(
 			"Not return histogram or xtalk corr disabled - clearing xtalk histogram\n");
 		return status;
 	}
 
-	vl53lb_hip_xtalk_hist_adaptive_rate(
-		&(pcfg->hist_pipe_cfg),
-		&(pcfg->xtalk_rate),
-		&(presults->rng_xtalk));
-
 	vl53lb_hip_xtalk_hist_applied_rate(
-		&(presults->hist_meta),
+		&(pdevice->results.hist_meta),
 		&(pip_hist->channel),
 		&(pcfg->hist_pipe_cfg),
 		&(pcfg->xtalk_rate),
-		&(presults->rng_xtalk),
+		&(pdevice->results.rng_xtalk),
 		&(palgo->xtalk_rate));
 
-	status =
-		vl53lb_hip_xtalk_hist_median_phase(
-			presults->ref_target.range.median_phase,
-			pshape->shape_bin_width_mm,
-			cal_offset_mm,
-			&(palgo->xtalk_phase));
-
-	if (status) {
-		VL53LB_HAP_LOGD(
-			"vl53lb_hip_xtalk_hist_median_phase() failed\n");
-		return status;
-	}
+	vl53lb_hip_xtalk_hist_median_phase(
+		presults->ref_target.range.median_phase,
+		pshape->shape_bin_width_mm,
+		cal_offset_mm,
+		&(palgo->xtalk_phase));
 
 	for (i = 0; i < (int32_t)VL53LB_DEF__SHAPE_MAX_BINS; i++) {
 
@@ -233,6 +220,9 @@ int32_t vl53lb_hip_xtalk_histogram_main(
 
 		if (xtalk_bin_events > VL53LB_DEF__HIP_HIST_BIN_EVENTS__MAX) {
 			xtalk_bin_events = VL53LB_DEF__HIP_HIST_BIN_EVENTS__MAX;
+			VL53LB_HAP_LOGD(
+				"Xtalk bin events clipped at max for bin %d\n",
+				xtalk_bin_events);
 		}
 
 		pxtalk_hist->events.hist__bin_events[i] = xtalk_bin_events;

@@ -30,6 +30,8 @@ extern "C" {
 	((uint32_t) 61U)
 #define VL53LB_DEF__HIP2_RANGE_PACKET_BUFFER_SIZE \
 	((uint32_t) 585U)
+#define VL53LB_DEF__HIP2_ADAPTIVE_BUFFER_SIZE \
+	((uint32_t) 40U)
 
 #ifdef __cplusplus
 }

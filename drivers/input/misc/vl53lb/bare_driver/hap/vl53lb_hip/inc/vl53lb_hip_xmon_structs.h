@@ -23,19 +23,19 @@ extern "C" {
 
 struct vl53lb_hip_xmon_cfg {
 
-	uint32_t   cal_rate_margin_scaler;
-
-	uint32_t   cal_rate_margin_mcps_per_spad;
-
 	uint32_t   xmon_rate_gain_corr_factor;
 
-	uint32_t   xmon_valid_mcps_per_spad_upper;
+	int32_t    xmon_thresh_max_width_bins;
+
+	int32_t    xmon_thresh_max_range_mm;
 
 	uint32_t   xmon_change_max_samples;
 
 	uint32_t   xmon_change_confidence_thresh_upper;
 
 	uint32_t   xmon_change_confidence_thresh_lower;
+
+	uint32_t   xadapt_update_mode_sel;
 };
 
 struct vl53lb_hip_xmon_ip {
@@ -46,8 +46,6 @@ struct vl53lb_hip_xmon_ip {
 };
 
 struct vl53lb_hip_xmon_accum {
-
-	uint32_t   xmon_is_valid;
 
 	uint32_t   xmon_accum_reset;
 

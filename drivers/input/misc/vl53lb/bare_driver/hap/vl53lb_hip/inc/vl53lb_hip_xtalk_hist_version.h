@@ -17,10 +17,10 @@
 extern "C" {
 #endif
 
-#define VL53LB_HIP_XTALK_HIST_MAJOR      ((uint32_t) 0)
-#define VL53LB_HIP_XTALK_HIST_MINOR      ((uint32_t) 0)
-#define VL53LB_HIP_XTALK_HIST_BUILD      ((uint32_t) 0)
-#define VL53LB_HIP_XTALK_HIST_REVISION   ((uint32_t) 0)
+#define VL53LB_HIP_XTALK_HIST__VERSION__MAJOR      ((uint32_t) 0)
+#define VL53LB_HIP_XTALK_HIST__VERSION__MINOR      ((uint32_t) 1)
+#define VL53LB_HIP_XTALK_HIST__VERSION__BUILD      ((uint32_t) 0)
+#define VL53LB_HIP_XTALK_HIST__VERSION__REVISION   ((uint32_t) 0)
 
 #ifdef __cplusplus
 }

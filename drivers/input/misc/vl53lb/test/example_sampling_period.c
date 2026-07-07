@@ -22,6 +22,10 @@ int example_set_sampling_period(vl53lb_ctx_t *ctx)
 		}
 	}
 
+	rc = vl53lb_sensor_init(ctx);
+	if (rc)
+		return rc;
+
 	/* start ranging with the previous setting */
 	rc = vl53lb_start_ranging(ctx);
 	if (rc)

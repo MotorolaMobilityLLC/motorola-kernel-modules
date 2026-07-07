@@ -10,6 +10,10 @@ int example_set_threshold(vl53lb_ctx_t *ctx)
 	struct vl53lb_param detection = { 0 };
 	struct vl53lb_range_data range_data = { 0 };
 
+	rc = vl53lb_sensor_init(ctx);
+	if (rc)
+		return rc;
+
 	detection.id = DETECTION_THD;
 	detection.u.detection_thd = ctx->detection_thd;
 	rc = vl53lb_set_param(ctx, &detection);
@@ -61,7 +65,7 @@ int example_get_threshold(vl53lb_ctx_t *ctx)
 		"pk_rate_mode=%u\n",
 		detection.u.detection_thd.enable, detection.u.detection_thd.distance_mode,
 		detection.u.detection_thd.pk_rate_mode);
-	DBG_LOG("                 distance[%u, %u], pk_rate[%.3f, %.3f]kcps, "
+	DBG_LOG("           distance[%u, %u], pk_rate[%.3f, %.3f]kcps, "
 		"snr>%u\n",
 		detection.u.detection_thd.distance_low_mm,
 		detection.u.detection_thd.distance_high_mm,
@@ -74,10 +78,14 @@ int example_get_threshold(vl53lb_ctx_t *ctx)
 int example_distance_threshold(vl53lb_ctx_t *ctx)
 {
 	int rc;
-	struct vl53lb_param range_mode = { 0 };
+	struct vl53lb_param range_mode;
 	struct vl53lb_param detection = { 0 };
 	struct vl53lb_param timing = { 0 };
 	struct vl53lb_range_data range_data = { 0 };
+
+	rc = vl53lb_sensor_init(ctx);
+	if (rc)
+		return rc;
 
 	/* autonomous mode */
 	range_mode.id = RANGE_MODE;

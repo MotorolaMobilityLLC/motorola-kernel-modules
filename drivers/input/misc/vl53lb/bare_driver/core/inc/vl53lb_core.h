@@ -31,7 +31,7 @@ extern "C" {
 
 #define VL53LB_VERSION_MAJOR 0
 #define VL53LB_VERSION_MINOR 11
-#define VL53LB_VERSION_PATCH 4
+#define VL53LB_VERSION_PATCH 5
 
 #define VL53LB_DEFAULT_ADDRESS (0x52)
 
@@ -48,7 +48,6 @@ extern "C" {
 #define VL53LB_ERROR_START_RANGING_FAILED    ((vl53lb_error_t)240U)
 #define VL53LB_ERROR_STOP_RANGING_FAILED     ((vl53lb_error_t)241U)
 #define VL53LB_ERROR_BAD_CHKSUM              ((vl53lb_error_t)247U)
-#define VL53LB_ERROR_MCU_FLAG                ((vl53lb_error_t)248U)
 #define VL53LB_ERROR_NVM_CORRUPTED           ((vl53lb_error_t)249U)
 #define VL53LB_ERROR_HOST_NOT_SYNC           ((vl53lb_error_t)250U)
 #define VL53LB_ERROR_INVALID_ARGUMENT        ((vl53lb_error_t)253U)
@@ -232,7 +231,7 @@ vl53lb_error_t vl53lb_get_sensor_id(vl53lb_configuration_t *p_dev, uint32_t *p_s
 vl53lb_error_t vl53lb_get_sensor_uid(vl53lb_configuration_t *p_dev, uint64_t *p_sensor_uid);
 
 /**
- * @brief This function is used to get the test program FTM version
+ * @brief This function is used to get the test program FMT version
  *        based on manufactoring data stored in nvm
  * @param p_dev : pointer to device instance.
  * @param p_test_version : raw value for debugging purpose.
@@ -367,7 +366,7 @@ vl53lb_error_t vl53lb_start_ranging(vl53lb_configuration_t *p_dev);
 /**
  * @brief This function stops the ranging in progress.
  * @param p_dev : pointer to device instance of selected VL53LB sensor.
- * @return vl53lb_error_t : 0 if OK. If VL53LB_ERROR_MCU_FLAG is returned,
+ * @return vl53lb_error_t : 0 if OK. If VL53LB_ERROR_NEED_CYCLE_RETENTION is returned,
  * the application shall cycle retention to clear the error and reload GO1 patch if any.
  * If VL53LB_ERROR_HOST_NOT_SYNC is returned, the device is in a state where it can't stop
  * the ranging, the application shall reset the device to recover normal behavior.

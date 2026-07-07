@@ -41,7 +41,7 @@ uint32_t vl53lb_hip_xtalk_hist_events_per_bin(
 	uint32_t  rate_mcps_per_spad,
 	uint32_t  rate_fractional_bits);
 
-int32_t vl53lb_hip_xtalk_hist_median_phase(
+void vl53lb_hip_xtalk_hist_median_phase(
 	uint32_t                                   ref_median_phase,
 	uint32_t                                   bin_width_mm,
 	int32_t                                    cal_offset_median_range_mm,

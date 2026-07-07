@@ -19,7 +19,7 @@ extern "C" {
 
 #define VL53LB_HIP_XMON_DEF__VERSION__MAJOR      ((uint32_t) 0)
 #define VL53LB_HIP_XMON_DEF__VERSION__MINOR      ((uint32_t) 0)
-#define VL53LB_HIP_XMON_DEF__VERSION__BUILD      ((uint32_t) 3)
+#define VL53LB_HIP_XMON_DEF__VERSION__BUILD      ((uint32_t) 5)
 #define VL53LB_HIP_XMON_DEF__VERSION__REVISION   ((uint32_t) 0)
 
 #ifdef __cplusplus
