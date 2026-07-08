@@ -1774,40 +1774,14 @@ int32_t aw_sar_chip_init(struct aw_sar *p_sar)
 {
 	int32_t ret = 0;
 
-	//step 1.check chipid,Verify whether the chip communication is successful
-	ret = aw_sar_check_chipid(p_sar);
-	if (ret != AW_OK) {
-		AWLOGE(p_sar->dev, "check_chipid error!");
-		goto communication_fail;
-	}
-
-	//step 2.Check chip initialization completed,
-	ret = aw_sar_soft_reset(p_sar);
-	if (ret != AW_OK) {
-		AWLOGE(p_sar->dev, "soft_reset error!");
-		goto communication_fail;
-	}
-
-	ret = aw_sar_check_init_over_irq(p_sar);
-	if (ret != AW_OK) {
-		AWLOGE(p_sar->dev, "check_init_over_irqt error!");
-		goto communication_fail;
-	}
-
-	ret = aw_sar_chip_effuse_status_check(p_sar);
-	if (ret != AW_OK) {
-		AWLOGE(p_sar->dev, "effuse check error!");
-		goto communication_fail;
-	}
-
-	//step 3.chip other operation
+	//step 1.chip other operation
 	ret = aw_sar_chip_other_operation(p_sar);
 	if (ret != AW_OK) {
 		AWLOGE(p_sar->dev, "chip_other_operation error!");
 		goto free_other_opera;
 	}
 
-	//step 4.Parse the bin file, upgrade the firmware, and load the register prize
+	//step 2.Parse the bin file, upgrade the firmware, and load the register prize
 	aw_sar_update(p_sar);
 
 	AWLOGD(p_sar->dev, "init success!");
@@ -1816,7 +1790,6 @@ int32_t aw_sar_chip_init(struct aw_sar *p_sar)
 
 free_other_opera:
 	aw_sar_chip_other_operation_free(p_sar);
-communication_fail:
 
 	return -AW_ERR;
 }
@@ -1825,14 +1798,40 @@ static int32_t aw_sar_init(struct aw_sar *p_sar)
 {
 	int32_t ret = 0;
 
-	//step 1: Platform resource initialization
+	//step 1.check chipid,Verify whether the chip communication is successful
+	ret = aw_sar_check_chipid(p_sar);
+	if (ret != AW_OK) {
+		AWLOGE(p_sar->dev, "check_chipid error!");
+		return -AW_ERR;
+	}
+
+	//step 2.Check chip initialization completed,
+	ret = aw_sar_soft_reset(p_sar);
+	if (ret != AW_OK) {
+		AWLOGE(p_sar->dev, "soft_reset error!");
+		return -AW_ERR;
+	}
+
+	ret = aw_sar_check_init_over_irq(p_sar);
+	if (ret != AW_OK) {
+		AWLOGE(p_sar->dev, "check_init_over_irqt error!");
+		return -AW_ERR;
+	}
+
+	ret = aw_sar_chip_effuse_status_check(p_sar);
+	if (ret != AW_OK) {
+		AWLOGE(p_sar->dev, "effuse check error!");
+		return -AW_ERR;
+	}
+
+	//step 3: Platform resource initialization
 	ret = aw_sar_platform_rsc_init(p_sar);
 	if (ret != AW_OK) {
 		AWLOGE(p_sar->dev, "platform_rsc_init error!");
 		return -AW_ERR;
 	}
 
-	//step 2: Chip initialization
+	//step 4: Chip initialization
 	ret = aw_sar_chip_init(p_sar);
 	if (ret != AW_OK) {
 		aw_sar_input_free(p_sar);

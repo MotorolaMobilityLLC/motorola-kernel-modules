@@ -1019,7 +1019,7 @@ static int capsensor_set_enable(struct sensors_classdev *sensors_cdev, unsigned 
 			if (enable == 0x01) {
 				pr_err("%s enable cap sensor[%d] : %s\n", __func__, i, sensors_cdev->name);
 				if (aw965xx->sar_cali_flag ==  false) {
-					aw_sar_i2c_write_bits(p_sar->i2c, REG_SCANCTRL0, ~0xff, 0xff);
+					aw_sar_i2c_write_bits(p_sar->i2c, REG_SCANCTRL0, ~0xff00, 0xff00);
 					set_mode = AW965XX_ACTIVE_MODE;
 					aw_sar_mode_set(p_sar, set_mode);
 					aw965xx->sar_cali_flag = true;
@@ -1389,7 +1389,7 @@ static const struct aw_sar_check_chipid_t g_aw965xx_check_chipid = {
 
 static const struct aw_sar_irq_init_t g_aw965xx_irq_init = {
 	.flags = GPIOD_IN | GPIOD_OUT_HIGH,
-	.irq_flags = IRQF_TRIGGER_FALLING | IRQF_ONESHOT,
+	.irq_flags = IRQF_TRIGGER_LOW | IRQF_ONESHOT,
 	.handler = NULL,
 	.thread_fn = NULL,
 	.rc_irq_fn = aw965xx_rc_irqscr,
