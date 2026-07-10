@@ -15,9 +15,15 @@
 #include "backend_lzo.h"
 #include "backend_lzorle.h"
 #include "backend_lz4.h"
+#if IS_ENABLED(CONFIG_ZRAM_BACKEND_LZ4HC)
 #include "backend_lz4hc.h"
+#endif
+#if IS_ENABLED(CONFIG_ZRAM_BACKEND_ZSTD)
 #include "backend_zstd.h"
+#endif
+#if IS_ENABLED(CONFIG_ZRAM_BACKEND_DEFLATE)
 #include "backend_deflate.h"
+#endif
 #if IS_ENABLED(CONFIG_ZRAM_BACKEND_842)
 #include "backend_842.h"
 #endif

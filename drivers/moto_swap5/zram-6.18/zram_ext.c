@@ -35,6 +35,10 @@
 #define K(x) ((x) << (PAGE_SHIFT-10))
 #define VERSION 100
 
+/* Replace the kernel definition with a local definition to avoid ABI compatibility*/
+void _trace_android_vh_pcpu_rwsem_lock_acquired(struct percpu_rw_semaphore *sem) {}
+void _trace_android_vh_pcpu_rwsem_lock_released(struct percpu_rw_semaphore *sem) {}
+
 ssize_t zram_ext_version_show(struct device *dev,
 		struct device_attribute *attr, char *buf) {
 	return sysfs_emit(buf, "%u\n", VERSION);

@@ -20,6 +20,10 @@
 struct zram;
 struct zram_pp_slot;
 bool zram_can_store_page(struct zram *zram);
+struct percpu_rw_semaphore;
+
+void _trace_android_vh_pcpu_rwsem_lock_acquired(struct percpu_rw_semaphore *sem);
+void _trace_android_vh_pcpu_rwsem_lock_released(struct percpu_rw_semaphore *sem);
 #endif
 
 #include <linux/rwsem.h>

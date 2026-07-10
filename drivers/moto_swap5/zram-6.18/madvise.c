@@ -17,7 +17,17 @@
 #include <linux/swapops.h>
 #include <linux/uio.h>
 #include <trace/hooks/madvise.h>
+#include <linux/version.h>
 #include "zram_ext.h"
+
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 18, 0)
+#ifdef CONFIG_ARM64
+#undef __PAGE_ALIGNED
+#define __PAGE_ALIGNED(addr)     IS_ALIGNED(addr, PAGE_SIZE)
+#undef __PAGE_ALIGN
+#define __PAGE_ALIGN(addr)       ALIGN(addr, PAGE_SIZE)
+#endif
+#endif
 
 #ifdef CONFIG_ZRAM_EXT
 struct zram_private {
