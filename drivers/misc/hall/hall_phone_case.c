@@ -131,7 +131,7 @@ static struct platform_driver hall_phone_case_driver = {
 	},
 };
 
-void check_and_send(void)
+static void check_and_send(void)
 {
 	int i;
 	int report_val = 0;
@@ -181,7 +181,7 @@ int phone_case_detection_get_hall_state(void)
 }
 EXPORT_SYMBOL(phone_case_detection_get_hall_state);
 
-void hall_enable(bool enable)
+static void hall_enable(bool enable)
 {
 	unsigned long flags;
 

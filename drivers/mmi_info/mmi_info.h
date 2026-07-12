@@ -86,4 +86,6 @@ static ssize_t _name##_show(struct kobject *kobj, \
 	return snprintf(buf, _size, _type"\n", _param); \
 } \
 
+const char *bi_chipid(void);
+
 #endif

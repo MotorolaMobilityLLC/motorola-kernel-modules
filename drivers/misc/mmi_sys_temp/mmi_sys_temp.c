@@ -70,7 +70,7 @@ static struct thermal_trip mmi_sys_trips[] = {
         },
 };
 
-struct thermal_zone_device *thermal_zone_device_register(const char *type, int ntrips, int mask,
+static struct thermal_zone_device *thermal_zone_device_register(const char *type, int ntrips, int mask,
                                                         void *devdata, struct thermal_zone_device_ops *ops,
                                                         const struct thermal_zone_params *tzp, int passive_delay,
                                                         int polling_delay)
@@ -80,7 +80,7 @@ struct thermal_zone_device *thermal_zone_device_register(const char *type, int n
                                                       passive_delay, polling_delay);
 }
 #elif LINUX_VERSION_CODE >= KERNEL_VERSION(6,6,30)
-struct thermal_zone_device *thermal_zone_device_register(const char *type, int ntrips, int mask,
+static struct thermal_zone_device *thermal_zone_device_register(const char *type, int ntrips, int mask,
                                                         void *devdata, struct thermal_zone_device_ops *ops,
                                                         const struct thermal_zone_params *tzp, int passive_delay,
                                                         int polling_delay)

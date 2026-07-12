@@ -1521,7 +1521,7 @@ static int goodix_thp_pen_input_dev_init(struct goodix_thp_core *core_data)
         return 0;
 }
 
-void goodix_thp_pen_input_dev_exit(struct goodix_thp_core *core_data)
+static void goodix_thp_pen_input_dev_exit(struct goodix_thp_core *core_data)
 {
         input_unregister_device(core_data->pen_dev);
         input_free_device(core_data->pen_dev);
@@ -1821,7 +1821,7 @@ static long goodix_thp_input_agent_ioctl_set_events(struct goodix_thp_core *core
         return ret;
 }
 
-int goodix_thp_input_agent_ioctl_get_events(struct goodix_thp_core *core_data, unsigned long arg)
+static int goodix_thp_input_agent_ioctl_get_events(struct goodix_thp_core *core_data, unsigned long arg)
 {
         return 0;
 }

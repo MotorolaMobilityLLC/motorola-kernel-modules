@@ -1093,7 +1093,7 @@ static ssize_t goodix_ts_fw_mode_show(struct device *dev,
 	return scnprintf(buf, PAGE_SIZE, "0x%02x", 0x01);
 }
 
-void goodix_filter_mode(struct goodix_thp_core *core_data, int mode)
+static void goodix_filter_mode(struct goodix_thp_core *core_data, int mode)
 {
 	u8 val[3];
 
@@ -1105,7 +1105,7 @@ void goodix_filter_mode(struct goodix_thp_core *core_data, int mode)
 	}
 }
 
-void goodix_palm_area_mode(struct goodix_thp_core *core_data, int mode)
+static void goodix_palm_area_mode(struct goodix_thp_core *core_data, int mode)
 {
 	u8 val[3];
 

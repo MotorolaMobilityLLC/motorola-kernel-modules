@@ -1042,7 +1042,7 @@ static void touchProcess(psx93XX_t this)
 }
 
 #define DSI_DISPALY_MAX_LEN 64
-const char *get_dsi_display_name(void)
+static const char *get_dsi_display_name(void)
 {
 	const char *bootargs = NULL;
 	char *end = NULL;

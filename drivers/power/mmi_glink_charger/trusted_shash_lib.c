@@ -72,7 +72,7 @@ void trusted_shash_release(void)
 		crypto_free_shash(hmacalg);
 }
 
-int trusted_sha1_set(const unsigned char *data, unsigned int datalen,
+static int trusted_sha1_set(const unsigned char *data, unsigned int datalen,
 		    unsigned char *digest)
 {
 	struct sdesc *sdesc;
@@ -121,7 +121,7 @@ int trusted_sha1(u32 *data, u32 data_size,
 	return ret;
 }
 
-int trusted_hmac_set(unsigned char *digest, const unsigned char *key,
+static int trusted_hmac_set(unsigned char *digest, const unsigned char *key,
 		       unsigned int keylen, uint32_t *data, unsigned int dsize)
 {
 	struct sdesc *sdesc;

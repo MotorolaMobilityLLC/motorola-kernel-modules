@@ -212,7 +212,7 @@ err:
 	return -AW_ERR;
 }
 
-int32_t aw_sar_load_bin_comm(struct aw_sar *p_sar)
+static int32_t aw_sar_load_bin_comm(struct aw_sar *p_sar)
 {
 	int32_t ret = -AW_ERR;
 	const struct firmware *fw = NULL;
@@ -235,7 +235,7 @@ int32_t aw_sar_load_bin_comm(struct aw_sar *p_sar)
 	return AW_OK;
 }
 
-int32_t aw_sar_parse_dts_comm(struct device *dev, struct device_node *np, struct aw_sar_dts_info *p_dts_info)
+static int32_t aw_sar_parse_dts_comm(struct device *dev, struct device_node *np, struct aw_sar_dts_info *p_dts_info)
 {
 	int32_t val = 0;
 
@@ -1417,7 +1417,7 @@ static void aw_sar_node_free(struct aw_sar *p_sar)
 }
 
 //The interrupt pin is set to internal pull-up start
-void aw_sar_int_output(struct aw_sar *p_sar, int32_t level)
+static void aw_sar_int_output(struct aw_sar *p_sar, int32_t level)
 {
 	pr_info("%s enter aw_sar int level:%d\n", __func__, level);
 	if (level == 0) {
@@ -1770,7 +1770,7 @@ err_ps_notify_init:
  * @param p_sar  data stored in type 'struct aw_sar *'.
  * @return AW_OK 0 if init successed. others if unpack error.
  */
-int32_t aw_sar_chip_init(struct aw_sar *p_sar)
+static int32_t aw_sar_chip_init(struct aw_sar *p_sar)
 {
 	int32_t ret = 0;
 

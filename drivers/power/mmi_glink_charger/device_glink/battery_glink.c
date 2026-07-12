@@ -191,7 +191,7 @@ static struct power_supply_desc batt_psy_desc_flip = {
 	.properties	= batt_psy_props,
 	.num_properties	= ARRAY_SIZE(batt_psy_props),
 };
-const char *mmi_get_battery_serialnumber(BATT_ROLE batt_role)
+static const char *mmi_get_battery_serialnumber(BATT_ROLE batt_role)
 {
 	struct device_node *np = of_find_node_by_path("/chosen");
 	const char *battsn_buf;

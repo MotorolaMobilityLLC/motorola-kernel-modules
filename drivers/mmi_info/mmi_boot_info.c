@@ -161,7 +161,7 @@ static void convert_to_upper(char *str)
 	}
 }
 
-void bi_add_bl_build_sig(char *bld_sig)
+static void bi_add_bl_build_sig(char *bld_sig)
 {
 	int pos;
 	char *value;

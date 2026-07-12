@@ -643,4 +643,7 @@ extern bool main_suspend;
 int goodix_thp_off_to_gesture(struct goodix_thp_core *core_data);
 #endif
 
+int goodix_thp_enter_tui(void);
+int goodix_thp_exit_tui(void);
+
 #endif /* _GOODIX_THP_H_ */

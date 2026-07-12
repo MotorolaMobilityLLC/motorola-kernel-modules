@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0
 #include "aw965xx.h"
 #include "aw_sar.h"
+#include "comm/aw_sar_chip_interface.h"
 
 #define AW965XX_I2C_NAME "aw965xx_sar"
 #define AW965XX_DRIVER_VERSION "v0.7.0"

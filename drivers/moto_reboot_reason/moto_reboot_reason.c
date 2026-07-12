@@ -34,6 +34,7 @@
 #include <linux/sched.h>      /* current */
 #include <linux/cred.h>       /* current_cred() */
 
+void moto_reboot_call_notifier(char *call_name);
 
 static char *sys_restart_mode = "NULL";
 module_param(sys_restart_mode, charp, 0644);

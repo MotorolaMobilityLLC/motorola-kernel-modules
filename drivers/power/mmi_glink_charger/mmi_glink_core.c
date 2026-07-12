@@ -517,7 +517,7 @@ static void mmi_notify_charger_event(struct mmi_glink_chip *chip, int type)
 #define TURBO_CHRG_THRSH_MW 12500
 #define TURBO_CHRG_30W_THRSH_MW 25000
 #define HYPER_CHRG_THRSH_MW 40000
-int mmi_get_battery_charger_rate(struct mmi_glink_chip *charger)
+static int mmi_get_battery_charger_rate(struct mmi_glink_chip *charger)
 {
 	int rate;
 	struct mmi_charger_info *info;
@@ -1428,7 +1428,7 @@ static int mmi_charger_reboot(struct notifier_block *nb,
 	return NOTIFY_DONE;
 }
 
-int mmi_glink_dev_init(struct mmi_glink_chip *chip,
+static int mmi_glink_dev_init(struct mmi_glink_chip *chip,
 					struct mmi_glink_dev_dts_info *dev_dts,
 					int dev_cnt)
 {

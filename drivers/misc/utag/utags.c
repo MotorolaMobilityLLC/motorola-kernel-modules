@@ -1094,7 +1094,7 @@ static struct utag *load_utags(struct blkdev *cb)
  * Wrapper to call load_utags as a work function
  *
  */
-void load_work_func(struct work_struct *work)
+static void load_work_func(struct work_struct *work)
 {
 	struct ctrl *ctrl = container_of(work, struct ctrl, load_work);
 
@@ -1320,7 +1320,7 @@ out:
  * Wrappers to call store_utags as a work function
  *
  */
-void store_work_func(struct work_struct *work)
+static void store_work_func(struct work_struct *work)
 {
 	int rc;
 	struct ctrl *ctrl = container_of(work, struct ctrl, store_work);

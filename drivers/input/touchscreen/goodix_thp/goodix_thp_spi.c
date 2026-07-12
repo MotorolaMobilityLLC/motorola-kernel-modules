@@ -218,27 +218,6 @@ u8 checksum8_u16(const u8 *data, u32 size)
         return checksum + ((data[i] << 8) + data[i + 1]);
 }
 
-u32 checksum16_u32(const u8 *data, int size)
-{
-    int i;
-    u32 checksum = 0;
-
-        if (size < sizeof(u32)) {
-                ts_err(NULL, "inval size %d", size);
-                return 1;
-        }
-
-    for (i = 0; i < size - 4; i += 2)
-    {
-        checksum += (data[i] << 8) | data[i + 1];
-    }
-    checksum += (data[i] << 24) +
-                (data[i + 1] << 16) +
-                (data[i + 2] << 8) +
-                (data[i + 3]);
-    return checksum;
-}
-
 static int mmi_get_bootarg_dt(struct spi_device *spi, char *key, char **value, char *prop, char *spl_flag)
 {
         const char *bootargs_tmp = NULL;

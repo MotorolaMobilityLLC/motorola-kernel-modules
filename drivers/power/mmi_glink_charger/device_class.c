@@ -66,7 +66,7 @@ int is_dev_exist(const char *name)
 	return 1;
 }
 
-void glink_device_release(struct device *dev)
+static void glink_device_release(struct device *dev)
 {
 	struct glink_device *chg_dev = to_glink_device(dev);
 
