@@ -207,6 +207,7 @@ static void hall_enable(bool enable)
 static int hallphone_case_enable(struct sensors_classdev *sensors_cdev,
 		unsigned int enable)
 {
+	LOG_INFO("hallphone_case_enable %d\r\n", enable);
 	hall_sensor_dev->phone_case_detect = enable;
 	hall_enable(enable);
 	if (enable == 0)
