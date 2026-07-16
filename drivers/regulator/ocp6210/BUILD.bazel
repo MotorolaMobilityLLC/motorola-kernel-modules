@@ -1,0 +1,9 @@
+load("//soc-repo:kleaf-scripts/moto/moto_modules_define.bzl", "moto_ddk_module")
+
+moto_ddk_module(
+    name = "ocp6210",
+    srcs = [
+        "ocp6210-regulator.c",
+        "ocp6210-regulator.h",
+    ],
+)
