@@ -15,6 +15,7 @@ cc_binary {
         "-Wall",
         "-Werror",
         "-Wno-format",
+        "-DMOT_DRV_TOF",
         "-O0",
         "-g0",
         "-include android/log.h",

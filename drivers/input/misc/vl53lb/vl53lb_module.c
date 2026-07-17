@@ -654,6 +654,7 @@ static ssize_t debug_show(struct device *dev, struct device_attribute *attr, cha
  * Accepted values:
  *   0 = Debug off
  *   1 = Dump ranging raw data for debug
+ *   2 = Dump ranging raw data and print hex to kernel log
  *   others reserved for future use
  *
  * Returns: number of bytes consumed on success, negative errno on failure.
@@ -683,6 +684,9 @@ static ssize_t debug_store(struct device *dev, struct device_attribute *attr, co
 		drvdata->dev.psample_ring = NULL;
 		break;
 	case 1:
+#ifdef MOT_DRV_TOF
+	case 2:
+#endif //MOT_DRV_TOF
 		if (!drvdata->dev.psample_ring) {
 			drvdata->dev.psample_ring =
 				kzalloc(sizeof(struct vl53lb_debug_sample_ring), GFP_KERNEL);
@@ -698,7 +702,10 @@ static ssize_t debug_store(struct device *dev, struct device_attribute *attr, co
 		drvdata->dev.psample_ring = NULL;
 		break;
 	}
-	drvdata->debug = val;
+	drvdata->debug = (u8)val;
+#ifdef MOT_DRV_TOF
+	drvdata->dev.is_print_raw_data = (val == 2) ? 1 : 0;
+#endif //MOT_DRV_TOF
 	mutex_unlock(&drvdata->lock);
 
 	return count;
@@ -1082,6 +1089,9 @@ static long vl53lb_start(struct vl53lb_drvdata *drvdata)
 			pr_err("%s: failed to start ranging. status=%d\n", __func__, (int)status);
 			return -EFAULT;
 		}
+#ifdef MOT_DRV_TOF
+		drvdata->dev.print_raw_data_count = 0;
+#endif //MOT_DRV_TOF
 		if (drvdata->polling_time) {
 			schedule_delayed_work(&drvdata->dwork,
 					      msecs_to_jiffies(drvdata->polling_time));
@@ -1889,12 +1899,21 @@ static int vl53lb_data_process(struct vl53lb_drvdata *drvdata)
 
 	complete(&drvdata->completion);
 	vl53lb_on_newdata_event(drvdata);
+#ifdef MOT_DRV_TOF
+	pr_info("%s: [%llu, %4u, %6u, %4u, %4u, %6u, %4u, %6u, %6u, %u]\n", __func__,
+		 pdata->time_stamp_us, pdata->stream_count, pdata->ambient_rate_mcps_per_spad,
+		 pdata->rtn_rate_fractional_bits, pdata->spad_count, pdata->dmax,
+		 pdata->xtalk_change, pdata->xtalk_value, pdata->xtalk_monitor,
+		 (unsigned int)drvdata->dev.print_raw_data_count);
+	drvdata->dev.print_raw_data_count++;
+#else
 	pr_debug("%s: [%llu, %4u, %6u, %4u, %4u, %6u, %4u, %6u, %6u]\n", __func__,
 		 pdata->time_stamp_us, pdata->stream_count, pdata->ambient_rate_mcps_per_spad,
 		 pdata->rtn_rate_fractional_bits, pdata->spad_count, pdata->dmax,
 		 pdata->xtalk_change, pdata->xtalk_value, pdata->xtalk_monitor);
+#endif //MOT_DRV_TOF
 	for (i = 0; i < pdata->num_obj; i++) {
-		pr_debug("%s: [%4u, %4u, %4u, %4u, %4u, %4u, %6u, %6u]\n", __func__, pdata->num_obj,
+		pr_info("%s: [%4u, %4u, %4u, %4u, %4u, %4u, %6u, %6u]\n", __func__, pdata->num_obj,
 			 pdata->target[i].range_status, pdata->target[i].distance_mm,
 			 pdata->target[i].range_mm_min, pdata->target[i].range_mm_max,
 			 pdata->target[i].range_sigma_mm,

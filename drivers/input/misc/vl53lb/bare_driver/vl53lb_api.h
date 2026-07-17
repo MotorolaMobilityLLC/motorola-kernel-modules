@@ -93,6 +93,7 @@ struct vl53lb_range_config {
  * @results: Cached results from the host algorithm processing.
  * @config_data: Buffer for encoding configuration data to be sent to the core driver.
  * @psample_ring: Optional pointer to a debug sample ring buffer for dumping raw data frames
+ * @is_print_raw_data: Debug flag to print raw data.
  */
 struct VL53LB_Dev {
 	vl53lb_init_param_t init_param;
@@ -111,6 +112,10 @@ struct VL53LB_Dev {
 	struct vl53lb_results_data results;
 	uint8_t config_data[VL53LB_EXPECTED_CONFIG_BUFFER_SIZE];
 	struct vl53lb_debug_sample_ring *psample_ring;
+#ifdef MOT_DRV_TOF
+	uint8_t is_print_raw_data;
+	uint64_t print_raw_data_count;
+#endif //MOT_DRV_TOF
 };
 
 typedef int32_t VL53LB_Error;

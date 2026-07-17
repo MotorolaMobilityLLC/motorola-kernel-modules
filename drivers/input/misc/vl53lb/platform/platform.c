@@ -211,3 +211,14 @@ uint8_t vl53lb_wait8_for_bitmask(vl53lb_configuration_t *p_dev, uint16_t address
 
 	return VL53LB_ERROR_TIMEOUT;
 }
+
+#ifdef MOT_DRV_TOF
+void vl53lb_print_raw_data(const uint8_t *pbuffer, uint32_t buffer_size)
+{
+	if (!pbuffer || !buffer_size)
+		return;
+
+	print_hex_dump(KERN_INFO, "vl53lb raw: ", DUMP_PREFIX_OFFSET, 16, 1, pbuffer, buffer_size,
+		       false);
+}
+#endif //MOT_DRV_TOF

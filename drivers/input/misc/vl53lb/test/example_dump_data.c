@@ -130,7 +130,7 @@ int example_dump_data(vl53lb_ctx_t *ctx)
 	if (!ctx)
 		return -1;
 
-	DBG_LOG("Please run the command to enable debugging first.\n\n");
+	DBG_LOG("Please run the command to enable debugging first. 1: only dump raw data 2: Dump raw data and print hex\n\n");
 	DBG_LOG("echo \"1\" | sudo tee "
 		"/sys/devices/platform/soc/fe804000.i2c/i2c-1/1-0029/input/input4/debug\n\n");
 

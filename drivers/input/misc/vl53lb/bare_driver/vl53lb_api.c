@@ -552,6 +552,14 @@ VL53LB_Error VL53LB_GetResult(struct VL53LB_Dev *dev)
 	ret_core = vl53lb_get_range_packet(&dev->core_dev, &raw_data, &raw_size);
 	if (ret_core != VL53LB_ERROR_NONE)
 		return core_err(ret_core, 1);
+
+#ifdef MOT_DRV_TOF
+	if (raw_size > sizeof(raw_data))
+		return core_err(VL53LB_ERROR_INVALID_ARGUMENT, 2);
+	if (dev->is_print_raw_data)
+		vl53lb_print_raw_data((uint8_t *)&raw_data, raw_size);
+#endif //MOT_DRV_TOF
+
 	ret = vl53lb_host_algo_processing(&dev->hap_dev, &dev->results, (uint8_t *)&raw_data,
 					  raw_size);
 	if (dev->psample_ring)

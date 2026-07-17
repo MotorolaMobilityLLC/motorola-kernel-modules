@@ -29,6 +29,10 @@ typedef struct {
 	int input_num;
 	int test_case;
 	bool use_gpio2;
+#ifdef MOT_DRV_TOF
+	bool has_aim;
+	char aim_dist[128];
+#endif
 } cmd_options_t;
 
 static vl53lb_ctx_t g_ctx = {
@@ -128,6 +132,9 @@ static void print_usage(const char *prog)
 	DBG_LOG("  %s [options]\n", prog);
 	DBG_LOG("\n");
 	DBG_LOG("Options:\n");
+#ifdef MOT_DRV_TOF
+	DBG_LOG("  -a <dist>               Set the aim distance of the current environment(for onsite testing)\n");
+#endif
 	DBG_LOG("  -d <num>                Select VL53LB device instance (e.g. 0 => "
 		"/dev/vl53lb0)\n");
 	DBG_LOG("  -e <num>                Select input event device (e.g. 0 => "
@@ -290,6 +297,10 @@ static int parse_options(int argc, char **argv, cmd_options_t *opt, vl53lb_ctx_t
 	opt->input_num = -1;
 	opt->test_case = 51;
 	opt->use_gpio2 = false;
+#ifdef MOT_DRV_TOF
+	opt->has_aim = false;
+	opt->aim_dist[0] = '\0';
+#endif //MOT_DRV_TOF
 	ctx->range_rate_hz = 30;
 	ctx->integration_time_us = 28800;
 	ctx->max_loop = 100;
@@ -300,8 +311,23 @@ static int parse_options(int argc, char **argv, cmd_options_t *opt, vl53lb_ctx_t
 	strcpy(ctx->char_filename, "vl53lb_cal_char.bin");
 	strcpy(ctx->adaptive_xtalk_filename, "vl53lb_adaptive_xtalk.json");
 
+#ifdef MOT_DRV_TOF
+	while ((option = getopt(argc, argv, "a:C:c::D::d:e:g:l:L:M:P:R::OS:s:T::t:X::h")) != -1) {
+#else
 	while ((option = getopt(argc, argv, "C:c::D::d:e:g:l:L:M:P:R::OS:s:T::t:X::h")) != -1) {
+#endif //MOT_DRV_TOF
 		switch (option) {
+#ifdef MOT_DRV_TOF
+		case 'a': {
+			if (optarg) {
+				opt->has_aim = true;
+				strncpy(opt->aim_dist, optarg, sizeof(opt->aim_dist) - 1);
+				opt->aim_dist[sizeof(opt->aim_dist) - 1] = '\0';
+				DBG_LOG("aim distance: %s\n", opt->aim_dist);
+			}
+			break;
+		}
+#endif //MOT_DRV_TOF
 		case 'd': {
 			int id = atoi(optarg);
 			if (id > 0) {
@@ -545,6 +571,12 @@ int main(int argc, char **argv)
 			mkdir(g_ctx.debug_folder, 0755);
 	}
 
+#ifdef MOT_DRV_TOF
+	if (opt.has_aim) {
+		DBG_LOG("aim distance before execution: %s\n", opt.aim_dist);
+	}
+#endif //MOT_DRV_TOF
+
 	switch (opt.test_case) {
 	case 5:
 		rc = example_get_uid(&g_ctx);
@@ -605,6 +637,12 @@ int main(int argc, char **argv)
 		rc = -1;
 		break;
 	}
+
+#ifdef MOT_DRV_TOF
+	if (opt.has_aim) {
+		DBG_LOG("aim distance after execution: %s\n", opt.aim_dist);
+	}
+#endif //MOT_DRV_TOF
 
 EXIT:
 	if (g_ctx.debug) {
