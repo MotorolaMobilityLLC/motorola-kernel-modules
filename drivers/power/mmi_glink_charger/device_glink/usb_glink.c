@@ -356,7 +356,7 @@ static void glink_usb_work(struct work_struct *work)
 		mmi_info(chip->mmi_chip, "SRC current mitigate: %d, src_current %d\n",
 			chip->src_thermal_levels[chip->src_therm_state], src_current);
 
-		if (src_current == 0) {
+		if (src_current == 0 && usb_info.otg_st) {
 			reset_type = TYPEC_RESET_ROLE_SNK_ONLY;
 			rc = qti_charger_set_property(OEM_PROP_TYPEC_RESET,
 				&reset_type,
@@ -543,7 +543,7 @@ static int usb_src_therm_set_cur_state(struct thermal_cooling_device *cdev,
 		unsigned long state)
 {
 	int rc = 0;
-	u32 src_current = 0;
+	u32 src_current = 0, src_current_setting = 0;
 	u32 level = state;
 	unsigned int reset_type = 0;
 	struct usb_glink_dev *chip = cdev->devdata;
@@ -567,12 +567,18 @@ static int usb_src_therm_set_cur_state(struct thermal_cooling_device *cdev,
 				chip->user_pwrsrc);
 	}
 
+	if (src_current <= 2) {
+		src_current_setting = 0;
+	} else {
+		src_current_setting = src_current;
+	}
+
 	rc = qti_charger_set_property(OEM_PROP_TYPEC_PWRSRC_REQUEST,
-				&src_current, sizeof(src_current));
+				&src_current_setting, sizeof(src_current_setting));
 	if (rc < 0) {
 		mmi_err(chip->mmi_chip, "Failed to set usb output current\n");
 	} else {
-		mmi_warn(chip->mmi_chip, "Limit usb output current: %d\n", src_current);
+		mmi_warn(chip->mmi_chip, "Limit usb output current: %d\n", src_current_setting);
 		chip->src_therm_state = state;
 	}
 
