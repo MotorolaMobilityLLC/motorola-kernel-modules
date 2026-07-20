@@ -28,7 +28,7 @@ const char *cs_driver_ver = "1.9";
 #define FW_ACTION_HOTPLUG true
 #else
 
-#define KERNEL_4_1_5
+// #define KERNEL_4_1_5
 #ifndef fallthrough
 # ifdef __has_attribute
 #  if __has_attribute(__fallthrough__)
