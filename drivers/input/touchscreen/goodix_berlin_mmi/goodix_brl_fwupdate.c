@@ -1091,9 +1091,15 @@ static ssize_t goodix_sysfs_fwsize_store(
 	return count;
 }
 
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 13, 0)
+static ssize_t goodix_sysfs_fwimage_store(struct file *file,
+		struct kobject *kobj, const struct bin_attribute *attr,
+		char *buf, loff_t pos, size_t count)
+#else
 static ssize_t goodix_sysfs_fwimage_store(struct file *file,
 		struct kobject *kobj, struct bin_attribute *attr,
 		char *buf, loff_t pos, size_t count)
+#endif
 {
 	struct fw_update_ctrl *fw_ctrl = &goodix_fw_update_ctrl;
 	struct firmware_data *fw_data;
