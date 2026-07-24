@@ -28,16 +28,6 @@ static const char *const new_task_animator_boost_names[] = {
 };
 #endif
 
-/*
- * Names assigned explicitly through exec, prctl, or pthread naming APIs.
- * Add such tasks here for foreground UI boost after rename.
- */
-#if (LINUX_VERSION_CODE >= KERNEL_VERSION(5, 15, 0))
-static const char *const renamed_task_fg_ui_boost_names[] = {
-	"UnityMain",
-};
-#endif
-
 static void __maybe_unused boost_specific_task(struct task_struct *p,
 		const char *const *task_names, size_t nr_task_names,
 		int ux_type)
@@ -123,9 +113,6 @@ static void android_vh_set_task_comm(void *unused, struct task_struct *p)
 #ifdef CONFIG_MOTO_BOOST_SPECIFIC_TASK_ON_CREATE
 	clear_specific_animator_boost_after_rename(p);
 #endif
-	boost_specific_task(p, renamed_task_fg_ui_boost_names,
-			ARRAY_SIZE(renamed_task_fg_ui_boost_names),
-			UX_TYPE_FG_UI);
 }
 #elif (LINUX_VERSION_CODE < KERNEL_VERSION(6, 18, 0))
 /*
@@ -145,9 +132,6 @@ static void android_rvh_set_task_comm(void *unused, struct task_struct *p,
 #ifdef CONFIG_MOTO_BOOST_SPECIFIC_TASK_ON_CREATE
 	clear_specific_animator_boost_after_rename(p);
 #endif
-	boost_specific_task(p, renamed_task_fg_ui_boost_names,
-			ARRAY_SIZE(renamed_task_fg_ui_boost_names),
-			UX_TYPE_FG_UI);
 }
 #endif
 

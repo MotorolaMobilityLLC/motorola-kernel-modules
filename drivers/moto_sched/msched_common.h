@@ -88,7 +88,8 @@ do {										\
 #define UX_TYPE_IO_PRIO_2			(1 << 23)
 #define UX_TYPE_MDPF				(1 << 24)
 #define UX_TYPE_FG_UI				(1 << 25)
-#define UX_TYPE_SPECIFIC_ANIMATOR		(1 << 26)
+#define UX_TYPE_SPECIFIC_ANIMATOR	(1 << 26)
+#define UX_TYPE_FG_UI_CHECKED		(1 << 27)
 
 /* define for UX scene type, keep same as the define in java file */
 #define UX_SCENE_LAUNCH				(1 << 0)
@@ -243,9 +244,13 @@ static inline int task_get_ux_type(struct task_struct *p)
 static inline void task_add_ux_type(struct task_struct *p, int type)
 {
 	struct moto_task_struct *mts = get_moto_task_struct(p);
+	int old, new;
 	if (IS_ERR_OR_NULL(mts))
 		return;
-	mts->ux_type |= type;
+	do {
+		old = READ_ONCE(mts->ux_type);
+		new = old | type;
+	} while (cmpxchg(&mts->ux_type, old, new) != old);
 }
 
 static inline bool task_has_ux_type(struct task_struct *p, int type)
@@ -259,9 +264,13 @@ static inline bool task_has_ux_type(struct task_struct *p, int type)
 static inline void task_clr_ux_type(struct task_struct *p, int type)
 {
 	struct moto_task_struct *mts = get_moto_task_struct(p);
+	int old, new;
 	if (IS_ERR_OR_NULL(mts))
 		return;
-	mts->ux_type &= ~type;
+	do {
+		old = READ_ONCE(mts->ux_type);
+		new = old & ~type;
+	} while (cmpxchg(&mts->ux_type, old, new) != old);
 }
 
 static inline int get_task_cgroup_id(struct task_struct *task)
