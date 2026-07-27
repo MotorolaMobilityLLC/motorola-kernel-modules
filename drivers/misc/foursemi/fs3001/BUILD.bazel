@@ -1,0 +1,12 @@
+load("//soc-repo:kleaf-scripts/moto/moto_modules_define.bzl", "moto_ddk_module")
+
+moto_ddk_module(
+    name = "fs3001",
+    srcs = [
+        "fshaptic.c",
+        "fshaptic.h",
+        "fshaptic3001.c",
+        "fshaptic3001.h",
+        "fshaptic3001_reg.h",
+    ],
+)
