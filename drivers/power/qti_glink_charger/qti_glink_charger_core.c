@@ -314,6 +314,9 @@ struct qti_charger {
 
 	u32				otg_boost_limit_vph_mv;
 	u32				otg_boost_recover_vph_mv;
+#ifdef CONFIG_WLC_OVERHEAT_PROTECT
+	u32				force_dis_wls;
+#endif
 };
 
 static struct qti_charger *this_chip = NULL;
@@ -2043,6 +2046,51 @@ static ssize_t wlc_fan_speed_show(struct device *dev,
 }
 static DEVICE_ATTR(wlc_fan_speed, S_IRUGO|S_IWUSR, wlc_fan_speed_show, wlc_fan_speed_store);
 
+#ifdef CONFIG_WLC_OVERHEAT_PROTECT
+static ssize_t force_dis_wls_store(struct device *dev,
+					struct device_attribute *attr,
+					const char *buf, size_t count)
+{
+	struct qti_charger *chg = this_chip;
+	unsigned long r;
+	unsigned long force_dis_wls = 0;
+	if (!chg) {
+		pr_err("chg not valid\n");
+		return -ENODEV;
+	}
+
+	r = kstrtoul(buf, 0, &force_dis_wls);
+	if (r) {
+		pr_err("Invalid force_dis_wls = %lu\n", force_dis_wls);
+		return -EINVAL;
+	}
+
+	chg->force_dis_wls = force_dis_wls;
+	pr_info("Now force_dis_wls changed to %d \n",
+		chg->force_dis_wls);
+
+	r = qti_charger_set_property(OEM_PROP_FORCE_DIS_WLS,
+						&chg->force_dis_wls,
+						sizeof(chg->force_dis_wls));
+
+	return r ? r : count;
+}
+
+static ssize_t force_dis_wls_show(struct device *dev,
+					struct device_attribute *attr,
+					char *buf)
+{
+	struct qti_charger *chg = this_chip;
+	if (!chg) {
+		pr_err("chg not valid\n");
+		return -ENODEV;
+	}
+
+	return scnprintf(buf, CHG_SHOW_MAX_SIZE, "%d\n", chg->force_dis_wls);
+}
+static DEVICE_ATTR(force_dis_wls, S_IRUGO|S_IWUSR, force_dis_wls_show, force_dis_wls_store);
+#endif
+
 static ssize_t wlc_tx_type_show(struct device *dev,
 					struct device_attribute *attr,
 					char *buf)
@@ -2964,6 +3012,13 @@ static void wireless_psy_init(struct qti_charger *chg)
         if (rc)
 		pr_err("couldn't create wireless wlc fan speed error\n");
 
+#ifdef CONFIG_WLC_OVERHEAT_PROTECT
+	rc = device_create_file(chg->wls_psy->dev.parent,
+				&dev_attr_force_dis_wls);
+	if (rc)
+		pr_err("couldn't create force_dis_wls\n");
+#endif
+
 	rc = device_create_file(chg->wls_psy->dev.parent,
 				&dev_attr_wlc_tx_type);
         if (rc)
@@ -3029,6 +3084,11 @@ static void wireless_psy_deinit(struct qti_charger *chg)
 
 	device_remove_file(chg->wls_psy->dev.parent,
 				&dev_attr_wlc_fan_speed);
+
+#ifdef CONFIG_WLC_OVERHEAT_PROTECT
+	device_remove_file(chg->wls_psy->dev.parent,
+				&dev_attr_force_dis_wls);
+#endif
 
 	device_remove_file(chg->wls_psy->dev.parent,
 				&dev_attr_wlc_tx_type);
