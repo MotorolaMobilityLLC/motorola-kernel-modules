@@ -13,6 +13,7 @@
 #include "vl53lb_hap_common_defs.h"
 #include "vl53lb_hap_common_luts.h"
 #include "vl53lb_hip_maths_defs.h"
+#include "vl53lb_hip_pw_hist_defs.h"
 #include "vl53lb_hip_pw_hist_maths.h"
 #include "vl53lb_hip_pw_hist_internal.h"
 #include "vl53lb_hap_platform_log.h"
@@ -34,7 +35,7 @@ void vl53lb_hip_pw_hist_init_input(
 	palgo->ip.pw_hist_latency = (int32_t)pcfg->pw_hist_filter_half_width;
 }
 
-int32_t vl53lb_hip_pw_hist_bin_idx(
+int32_t vl53lb_hip_pw_hist_window_bin_idx(
 	int32_t peak_location,
 	int8_t  offset)
 {
@@ -42,14 +43,41 @@ int32_t vl53lb_hip_pw_hist_bin_idx(
 
 	if (bin_idx < 0) {
 		bin_idx = 0;
-		VL53LB_HAP_LOGD("bin_idx < 0, setting to 0");
+		VL53LB_HAP_LOGD(
+			"bin_idx < 0, setting to 0");
 	}
-	if (bin_idx > 255) {
-		bin_idx = 255;
-		VL53LB_HAP_LOGD("bin_idx > 255, setting to 255");
+	if (bin_idx > VL53LB_DEF__HIP_PW_HIST_MAX_WINDOW_IDX) {
+		bin_idx = VL53LB_DEF__HIP_PW_HIST_MAX_WINDOW_IDX;
+		VL53LB_HAP_LOGD(
+			"bin_idx > %d, setting to %d",
+			VL53LB_DEF__HIP_PW_HIST_MAX_WINDOW_IDX,
+			VL53LB_DEF__HIP_PW_HIST_MAX_WINDOW_IDX);
 	}
 
 	return bin_idx;
+}
+
+int32_t vl53lb_hip_pw_hist_search_bin_idx(
+	int32_t peak_location,
+	int8_t  offset)
+{
+	int32_t bin_idx = peak_location + (int32_t)offset;
+
+	if (bin_idx < 0) {
+		bin_idx = 0;
+		VL53LB_HAP_LOGD(
+			"bin_idx < 0, setting to 0");
+	}
+
+	if (bin_idx > VL53LB_DEF__HIP_PW_HIST_MAX_SEARCH_IDX) {
+		bin_idx = VL53LB_DEF__HIP_PW_HIST_MAX_SEARCH_IDX;
+		VL53LB_HAP_LOGD(
+			"bin_idx > %d, setting to %d",
+			VL53LB_DEF__HIP_PW_HIST_MAX_SEARCH_IDX,
+			VL53LB_DEF__HIP_PW_HIST_MAX_SEARCH_IDX);
+ 	}
+
+ 	return bin_idx;
 }
 
 void vl53lb_hip_pw_hist_init_window(
@@ -59,22 +87,22 @@ void vl53lb_hip_pw_hist_init_window(
 {
 
 	palgo->window.window_start =
-		vl53lb_hip_pw_hist_bin_idx(
+		vl53lb_hip_pw_hist_window_bin_idx(
 			ptgt->corr.peak_location,
 			pcfg->pw_hist_window_start.offset);
 
 	palgo->window.window_end =
-		vl53lb_hip_pw_hist_bin_idx(
+		vl53lb_hip_pw_hist_window_bin_idx(
 			ptgt->corr.peak_location,
 			pcfg->pw_hist_window_end.offset);
 
 	palgo->window.search_start =
-		vl53lb_hip_pw_hist_bin_idx(
+		vl53lb_hip_pw_hist_window_bin_idx(
 			ptgt->corr.peak_location,
 			pcfg->pw_hist_search_start.offset);
 
 	palgo->window.search_end =
-		vl53lb_hip_pw_hist_bin_idx(
+		vl53lb_hip_pw_hist_window_bin_idx(
 			ptgt->corr.peak_location,
 			pcfg->pw_hist_search_end.offset);
 }

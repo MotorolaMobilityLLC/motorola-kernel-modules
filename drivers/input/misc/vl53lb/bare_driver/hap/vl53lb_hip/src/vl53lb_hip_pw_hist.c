@@ -122,7 +122,7 @@ int32_t vl53lb_hip_pw_hist_main(
 		ptgt,
 		pwork);
 
-	if (ptgt->corr.peak_location == VL53LB_DEF__HIP_INVALID_BIN_LOCATION) {
+	if (ptgt->corr.peak_location >= (int32_t)VL53LB_DEF__HIP_HIST_MAX_BINS) {
 		VL53LB_HAP_LOGD(
 			"peak location invalid, skipping PW Hist algo");
 		return status;

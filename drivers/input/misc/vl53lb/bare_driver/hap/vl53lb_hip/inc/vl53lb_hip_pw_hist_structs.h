@@ -15,6 +15,7 @@
 
 #include "vl53lb_hap_types.h"
 #include "vl53lb_hap_common_defs.h"
+#include "vl53lb_hip_pw_hist_defs.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -29,7 +30,7 @@ struct vl53lb_hip_pw_hist_ip {
 
 struct vl53lb_hip_pw_hist_data {
 
-	int32_t    pw_hist_filtered[VL53LB_DEF__HIP_HIST_MAX_BINS];
+	int32_t    pw_hist_filtered[VL53LB_DEF__HIP_PW_HIST_MAX_BINS];
 
 	int32_t    pw_hist_filta0;
 

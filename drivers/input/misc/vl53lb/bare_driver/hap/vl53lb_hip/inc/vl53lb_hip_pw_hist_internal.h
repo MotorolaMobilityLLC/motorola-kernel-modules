@@ -28,14 +28,18 @@ void vl53lb_hip_pw_hist_init_input(
 	struct  vl53lb_hap_hist_data        *phist,
 	struct  vl53lb_hip_pw_hist_algo     *palgo);
 
-int32_t vl53lb_hip_pw_hist_bin_idx(
+int32_t vl53lb_hip_pw_hist_window_bin_idx(
 	int32_t peak_location,
 	int8_t  offset);
 
+int32_t vl53lb_hip_pw_hist_search_bin_idx(
+ 	int32_t peak_location,
+ 	int8_t  offset);
+
 void vl53lb_hip_pw_hist_init_window(
-	struct  vl53lb_hap_hist_pipe_cfg    *pcfg,
-	struct  vl53lb_hap_rng_target_data  *ptgt,
-	struct  vl53lb_hip_pw_hist_algo     *palgo);
+	struct  vl53lb_hap_hist_pipe_cfg      *pcfg,
+	struct  vl53lb_hap_rng_target_data    *ptgt,
+	struct  vl53lb_hip_pw_hist_algo       *palgo);
 
 void vl53lb_hip_pw_hist_clear(
 	struct  vl53lb_hap_rng_target_data  *ptgt,
