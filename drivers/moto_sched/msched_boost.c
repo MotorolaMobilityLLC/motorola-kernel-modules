@@ -28,6 +28,7 @@ struct tracked_qos_req {
     struct freq_qos_request *req;
     s32 original_value;
     s32 target_value;
+    s32 boost_limit;
 };
 static struct tracked_qos_req tracked_reqs[MAX_TRACKED_REQS];
 static int tracked_count = 0;
@@ -47,6 +48,8 @@ static void vendor_hook_freq_qos_add_request(void *data, struct freq_constraints
     for (i = 0; i < MAX_TRACKED_REQS; i++) {
         if (tracked_reqs[i].req == req) {
             tracked_reqs[i].original_value = value;
+            tracked_reqs[i].target_value = value;
+            tracked_reqs[i].boost_limit = value;
             found = true;
             break;
         }
@@ -57,6 +60,8 @@ static void vendor_hook_freq_qos_add_request(void *data, struct freq_constraints
             if (!tracked_reqs[i].req ) {
                 tracked_reqs[i].req = req;
                 tracked_reqs[i].original_value = value;
+                tracked_reqs[i].target_value = value;
+                tracked_reqs[i].boost_limit = value;
                 found = true;
                 pr_debug("moto_boost: Add REQ (%d) initial value %d.\n", i, value);
                 break;
@@ -100,9 +105,14 @@ static void vendor_hook_freq_qos_update_request(void *data, struct freq_qos_requ
         if (tracked_reqs[i].req == req) {
             tracked_reqs[i].original_value = value; //remember the original request
             found = true;
-            // Trick the kernel into returning 0 and skipping freq_qos_apply
-            req->pnode.prio = value;
-            pr_debug("moto_boost: Update REQ (%d) new value %d bypassed!\n", i, value);
+            if (value > tracked_reqs[i].boost_limit) {
+                tracked_reqs[i].target_value = value;
+                pr_debug("moto_boost: Update REQ (%d) new value %d is higher than boost limit, allowing update!\n", i, value);
+            } else {
+                // Trick the kernel into returning 0 and skipping freq_qos_apply
+                req->pnode.prio = value;
+                pr_debug("moto_boost: Update REQ (%d) new value %d bypassed!\n", i, value);
+            }
             break;
         }
     }
@@ -127,6 +137,7 @@ static void force_qos_update(bool enable_boost)
             tracked_reqs[i].req = NULL;
             tracked_reqs[i].original_value = 0;
             tracked_reqs[i].target_value = 0;
+            tracked_reqs[i].boost_limit = 0;
         }
 
         // Query all CPU policies
@@ -155,7 +166,8 @@ static void force_qos_update(bool enable_boost)
                     }
                     tracked_reqs[tracked_count].req = req;
                     tracked_reqs[tracked_count].original_value = req->pnode.prio;
-                    tracked_reqs[tracked_count].target_value = current_target;
+                    tracked_reqs[tracked_count].target_value = (req->pnode.prio > current_target) ? req->pnode.prio : current_target;
+                    tracked_reqs[tracked_count].boost_limit = tracked_reqs[tracked_count].target_value;
                     tracked_count++;
                 }
             }
@@ -181,6 +193,7 @@ static void force_qos_update(bool enable_boost)
             tracked_reqs[i].req = NULL;
             tracked_reqs[i].original_value = 0;
             tracked_reqs[i].target_value = 0;
+            tracked_reqs[i].boost_limit = 0;
         }
         tracked_count = 0;
         spin_unlock(&track_lock);
@@ -213,6 +226,11 @@ ssize_t moto_boost_proc_write(struct file *file, const char __user *buf,
 	char buffer[128];
 	char *str, *token;
 	int parsed_cluster, parsed_freq;
+
+	if (atomic_read(&is_boosting)) {
+		pr_warn("moto_boost: Already boosting, write ignored to protect original requests.\n");
+		return -EBUSY;
+	}
 
 	if (count > sizeof(buffer) - 1)
 		count = sizeof(buffer) - 1;
