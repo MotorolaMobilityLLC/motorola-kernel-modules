@@ -1033,9 +1033,10 @@ static u32 off_to_dcap(u16 offset)
 {
     u32 hig, low;
 
-    hig = (offset >> 7 & 0x7F) * 31000;
-    low = (offset & 0x7F) * 540;
-    return (hig + low)/100;
+    hig = (offset >> 7 & 0x7F) * 475;
+    low = (offset & 0x7F) * 8;
+
+    return hig + low;
 }
 
 static void get_prox_state(Self self, u32 prox_reg_val, PROX_STATUS ph_state[NUM_PHASES])
