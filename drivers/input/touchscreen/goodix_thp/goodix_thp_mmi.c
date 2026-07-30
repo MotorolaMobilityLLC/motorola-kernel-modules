@@ -1504,6 +1504,8 @@ static int goodix_berlin_gesture_setup(struct goodix_thp_core *core_data)
 	int ret = 0;
 	unsigned char gesture_type = 0;
 	u8 val[3];
+	char g_str[64] = "";
+	int len = 0;
 
 	val[0] = NOTIFY_TYPE_GESTURE;
 	val[1] = 0x0;
@@ -1515,15 +1517,23 @@ static int goodix_berlin_gesture_setup(struct goodix_thp_core *core_data)
 
 	if (gesture_type & TS_MMI_GESTURE_ZERO) {
 		val[2] = val[2] | 0x20;
+		len += scnprintf(g_str + len, sizeof(g_str) - len, "ZERO|");
 	}
 	if (gesture_type & TS_MMI_GESTURE_SINGLE) {
 		val[2] = val[2] | 0x10;
+		len += scnprintf(g_str + len, sizeof(g_str) - len, "SINGLE|");
 	}
 	if (gesture_type & TS_MMI_GESTURE_DOUBLE) {
 		val[1] = val[1] | 0x80;
+		len += scnprintf(g_str + len, sizeof(g_str) - len, "DOUBLE|");
 	}
 
-	ts_info(dev, "Send enable gesture mode 0x%x 0x%x", val[1], val[2]);
+	if (len > 0)
+		g_str[len - 1] = '\0'; /* Remove trailing '|' */
+	else
+		scnprintf(g_str, sizeof(g_str), "NONE");
+
+	ts_info(dev, "Send enable gesture mode: %s (0x%02x 0x%02x)", g_str, val[1], val[2]);
 	put_frame_list(core_data, REQUEST_TYPE_NOTIFY, val, sizeof(val));
 
 	return 0;
