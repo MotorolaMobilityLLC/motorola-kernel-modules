@@ -216,7 +216,8 @@ int mmi_ram_info_init(void)
 	vid = smem_ddr_info->mr5 & 0xFF;
 	if (vid < ARRAY_SIZE(vendors))
 		vname = vendors[vid];
-	else if (vid == 0x13)
+	/* CXMT LP4-->0x13 LP5-->0x8F */
+	else if (vid == 0x13 || vid == 0x8F)
 		vname = "CXMT";
 	else if (vid == 0xFE)
 		vname = "Numonyx";
