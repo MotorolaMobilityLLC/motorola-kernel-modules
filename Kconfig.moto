@@ -23,4 +23,6 @@ source "motorola/kernel/modules/drivers/moto_sched/Kconfig"
 source "motorola/kernel/modules/drivers/moto_reboot_reason/Kconfig"
 
 source "motorola/kernel/modules/drivers/wonder/Kconfig"
+
+source "motorola/kernel/modules/drivers/input/touchscreen/focaltech_touch_v3_4/Kconfig"
 endmenu

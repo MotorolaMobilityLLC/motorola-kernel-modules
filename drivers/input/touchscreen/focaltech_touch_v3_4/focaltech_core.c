@@ -2054,20 +2054,20 @@ static int fts_parse_dt(struct device *dev, struct fts_ts_platform_data *pdata)
 
 
 #ifdef CONFIG_FTS_VDD_GPIO_CONTROL
-    pdata->vdd_gpio = of_get_named_gpio_flags(np, "focaltech,vdd-gpio",
-                        0, &pdata->vdd_gpio_flags);
+    pdata->vdd_gpio = of_get_named_gpio(np, "focaltech,vdd-gpio",
+                        0);
     if (pdata->vdd_gpio < 0)
         FTS_ERROR("Unable to get vdd_gpio");
 #endif
 
     /* reset, irq gpio info */
-    pdata->reset_gpio = of_get_named_gpio_flags(np, "focaltech,reset-gpio",
-                        0, &pdata->reset_gpio_flags);
+    pdata->reset_gpio = of_get_named_gpio(np, "focaltech,reset-gpio",
+                        0);
     if (pdata->reset_gpio < 0)
         FTS_ERROR("Unable to get reset_gpio");
 
-    pdata->irq_gpio = of_get_named_gpio_flags(np, "focaltech,irq-gpio",
-                      0, &pdata->irq_gpio_flags);
+    pdata->irq_gpio = of_get_named_gpio(np, "focaltech,irq-gpio",
+                      0);
     if (pdata->irq_gpio < 0)
         FTS_ERROR("Unable to get irq_gpio");
 
@@ -2802,8 +2802,8 @@ static int fts_ts_probe(struct spi_device *spi)
     struct fts_ts_data *ts_data = NULL;
 
     FTS_INFO("Touch Screen(SPI BUS) driver probe...");
-
-    spi->chip_select = 0;
+/*MMI_STOPSHIP <touch>: marsei bringup: temporary change it to make touch work */
+    spi->chip_select[0] = 0;
     spi->mode = SPI_MODE_0;
     spi->bits_per_word = 8;
     ret = spi_setup(spi);
@@ -2892,7 +2892,7 @@ static void __exit fts_ts_exit(void)
     spi_unregister_driver(&fts_ts_driver);
 }
 
-module_init(fts_ts_init);
+late_initcall(fts_ts_init);
 module_exit(fts_ts_exit);
 
 #if KERNEL_VERSION(5, 4, 0) <= LINUX_VERSION_CODE

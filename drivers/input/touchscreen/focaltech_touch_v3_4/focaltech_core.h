@@ -62,6 +62,7 @@
 #include <linux/kthread.h>
 #include <linux/dma-mapping.h>
 #include <linux/mmi_wake_lock.h>
+#include <linux/pinctrl/consumer.h>
 #include "focaltech_common.h"
 #if defined(CONFIG_INPUT_TOUCHSCREEN_MMI)
 #include <linux/touchscreen_mmi.h>
