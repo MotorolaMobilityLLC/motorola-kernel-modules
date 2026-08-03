@@ -257,8 +257,6 @@ static int uimem_supplier_thread(void * data)
 
 static int uimem_supplier_create(void)
 {
-    struct sched_param param = { .sched_priority = MAX_RT_PRIO >> 1 };
-
     supplier.signal = false;
     init_waitqueue_head(&supplier.waitq);
     supplier.supplier_task = kthread_run(uimem_supplier_thread, NULL,
@@ -268,7 +266,6 @@ static int uimem_supplier_create(void)
         pr_err("Failed to create the supplier thread");
         return -EINVAL;
     }
-    sched_setscheduler_nocheck(supplier.supplier_task, SCHED_FIFO, &param);
 
     uimem_wakeup_supplier_thread();
     return 0;
