@@ -97,6 +97,7 @@ typedef enum{
 }COMMANDS;
 
 typedef enum {
+    UNKNOWN = -1,
     PROX0 = 0,
     PROX1 = 1,
     PROX2 = 2,
@@ -2095,7 +2096,7 @@ static void process_touch_status(Self self)
 {
     int phid;
     u32 prox_state = 0;
-    bool need_sync = false, status_changed=false;
+    bool status_changed=false;
     phase_p phase;
     struct input_dev *input;
     char msg_updated_status[128];
@@ -2105,108 +2106,71 @@ static void process_touch_status(Self self)
     if (self->variables.cfg_forete_detected == 0){
         smtc_i2c_read(self, REG_PROX_STATUS, &prox_state);
     }else if (self->variables.cfg_forete_detected == 1){
-        LOG_INF("Forete detected to PROX1");
+        LOG_INF("Force to PROX1");
         prox_state = 0xFF000000;
     }else{
-        LOG_INF("Forete released");
+        LOG_INF("Force to released");
         prox_state = 0x0;
     }
 
     LOG_DBG("prox_state= 0x%X", prox_state);
     log_raw_data(self);
 
+    // Protect hardware state evaluation from parallel sysfs vs interrupt execution
+    mutex_lock(&self->phen_lock);
+
     for (phid = 0; phid < NUM_PHASES; phid++)
     {
+        PROX_STATUS state;
+
         phase = &self->phases[phid];
-        if (phase->usage != MAIN){
+        input = phase->input;
+
+        if (phase->usage != MAIN) {
             continue;
         }
-        if (!phase->enabled){
+        if (!phase->enabled) {
             LOG_DBG("Skip disabled phasse=%s", phase->name);
             continue;
-       }
+        }
 
-        input = phase->input;
-        need_sync = false;
-
+        // 1. Resolve the active proximity state for this phase
         if (prox_state & phase->prox4_mask)
-        {
-            if (phase->state == PROX4){
-                LOG_DBG("%s is PROX4 already", phase->name);
-            }
-            else{
-                LOG_DBG("%s reports PROX4", phase->name);
-                msg_len += sprintf(msg_updated_status+msg_len, " PH%d=4", phid);
-                phase->state = PROX4;
-                input_report_abs(input, ABS_DISTANCE, (int)PROX4);
-                need_sync = true;
-            }
-        }
+            state = PROX4;
         else if (prox_state & phase->prox3_mask)
-        {
-            if (phase->state == PROX3){
-                LOG_DBG("%s is PROX3 already", phase->name);
-            }
-            else{
-                LOG_DBG("%s reports PROX3", phase->name);
-                msg_len += sprintf(msg_updated_status+msg_len, " PH%d=3", phid);
-                phase->state = PROX3;
-                input_report_abs(input, ABS_DISTANCE, (int)PROX3);
-                need_sync = true;
-            }
-        }
+            state = PROX3;
         else if (prox_state & phase->prox2_mask)
-        {
-            if (phase->state == PROX2){
-                LOG_DBG("%s is PROX2 already", phase->name);
-            }
-            else{
-                LOG_DBG("%s reports PROX2", phase->name);
-                msg_len += sprintf(msg_updated_status+msg_len, " PH%d=2", phid);
-                phase->state = PROX2;
-                input_report_abs(input, ABS_DISTANCE, (int)PROX2);
-                need_sync = true;
-            }
-        }
+            state = PROX2;
         else if (prox_state & phase->prox1_mask)
-        {
-            if (phase->state == PROX1){
-                LOG_DBG("%s is PROX1 already", phase->name);
-            }
-            else{
-                LOG_DBG("%s reports PROX1", phase->name);
-                msg_len += sprintf(msg_updated_status+msg_len, " PH%d=1", phid);
-                phase->state = PROX1;
-                input_report_abs(input, ABS_DISTANCE, (int)PROX1);
-                need_sync = true;
-            }
-        }else{
-            if (phase->state == PROX0){
-                LOG_DBG("%s is PROX0 already", phase->name);
-            }else{
-                LOG_DBG("%s reports PROX0", phase->name);
-                msg_len += sprintf(msg_updated_status+msg_len, " PH%d=0", phid);
-                phase->state = PROX0;
-                input_report_abs(input, ABS_DISTANCE, (int)PROX0);
-                need_sync = true;
-            }
-        }
+            state = PROX1;
+        else
+            state = PROX0;
 
-        if (need_sync){
-            input_sync(input);
+        // 2. Process and report state change
+        if (phase->state == state) {
+            LOG_DBG("%s is PROX%d already", phase->name, state);
+        } else {
+            LOG_DBG("%s reports PROX%d", phase->name, state);
+            phase->state = state;
             status_changed = true;
+
+            input_report_abs(input, ABS_DISTANCE, (int)state);
+            input_sync(input);
+            msg_len += scnprintf(msg_updated_status + msg_len, 128 - msg_len, " PH%d=%d", phid, state);
         }
     }
 
+    mutex_unlock(&self->phen_lock);
+
     if (!status_changed){
         LOG_INF("No proximity state is updated");
-    }else{
+    } else {
         msg_len = 0;
         for (phid = 0; phid < NUM_PHASES; phid++)
         {
             phase = &self->phases[phid];
             if (phase->usage == MAIN){
-                msg_len += sprintf(msg_prox_status+msg_len, " PH%d=%d", phid, phase->state);
+                msg_len += scnprintf(msg_prox_status + msg_len, 128 - msg_len, " PH%d=%d", phid, phase->state);
             }
         }
 
@@ -2649,13 +2613,23 @@ static int capsensor_set_enable(struct sensors_classdev *sensors_cdev,
             //enable a phase will trigger a auto compensation
             //status will be updated by the compensation irq
             smtc_enable_phases(self, phen);
+
+            //set current state to UNKNOWN to force status refresh
+            mutex_lock(&self->phen_lock);
+            phase->state = UNKNOWN;
+            mutex_unlock(&self->phen_lock);
+            process_touch_status(self);
         }
         else if (enable == 0) {
             LOG_INF("disable cap sensor=%s phid=%d", sensors_cdev->name, phid);
             phen &= ~(1<<phid);
             smtc_enable_phases(self, phen);
-                input_report_abs(phase->input, ABS_DISTANCE, -1);
-                input_sync(phase->input);
+
+            mutex_lock(&self->phen_lock);
+            phase->state = UNKNOWN;
+            mutex_unlock(&self->phen_lock);
+            input_report_abs(phase->input, ABS_DISTANCE, -1);
+            input_sync(phase->input);
         } else {
             LOG_ERR("Invalid command=%d", enable);
             return -EINVAL;
@@ -3084,7 +3058,7 @@ static int create_sys_nodes(Self self)
         phase->sensor_class.type = SENSOR_TYPE_MOTO_CAPSENSE;
         phase->sensor_class.max_range = "5";
         phase->sensor_class.resolution = "5.0";
-        phase->sensor_class.sensor_power = "3";
+        phase->sensor_class.sensor_power = "0.1";
         phase->sensor_class.min_delay = 0;
         phase->sensor_class.fifo_reserved_event_count = 0;
         phase->sensor_class.fifo_max_event_count = 0;
