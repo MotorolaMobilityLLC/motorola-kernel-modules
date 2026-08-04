@@ -32,6 +32,7 @@
 #include <linux/interrupt.h>
 
 #include "msched_common.h"
+#include "binder_scheduler/binder_prio_protect.h"
 #include "locking/locking_main.h"
 #include "locking/locking_trace.h"
 #define CREATE_TRACE_POINTS
@@ -991,6 +992,8 @@ static void android_rvh_pr_set_vma_name_bypass(void *unused, struct mm_struct *m
 
 void register_vendor_comm_hooks(void)
 {
+	binder_prio_protect_init();
+
 #ifndef CONFIG_MOTO_LOCKING_2
 	register_trace_android_vh_dup_task_struct(android_vh_dup_task_struct, NULL);
 #endif
