@@ -25,7 +25,7 @@ extern int __attribute__((weak)) task_get_mvp_prio(struct task_struct *p, bool w
 static int (* volatile safe_get_mvp_prio)(struct task_struct *, bool) = &task_get_mvp_prio;
 
 #define CREATE_TRACE_POINTS
-#include "mmap_fault_trace.h"
+#include "moto_mmap_fault_trace.h"
 
 #if IS_ENABLED(CONFIG_SCHED_WALT)
 #include <linux/sched/walt.h>
@@ -56,6 +56,18 @@ static void __nocfi moto_vh_should_fault_around(void *unused, struct vm_fault *v
 	*should_around = false;
 	if (trace_mmap_disable_fault_around_enabled()) {
 		trace_mmap_disable_fault_around(vmf->address, current->prio);
+	}
+}
+#endif
+
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 6, 0)
+static void __nocfi moto_vh_page_cache_readahead_start(void *unused, struct file *file, pgoff_t pgoff, unsigned int size, bool sync)
+{
+	if (sync) {
+		trace_page_cache_readahead_sync_start(current, file, pgoff, size);
+
+	} else {
+		trace_page_cache_readahead_async_start(current, file, pgoff, size);
 	}
 }
 #endif
@@ -198,6 +210,7 @@ static int __nocfi __init moto_mmap_fault_init(void)
 	register_trace_android_vh_adjust_alloc_flags(adjust_alloc_flags, NULL);
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 6, 0))
 	register_trace_android_vh_throttle_direct_reclaim_bypass(throttle_direct_reclaim_bypass, NULL);
+	register_trace_android_vh_page_cache_readahead_start(moto_vh_page_cache_readahead_start, NULL);
 #endif
 
 #if defined(TUNE_MMAP_READAROUND)
@@ -220,6 +233,7 @@ static void __nocfi __exit moto_mmap_fault_exit(void)
 {
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 6, 0))
 	unregister_trace_android_vh_throttle_direct_reclaim_bypass(throttle_direct_reclaim_bypass, NULL);
+	unregister_trace_android_vh_page_cache_readahead_start(moto_vh_page_cache_readahead_start, NULL);
 #endif
 	unregister_trace_android_vh_adjust_alloc_flags(adjust_alloc_flags, NULL);
 #if defined(TUNE_MMAP_READAROUND)
