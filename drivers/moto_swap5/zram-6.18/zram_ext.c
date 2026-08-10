@@ -213,7 +213,7 @@ static int zram_decomp_page(struct zram *zram, struct page **src_page,
 		struct page *dst_page, unsigned long handle)
 {
 	struct zram_wb_header *zhdr;
-	struct zcomp_strm *zstrm;
+	struct zcomp_strm *zstrm = NULL;
 	int page_idx = (handle >> IDX_SHIFT) & ~ZWBS_ALIGN_MASK;
 	int offset = (handle >> PAGE_SHIFT) & (PAGE_SIZE - 1);
 	int size = handle & (PAGE_SIZE - 1) ? : PAGE_SIZE;
@@ -232,30 +232,38 @@ static int zram_decomp_page(struct zram *zram, struct page **src_page,
 		kunmap_atomic(src);
 		return -EINVAL;
 	}
-	dst = kmap_atomic(dst_page);
+	kunmap_atomic(src);
+
 	if (size == PAGE_SIZE) {
+		dst = kmap_atomic(dst_page);
 		copy_to_buf(src_page, dst, page_idx, offset + header_sz, size);
-		goto out;
+		kunmap_atomic(dst);
+		return 0;
 	}
+
 	prio = zram_get_priority(zram, index);
 	zstrm = zcomp_stream_get(zram->comps[prio]);
+
+	src = kmap_atomic(src_page[page_idx]);
+	dst = kmap_atomic(dst_page);
+
 	if (offset + header_sz + size > PAGE_SIZE) {
 		addr = zstrm->tmpbuf;
 		copy_to_buf(src_page, addr, page_idx, offset + header_sz, size);
 	} else {
 		addr = src + offset + header_sz;
 	}
-	ret = zcomp_decompress(zram->comps[prio],zstrm, addr, size, dst);
+	ret = zcomp_decompress(zram->comps[prio], zstrm, addr, size, dst);
+	kunmap_atomic(dst);
+	kunmap_atomic(src);
 	zcomp_stream_put(zstrm);
+
 	if (unlikely(ret)) {
 		pr_err("Decompression failed! err=%d, index=%u, len=%u, vaddr=0x%px\n",
 			 ret, index, size, addr);
 		print_hex_dump_fmt(addr, size);
 		zram_error_count_store(zram, ERR_TYPE1);
 	}
-out:
-	kunmap_atomic(dst);
-	kunmap_atomic(src);
 
 	return ret;
 }
@@ -308,6 +316,11 @@ static void zram_move_entry(struct zram *zram, struct page **pages,
 	unsigned long alloced_pages;
 	int header_sz = sizeof(struct zram_wb_header);
 	gfp_t gfp_mask = __GFP_HIGHMEM | __GFP_MOVABLE | __GFP_CMA;
+	u8 *tmp_buf;
+
+	tmp_buf = kmalloc(size, GFP_KERNEL);
+	if (!tmp_buf)
+		return;
 
 retry:
 	zram_slot_lock(zram, index);
@@ -317,6 +330,7 @@ retry:
 		zram_slot_unlock(zram, index);
 		if (!IS_ERR_VALUE(handle))
 			zs_free(zram->mem_pool, handle);
+		kfree(tmp_buf);
 		return;
 	}
 
@@ -331,14 +345,8 @@ retry:
 	alloced_pages = zs_get_total_pages(zram->mem_pool);
 	update_used_max(zram, alloced_pages);
 
-	{
-		u8 *tmp_buf = kmalloc(size, GFP_KERNEL);
-		if (tmp_buf) {
-			copy_to_buf(pages, tmp_buf, idx, offset + header_sz, size);
-			zs_obj_write(zram->mem_pool, handle, tmp_buf, size);
-			kfree(tmp_buf);
-		}
-	}
+	copy_to_buf(pages, tmp_buf, idx, offset + header_sz, size);
+	zs_obj_write(zram->mem_pool, handle, tmp_buf, size);
 
 	atomic64_add(size, &zram->stats.compr_data_size);
 	zram_free_page(zram, index);
@@ -350,6 +358,8 @@ retry:
 	}
 	zram_slot_unlock(zram, index);
 	atomic64_inc(&zram->stats.pages_stored);
+
+	kfree(tmp_buf);
 }
 
 static void zram_move_to_zspool(struct zram *zram, struct page **pages,
@@ -702,6 +712,8 @@ static int zram_writeback_fill_page(struct zram *zram,
 	void *map_addr;
 	struct zcomp_strm *zstrm;
 
+	zstrm = zcomp_stream_get(zram->comps[ZRAM_PRIMARY_COMP]);
+
 	zram_slot_lock(zram, index);
 	if (!zram_allocated(zram, index) ||
 			!zram_test_flag(zram, index, ZRAM_IDLE) ||
@@ -709,6 +721,7 @@ static int zram_writeback_fill_page(struct zram *zram,
 			zram_test_flag(zram, index, ZRAM_SAME) ||
 			zram_test_flag(zram, index, ZRAM_UNDER_WB)) {
 		zram_slot_unlock(zram, index);
+		zcomp_stream_put(zstrm);
 		return 0;
 	}
 	size = zram_get_obj_size(zram, index);
@@ -723,11 +736,13 @@ static int zram_writeback_fill_page(struct zram *zram,
 	if (unlikely(size >= PAGE_SIZE)) {
 		zram_clear_flag(zram, index, ZRAM_IDLE);
 		zram_slot_unlock(zram, index);
+		zcomp_stream_put(zstrm);
 		return 0;
 	}
 	if ((idx == NR_ZWBS - 1 && offset + header_sz + size > PAGE_SIZE) ||
 			offset + header_sz > PAGE_SIZE) {
 		zram_slot_unlock(zram, index);
+		zcomp_stream_put(zstrm);
 		return -ENOSPC;
 	}
 	/*
@@ -743,10 +758,10 @@ static int zram_writeback_fill_page(struct zram *zram,
 		zram_clear_flag(zram, index, ZRAM_UNDER_WB);
 		zram_clear_flag(zram, index, ZRAM_IDLE);
 		zram_slot_unlock(zram, index);
+		zcomp_stream_put(zstrm);
 		return -ENOENT;
 	}
 
-	zstrm = zcomp_stream_get(zram->comps[ZRAM_PRIMARY_COMP]);
 	src = zs_obj_read_begin(zram->mem_pool, handle, zstrm->local_copy);
 	if (unlikely(!src)) {
 		pr_err("%s: failed to read zsmalloc object handle=%lx\n", __func__, handle);
