@@ -720,8 +720,8 @@ static int zram_writeback_fill_page(struct zram *zram,
 	 * We must safely unlock and return 0 to skip this slot, strictly avoiding returning -ENOSPC
 	 * which would trigger an infinite retry loop in the upper-level zram_writeback_index.
 	 */
-	if (unlikely(size + header_sz > PAGE_SIZE)) {
-		pr_err_ratelimited("MOTO_SWAP_TRACK: [K]: Skip huge page %u (size %d) that exceeds buffer limit\n", index, size);
+	if (unlikely(size >= PAGE_SIZE)) {
+		zram_clear_flag(zram, index, ZRAM_IDLE);
 		zram_slot_unlock(zram, index);
 		return 0;
 	}
