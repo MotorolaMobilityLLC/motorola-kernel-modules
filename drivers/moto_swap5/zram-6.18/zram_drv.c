@@ -613,7 +613,7 @@ static ssize_t idle_store(struct device *dev, struct device_attribute *attr,
 static int read_from_zspool_raw(struct zram *zram, struct page *page,
 				u32 index);
 static int read_from_zspool(struct zram *zram, struct page *page, u32 index);
-static int read_from_bdev_sync(struct zram *zram, struct page *page, u32 index,
+static int __maybe_unused read_from_bdev_sync(struct zram *zram, struct page *page, u32 index,
 			       unsigned long blk_idx);
 
 struct zram_wb_req {
@@ -1914,7 +1914,7 @@ static void zram_async_read_endio(struct bio *bio)
 	queue_work(system_highpri_wq, &req->work);
 }
 
-static void read_from_bdev_async(struct zram *zram, struct page *page,
+static void __maybe_unused read_from_bdev_async(struct zram *zram, struct page *page,
 				 u32 index, unsigned long blk_idx,
 				 struct bio *parent)
 {
@@ -1963,7 +1963,7 @@ static void zram_sync_read(struct work_struct *w)
  * chained IO with parent IO in same context, it's a deadlock. To avoid that,
  * use a worker thread context.
  */
-static int read_from_bdev_sync(struct zram *zram, struct page *page, u32 index,
+static int __maybe_unused read_from_bdev_sync(struct zram *zram, struct page *page, u32 index,
 			       unsigned long blk_idx)
 {
 	struct zram_rb_req req;
@@ -1983,7 +1983,7 @@ static int read_from_bdev_sync(struct zram *zram, struct page *page, u32 index,
 	return decompress_bdev_page(zram, page, index);
 }
 
-static int read_from_bdev(struct zram *zram, struct page *page, u32 index,
+static int __maybe_unused read_from_bdev(struct zram *zram, struct page *page, u32 index,
 			  unsigned long blk_idx, struct bio *parent)
 {
 	atomic64_inc(&zram->stats.bd_reads);
@@ -1997,7 +1997,7 @@ static int read_from_bdev(struct zram *zram, struct page *page, u32 index,
 }
 #else
 static inline void reset_bdev(struct zram *zram) {};
-static int read_from_bdev(struct zram *zram, struct page *page, u32 index,
+static int __maybe_unused read_from_bdev(struct zram *zram, struct page *page, u32 index,
 			  unsigned long blk_idx, struct bio *parent)
 {
 	return -EIO;
@@ -2632,20 +2632,31 @@ static int zram_read_page(struct zram *zram, struct page *page, u32 index,
 {
 	int ret;
 
+#ifdef CONFIG_ZRAM_EXT
+	unsigned long timeout = jiffies + usecs_to_jiffies(100);
+retry:
+#endif
 	slot_lock(zram, index);
 	if (!test_slot_flag(zram, index, ZRAM_WB)) {
 		/* Slot should be locked through out the function call */
 		ret = read_from_zspool(zram, page, index);
 		slot_unlock(zram, index);
 	} else {
-		unsigned long blk_idx = get_slot_handle(zram, index);
-
 		/*
 		 * The slot should be unlocked before reading from the backing
 		 * device.
 		 */
 		slot_unlock(zram, index);
-		ret = read_from_bdev(zram, page, index, blk_idx, parent);
+#ifdef CONFIG_ZRAM_EXT
+		ret = try_read_from_bdev(zram, page, index, parent, time_before(jiffies, timeout));
+		if (ret == -ENOENT || ret == -EBUSY)
+			goto retry;
+#else
+		{
+			unsigned long blk_idx = get_slot_handle(zram, index);
+			ret = read_from_bdev(zram, page, index, blk_idx, parent);
+		}
+#endif
 	}
 
 	/* Should NEVER happen. Return bio error if it does. */
