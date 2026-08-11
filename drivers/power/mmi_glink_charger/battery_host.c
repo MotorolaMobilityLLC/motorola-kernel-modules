@@ -888,40 +888,44 @@ static void thermal_charge_control_init(struct battery_host *batt_host)
 		return;
 	}
 
-	rc = device_create_file(&battery_psy->dev,
-				&dev_attr_thermal_primary_charge_control_limit);
-	if (rc) {
-		pr_err("couldn't create thermal_primary_charge_control_limit\n");
+	if (batt_host->num_thermal_primary_levels > 0) {
+		rc = device_create_file(&battery_psy->dev,
+					&dev_attr_thermal_primary_charge_control_limit);
+		if (rc) {
+			pr_err("couldn't create thermal_primary_charge_control_limit\n");
+		}
+
+		rc = device_create_file(&battery_psy->dev,
+					&dev_attr_thermal_primary_charge_control_limit_max);
+		if (rc) {
+			pr_err("couldn't create thermal_primary_charge_control_limit_max\n");
+		}
+
+		batt_host->primary_tcd = thermal_cooling_device_register("primary_charge", batt_host, &primary_charge_ops);
+		if (IS_ERR_OR_NULL(batt_host->primary_tcd)) {
+			rc = PTR_ERR_OR_ZERO(batt_host->primary_tcd);
+			dev_err(batt_host->dev, "Failed to register thermal cooling device rc=%d\n", rc);
+		}
 	}
 
-	rc = device_create_file(&battery_psy->dev,
-				&dev_attr_thermal_primary_charge_control_limit_max);
-	if (rc) {
-		pr_err("couldn't create thermal_primary_charge_control_limit_max\n");
-	}
+	if (batt_host->num_thermal_secondary_levels > 0) {
+		rc = device_create_file(&battery_psy->dev,
+					&dev_attr_thermal_secondary_charge_control_limit);
+		if (rc) {
+			pr_err("couldn't create thermal_secondary_charge_control_limit\n");
+		}
 
-	rc = device_create_file(&battery_psy->dev,
-				&dev_attr_thermal_secondary_charge_control_limit);
-	if (rc) {
-		pr_err("couldn't create thermal_secondary_charge_control_limit\n");
-	}
+		rc = device_create_file(&battery_psy->dev,
+					&dev_attr_thermal_secondary_charge_control_limit_max);
+		if (rc) {
+			pr_err("couldn't create thermal_secondary_charge_control_limit_max\n");
+		}
 
-	rc = device_create_file(&battery_psy->dev,
-				&dev_attr_thermal_secondary_charge_control_limit_max);
-	if (rc) {
-		pr_err("couldn't create thermal_secondary_charge_control_limit_max\n");
-	}
-
-	batt_host->primary_tcd = thermal_cooling_device_register("primary_charge", batt_host, &primary_charge_ops);
-	if (IS_ERR_OR_NULL(batt_host->primary_tcd)) {
-		rc = PTR_ERR_OR_ZERO(batt_host->primary_tcd);
-		dev_err(batt_host->dev, "Failed to register thermal cooling device rc=%d\n", rc);
-	}
-
-	batt_host->secondary_tcd = thermal_cooling_device_register("secondary_charge", batt_host, &secondary_charge_ops);
-	if (IS_ERR_OR_NULL(batt_host->secondary_tcd)) {
-		rc = PTR_ERR_OR_ZERO(batt_host->secondary_tcd);
-		dev_err(batt_host->dev, "Failed to register thermal cooling device rc=%d\n", rc);
+		batt_host->secondary_tcd = thermal_cooling_device_register("secondary_charge", batt_host, &secondary_charge_ops);
+		if (IS_ERR_OR_NULL(batt_host->secondary_tcd)) {
+			rc = PTR_ERR_OR_ZERO(batt_host->secondary_tcd);
+			dev_err(batt_host->dev, "Failed to register thermal cooling device rc=%d\n", rc);
+		}
 	}
 
 	mmi_info(this_root_chip, "thermal_charge_control_init is initialized\n");
@@ -942,21 +946,33 @@ static void thermal_charge_control_deinit(struct battery_host *batt_host)
 		return;
 	}
 
-	device_remove_file(&battery_psy->dev,
-				&dev_attr_thermal_primary_charge_control_limit);
+	if (batt_host->num_thermal_primary_levels > 0) {
+		device_remove_file(&battery_psy->dev,
+					&dev_attr_thermal_primary_charge_control_limit);
 
-	device_remove_file(&battery_psy->dev,
-				&dev_attr_thermal_primary_charge_control_limit_max);
+		device_remove_file(&battery_psy->dev,
+					&dev_attr_thermal_primary_charge_control_limit_max);
+	}
 
-	device_remove_file(&battery_psy->dev,
-				&dev_attr_thermal_secondary_charge_control_limit);
+	if (batt_host->num_thermal_secondary_levels > 0) {
+		device_remove_file(&battery_psy->dev,
+					&dev_attr_thermal_secondary_charge_control_limit);
 
-	device_remove_file(&battery_psy->dev,
-				&dev_attr_thermal_secondary_charge_control_limit_max);
+		device_remove_file(&battery_psy->dev,
+					&dev_attr_thermal_secondary_charge_control_limit_max);
+	}
 
-	thermal_cooling_device_unregister(batt_host->primary_tcd);
-	thermal_cooling_device_unregister(batt_host->secondary_tcd);
-	mmi_info(this_root_chip, "thermal_charge_control_init is initialized\n");
+	if (!IS_ERR_OR_NULL(batt_host->primary_tcd)) {
+		thermal_cooling_device_unregister(batt_host->primary_tcd);
+		batt_host->primary_tcd = NULL;
+	}
+
+	if (!IS_ERR_OR_NULL(batt_host->secondary_tcd)) {
+		thermal_cooling_device_unregister(batt_host->secondary_tcd);
+		batt_host->secondary_tcd = NULL;
+	}
+
+	mmi_info(this_root_chip, "thermal_charge_control_deinit finished\n");
 }
 
 void battery_supply_init(struct battery_host *batt_host)
@@ -1130,91 +1146,84 @@ static int battery_host_parse_dt(struct mmi_glink_chip *chip, struct battery_hos
 
 	rc = of_property_count_elems_of_size(node, "mmi,thermal-primary-mitigation",
 							sizeof(u32));
-	if (rc <= 0) {
-		return 0;
-	}
+	if (rc > 0) {
+		len = rc;
+		batt_host->thermal_primary_levels = devm_kcalloc(batt_host->dev, len + 1,
+						sizeof(*batt_host->thermal_primary_levels),
+						GFP_KERNEL);
+		if (!batt_host->thermal_primary_levels)
+			return -ENOMEM;
 
-	len = rc;
-	prev = batt_host->max_fcc_ua;
-
-	for (i = 0; i < len; i++) {
-		rc = of_property_read_u32_index(node,
-					"mmi,thermal-primary-mitigation",
-					i, &val);
+		rc = of_property_read_u32_array(node, "mmi,thermal-primary-mitigation",
+							&batt_host->thermal_primary_levels[1], len);
 		if (rc < 0) {
-			pr_err("failed to get thermal-primary-mitigation[%d], ret=%d\n", i, rc);
-			return rc;
+			pr_err("Error in reading mmi,thermal-primary-mitigation, rc=%d\n", rc);
+			devm_kfree(batt_host->dev, batt_host->thermal_primary_levels);
+			batt_host->thermal_primary_levels = NULL;
+			goto parse_secondary;
 		}
-		pr_info("thermal-primary-mitigation[%d], val=%d, prev=%d\n", i, val, prev);
-		if (val > prev) {
-			pr_err("Thermal primary levels should be in descending order\n");
-			batt_host->num_thermal_primary_levels = -EINVAL;
-			return 0;
+
+		prev = batt_host->max_fcc_ua;
+		for (i = 1; i <= len; i++) {
+			val = batt_host->thermal_primary_levels[i];
+			pr_info("thermal-primary-mitigation[%d], val=%d, prev=%d\n", i - 1, val, prev);
+			if (val > prev) {
+				pr_err("Thermal primary levels should be in descending order\n");
+				batt_host->num_thermal_primary_levels = -EINVAL;
+				devm_kfree(batt_host->dev, batt_host->thermal_primary_levels);
+				batt_host->thermal_primary_levels = NULL;
+				goto parse_secondary;
+			}
+			prev = val;
 		}
-		prev = val;
+
+		batt_host->num_thermal_primary_levels = len;
+		batt_host->thermal_primary_fcc_ua = batt_host->max_fcc_ua;
+		batt_host->thermal_primary_levels[0] = batt_host->thermal_primary_levels[1];
+
+		pr_info("Parse mmi,thermal-primary-mitigation successfully, num_primary_levels %d\n", batt_host->num_thermal_primary_levels);
 	}
 
-	batt_host->thermal_primary_levels = devm_kcalloc(batt_host->dev, len + 1,
-					sizeof(*batt_host->thermal_primary_levels),
-					GFP_KERNEL);
-	if (!batt_host->thermal_primary_levels)
-		return -ENOMEM;
-
-	rc = of_property_read_u32_array(node, "mmi,thermal-primary-mitigation",
-						&batt_host->thermal_primary_levels[1], len);
-	if (rc < 0) {
-		pr_err("Error in reading mmi,thermal-primary-mitigation, rc=%d\n", rc);
-		return rc;
-	}
-	batt_host->num_thermal_primary_levels = len;
-	batt_host->thermal_primary_fcc_ua = batt_host->max_fcc_ua;
-	batt_host->thermal_primary_levels[0] = batt_host->thermal_primary_levels[1];
-
-	pr_info("Parse mmi,thermal-primary-mitigation successfully, num_primary_levels %d\n", batt_host->num_thermal_primary_levels);
-
+parse_secondary:
 	rc = of_property_count_elems_of_size(node, "mmi,thermal-secondary-mitigation",
 							sizeof(u32));
-	if (rc <= 0) {
-		return 0;
-	}
+	if (rc > 0) {
+		len = rc;
+		batt_host->thermal_secondary_levels = devm_kcalloc(batt_host->dev, len + 1,
+						sizeof(*batt_host->thermal_secondary_levels),
+						GFP_KERNEL);
+		if (!batt_host->thermal_secondary_levels)
+			return -ENOMEM;
 
-	len = rc;
-	prev = batt_host->max_fcc_ua;
-
-	for (i = 0; i < len; i++) {
-		rc = of_property_read_u32_index(node,
-					"mmi,thermal-secondary-mitigation",
-					i, &val);
+		rc = of_property_read_u32_array(node, "mmi,thermal-secondary-mitigation",
+							&batt_host->thermal_secondary_levels[1], len);
 		if (rc < 0) {
-			pr_err("failed to get thermal-secondary-mitigation[%d], ret=%d\n", i, rc);
-			return rc;
-		}
-		pr_info("thermal-secondary-mitigation[%d], val=%d, prev=%d\n", i, val, prev);
-		if (val > prev) {
-			pr_err("Thermal secondary levels should be in descending order\n");
-			batt_host->num_thermal_secondary_levels = -EINVAL;
+			pr_err("Error in reading mmi,thermal-secondary-mitigation, rc=%d\n", rc);
+			devm_kfree(batt_host->dev, batt_host->thermal_secondary_levels);
+			batt_host->thermal_secondary_levels = NULL;
 			return 0;
 		}
-		prev = val;
+
+		prev = batt_host->max_fcc_ua;
+		for (i = 1; i <= len; i++) {
+			val = batt_host->thermal_secondary_levels[i];
+			pr_info("thermal-secondary-mitigation[%d], val=%d, prev=%d\n", i - 1, val, prev);
+			if (val > prev) {
+				pr_err("Thermal secondary levels should be in descending order\n");
+				batt_host->num_thermal_secondary_levels = -EINVAL;
+				devm_kfree(batt_host->dev, batt_host->thermal_secondary_levels);
+				batt_host->thermal_secondary_levels = NULL;
+				return 0;
+			}
+			prev = val;
+		}
+
+		batt_host->num_thermal_secondary_levels = len;
+		batt_host->thermal_secondary_fcc_ua = batt_host->max_fcc_ua;
+		batt_host->thermal_secondary_levels[0] = batt_host->thermal_secondary_levels[1];
+
+		pr_info("Parse mmi,thermal-secondary-mitigation successfully, num_secondary_levels %d\n", batt_host->num_thermal_secondary_levels);
 	}
-
-	batt_host->thermal_secondary_levels = devm_kcalloc(batt_host->dev, len + 1,
-					sizeof(*batt_host->thermal_secondary_levels),
-					GFP_KERNEL);
-	if (!batt_host->thermal_secondary_levels)
-		return -ENOMEM;
-
-	rc = of_property_read_u32_array(node, "mmi,thermal-secondary-mitigation",
-						&batt_host->thermal_secondary_levels[1], len);
-	if (rc < 0) {
-		pr_err("Error in reading mmi,thermal-secondary-mitigation, rc=%d\n", rc);
-		return rc;
-	}
-	batt_host->num_thermal_secondary_levels = len;
-	batt_host->thermal_secondary_fcc_ua = batt_host->max_fcc_ua;
-	batt_host->thermal_secondary_levels[0] = batt_host->thermal_secondary_levels[1];
-
-	pr_info("Parse mmi,thermal-secondary-mitigation successfully, num_secondary_levels %d\n", batt_host->num_thermal_secondary_levels);
 	return 0;
 }
 

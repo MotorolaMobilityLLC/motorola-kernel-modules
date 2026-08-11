@@ -25,9 +25,27 @@ static struct wireless_glink_dev *this_chip = NULL;
 
 static void wireless_psy_init(struct wireless_glink_dev *chip);
 
+static int wireless_get_cur_thermal_level(struct wireless_glink_dev *wls_chip, int *val)
+{
+	union power_supply_propval prop;
+	int ret;
+	if (!wls_chip || !wls_chip->wls_dev_psy) {
+		mmi_err(this_root_chip, "No wireless supply found\n");
+		return -ENODEV;
+	}
+
+	ret = power_supply_get_property(wls_chip->wls_dev_psy,
+		POWER_SUPPLY_PROP_CHARGE_CONTROL_LIMIT, &prop);
+	if (!ret)
+		*val = prop.intval;
+
+	return ret;
+}
+
  static int wireless_notify_handler(struct notifier_block *nb, unsigned long event, void *data)
 {
 	int rc = -1;
+	int thermal_level = 0;
 	struct wls_dump wls_info;
 	struct wireless_glink_dev *wls_chip =
 			container_of(nb, struct wireless_glink_dev, wls_nb);
@@ -58,13 +76,15 @@ static void wireless_psy_init(struct wireless_glink_dev *chip);
 			pr_err("hall not enabled rc=%d\n", rc);
 		}
 
-	if (wls_info.wls_mc_st != wls_chip->mc_status) {
-		mmi_err(this_root_chip, "qti_glink: Update new mc_status %d", wls_chip->mc_status);
-		qti_charger_set_property(OEM_PROP_WLS_MC_EN,
+		if (wls_info.wls_mc_st != wls_chip->mc_status) {
+			mmi_err(this_root_chip, "qti_glink: Update new mc_status %d", wls_chip->mc_status);
+			qti_charger_set_property(OEM_PROP_WLS_MC_EN,
 					&wls_chip->mc_status,
 					sizeof(wls_chip->mc_status));
-	}
+		}
 #endif
+
+		wireless_get_cur_thermal_level(wls_chip, &thermal_level);
 		mmi_info(this_root_chip, "Wireless dump info -1: CHIP_ID: 0x%04x, MTP_FW_VER: 0x%04x, IRQ STATUS: 0x%04x, "
 			"SYS_MODE:  RX/TX %d, OP_MODE:  BPP/EPP 0x%x, RX_FOP: %dkHz, RX_VOUT: %dmV, "
 			"RX_VRECT: %dmV, RX_IRECT: %dmV, RX_NEG_POWER: %dw ",
@@ -96,7 +116,7 @@ static void wireless_psy_init(struct wireless_glink_dev *chip);
 			wls_info.tx_ept);
 
 		mmi_info(this_root_chip, "Wireless dump info -3: rx_ept: %d, rx_ce: %d, "
-			"rx_rp: %d, rx_dietemp: %d, USB_OTG: %d, WLS_BOOST: %d, WLS_ICL_MA: %dmA, WLS_ICL_THERM_MA: %dmA, "
+			"rx_rp: %d, rx_dietemp: %d, USB_OTG: %d, WLS_BOOST: %d, WLS_THERMAL_LEVEL %d, WLS_ICL_MA: %dmA, WLS_ICL_THERM_MA: %dmA, "
 			"mc_st: %d, vdd5v_st: %d mpp_support: %d mpp_cali_stage: %d",
 			wls_info.rx_ept,
 			wls_info.rx_ce,
@@ -104,6 +124,7 @@ static void wireless_psy_init(struct wireless_glink_dev *chip);
 			wls_info.rx_dietemp,
 			wls_info.usb_otg,
 			wls_info.wls_boost,
+			thermal_level,
 			wls_info.wls_icl_ma,
 			wls_info.wls_icl_therm_ma,
 			wls_info.wls_mc_st,
