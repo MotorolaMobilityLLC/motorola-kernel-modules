@@ -64,12 +64,6 @@ static struct pool_property props_data[] = {
         .order = 0,
         .nr_pages = NR_PAGES0,
         .wm = {NR_PAGES0 * 8 / 10, NR_PAGES0 * 6 / 10},
-    },
-    //Rarely request order 1.
-    {
-        .order = 1,
-        .nr_pages = NR_PAGES1,
-        .wm = {NR_PAGES1 * 8 / 10, NR_PAGES1 * 6 / 10},
     }
 };
 #define NUM_POOLS ARRAY_SIZE(props_data)
@@ -83,14 +77,8 @@ static int pools_size = 0;
 static struct pool_supplier supplier;
 static bool sysctl_uimem_enable = false;
 static int* sysctl_uimem_stats =  NULL;  //[NUM_POOLS * POOL_NR_MIGRATE_TYPES];
-//static unsigned sysctl_uimem_uxtype = UX_TYPE_ANIMATOR | UX_TYPE_TOPAPP
-//                    | UX_TYPE_TOPUI | UX_TYPE_LAUNCHER | UX_TYPE_INHERIT_BINDER
-//                    | UX_TYPE_SF | UX_TYPE_LOW_LATENCY_BINDER
-//                    | UX_TYPE_SYSUI;
-static unsigned sysctl_uimem_uxtype = UX_TYPE_ANIMATOR
-                    | UX_TYPE_LAUNCHER | UX_TYPE_INHERIT_BINDER
-                    | UX_TYPE_SF | UX_TYPE_LOW_LATENCY_BINDER
-                    | UX_TYPE_SYSUI;
+static unsigned sysctl_uimem_uxtype = UX_TYPE_TOPAPP
+                    | UX_TYPE_TOPUI | UX_TYPE_SYSUI;
 static DEFINE_MUTEX(ctl_mutex);
 
 static void trace_pools_status(const char *fmt, ...)
@@ -115,7 +103,11 @@ static inline bool is_labeled_task(struct task_struct* t)
     //return (rt_task(t) || (type & 0x21678));
     trace_pools_status("%s: uxtype 0x%X, hit 0x%X", __func__, type,
             type & sysctl_uimem_uxtype);
-    return ((t->pid != supplier.supplier_task->pid)
+
+    if (IS_ERR_OR_NULL(supplier.supplier_task))
+        return false;
+
+    return ((t != supplier.supplier_task)
             && (rt_task(t) || (type & sysctl_uimem_uxtype)));
 }
 #else
@@ -134,10 +126,19 @@ static int uimem_find_index_by_order(unsigned order)
     return -1;
 }
 
+static inline int uimem_migratetype_to_pool(int mt)
+{
+    if (mt == MIGRATE_MOVABLE)
+        return POOL_MIGRATE_MOVABLE;
+    return POOL_MIGRATE_UNMOVABLE;
+}
+
 static void uimem_wakeup_supplier_thread(void)
 {
-    supplier.signal = true;
-    wake_up_interruptible(&supplier.waitq);
+    if (!READ_ONCE(supplier.signal)) {
+        WRITE_ONCE(supplier.signal, true);
+        wake_up_interruptible(&supplier.waitq);
+    }
 }
 
 static inline void uimem_fill_pool_ifneeded(struct pool_struct* pool, unsigned mt)
@@ -147,10 +148,12 @@ static inline void uimem_fill_pool_ifneeded(struct pool_struct* pool, unsigned m
     }
 }
 
-static int check_system_watermark(void)
-{
-    return 0;
-}
+/*
+ * We do not manually check system watermarks. The buddy allocator handles
+ * this perfectly when __GFP_DIRECT_RECLAIM is disabled and __GFP_KSWAPD_RECLAIM
+ * is kept enabled. It will automatically wake up kswapd and return NULL if
+ * memory is too low.
+ */
 
 static int uimem_page_pool_add(int index, unsigned mt, struct page * page)
 {
@@ -206,23 +209,36 @@ static int uimem_fill_pools(void)
     struct page * page = NULL;
     struct pool_struct * pool;
 
-    //FIXME: Should be check system water mark, wakeup kswapd.
-    // Update wm_high by wm
-retry:
-    check_system_watermark();
+    if (unlikely(kthread_should_stop()))
+        return count;
 
     for (i = 0; i < pools_size; i++) {
         pool = pools[i];
 
         for (j = 0; j < POOL_NR_MIGRATE_TYPES; j++) {
-            while (pool->buoy[j] < pool->wm_high[j]) {
+            while (READ_ONCE(pool->buoy[j]) < pool->wm_high[j]) {
+                if (unlikely(kthread_should_stop()))
+                    return count;
+
                 page = alloc_pages(pool->gfp_mask, pool->order);
 
                 if (!page) {
                     trace_pools_status("%s: index %d, mt %d",
                         __func__, i, j);
-                    usleep_range(1000, 2000);
-                    goto retry;
+                    /*
+                     * The buddy allocator returned NULL because __GFP_DIRECT_RECLAIM
+                     * is disabled. However, since __GFP_KSWAPD_RECLAIM is still set
+                     * in pool->gfp_mask, the allocator has ALREADY precisely checked
+                     * the zone watermarks and AUTOMATICALLY woken up kswapd for us.
+                     *
+                     * We treat this NULL return as an accurate "low memory" signal.
+                     * Using 4000~8000us (exactly 1~2 jiffies in Android HZ=250) allows
+                     * timer coalescing with the system tick, providing enough time for
+                     * kswapd to free a batch of pages while waking up fast enough to
+                     * snatch them before other processes do.
+                     */
+                    usleep_range(4000, 8000);
+                    continue;
                 }
                 uimem_page_pool_add(i, j, page);
                 count++;
@@ -238,7 +254,7 @@ static int uimem_supplier_thread(void * data)
     int ret = 0;
 
     while (!kthread_should_stop()) {
-        ret = wait_event_interruptible(supplier.waitq, supplier.signal
+        ret = wait_event_interruptible(supplier.waitq, READ_ONCE(supplier.signal)
                     || kthread_should_stop());
 
         if (kthread_should_stop())
@@ -247,9 +263,13 @@ static int uimem_supplier_thread(void * data)
         if (ret < 0)
             continue;
 
-        supplier.signal = false;
+        WRITE_ONCE(supplier.signal, false);
 
         uimem_fill_pools();
+
+        if (task_nice(supplier.supplier_task) < 0) {
+            set_user_nice(supplier.supplier_task, 0);
+        }
     }
 
     return ret;
@@ -276,7 +296,7 @@ static int uimem_pools_create(void)
     int i = 0, j = 0;
     int ret = 0;
 
-    pools = kmalloc_array(pools_size, sizeof(*pools), GFP_KERNEL);
+    pools = kcalloc(pools_size, sizeof(*pools), GFP_KERNEL);
     if (!pools) {
         pr_err("No memory to create pools");
         ret = -ENOMEM;
@@ -300,17 +320,16 @@ static int uimem_pools_create(void)
 
         spin_lock_init(&pools[i]->lock);
         pools[i]->gfp_mask = (GFP_HIGHUSER | __GFP_ZERO | __GFP_NOWARN
-                             | __GFP_NORETRY) & ~__GFP_RECLAIM;
+                             | __GFP_NORETRY) & ~__GFP_DIRECT_RECLAIM;
         pools[i]->order = props[i].order;
     }
 
-    sysctl_uimem_stats = kmalloc_array(pools_size * POOL_NR_MIGRATE_TYPES,
+    sysctl_uimem_stats = kcalloc(pools_size * POOL_NR_MIGRATE_TYPES,
                             sizeof(int), GFP_KERNEL);
     if (!sysctl_uimem_stats) {
         pr_err("No memory for proc ctl\n");
         goto error;
     }
-    memset(sysctl_uimem_stats, 0, pools_size * POOL_NR_MIGRATE_TYPES);
 
     ret = uimem_supplier_create();
     if (unlikely(ret < 0)) {
@@ -331,6 +350,7 @@ error:
         pools[i] = NULL;
     }
     kfree(pools);
+    pools = NULL;
 
     return -ENOMEM;
 }
@@ -340,110 +360,44 @@ static void uimem_pools_destory(void)
     int i = 0, j = 0;
     unsigned long flags;
     struct page *page, *tmp;
+    struct list_head free_list;
 
     kthread_stop(supplier.supplier_task);
+    supplier.supplier_task = NULL;
 
     for (i = 0; i < pools_size; i++) {
+        INIT_LIST_HEAD(&free_list);
+
         spin_lock_irqsave(&pools[i]->lock, flags);
         for (j = 0; j < POOL_NR_MIGRATE_TYPES; j++) {
-            list_for_each_entry_safe(page, tmp, &pools[i]->page_list[j], lru) {
-                list_del(&page->lru);
-                __free_pages(page, pools[i]->order);
-            }
+            list_splice_init(&pools[i]->page_list[j], &free_list);
         }
         spin_unlock_irqrestore(&pools[i]->lock, flags);
+
+        list_for_each_entry_safe(page, tmp, &free_list, lru) {
+            list_del(&page->lru);
+            mod_node_page_state(page_pgdat(page), NR_KERNEL_MISC_RECLAIMABLE,
+                    -(1 << pools[i]->order));
+            __free_pages(page, pools[i]->order);
+        }
 
         if (pools[i])
             kfree(pools[i]);
         pools[i] = NULL;
     }
     kfree(pools);
-}
+    pools = NULL;
 
-#define COLWIDTH 4
-static int uimem_init_pools_from_dt(void)
-{
-    struct device_node *np;
-    int i = 0, j = 0, count;
-    int ret = 0;
-    u32* cells;
-
-    np = of_find_compatible_node(NULL, NULL, "moto,uimem");
-    if (!np) {
-        pr_err("Failed to find device node\n");
-        return -ENODEV;
-    }
-
-    ret = of_property_read_u32(np, "labeled-thread-mask", &j);
-    if (!ret) {
-        pr_info("update mask: 0x%x\n", j);
-        sysctl_uimem_uxtype = j;
-    }
-    ret = 0;
-
-    count = of_property_count_u32_elems(np, "moto,uimem_prop");
-    if (count <= 0) {
-        pr_err("Invalid element number\n");
-        ret = -ENODEV;
-        goto err;
-    }
-    if (count % COLWIDTH != 0) {
-        pr_err("An unexpected length: %d\n", count);
-        ret = -ENODEV;
-        goto err;
-    }
-
-    cells = kmalloc_array(count, sizeof(u32), GFP_KERNEL);
-    if (!cells) {
-        pr_err("No memory for parse dt");
-        ret = -ENOMEM;
-        goto err;
-    }
-
-    ret = of_property_read_u32_array(np, "moto,uimem_prop", cells, count);
-    if (ret) {
-        pr_err("Error reading moto,uimem_prop: %d\n", ret);
-        goto out;
-    }
-
-    pools_size = count / COLWIDTH;
-    props = kmalloc_array(pools_size, sizeof(struct pool_property), GFP_KERNEL);
-    if (!props) {
-        pr_err("No memory for property\n");
-        ret = -ENOMEM;
-        goto out;
-    }
-
-    for (i = 0; i < pools_size; i++) {
-        props[i].order = cells[i * COLWIDTH];
-        props[i].nr_pages = cells[i * COLWIDTH + 1] >> PAGE_SHIFT;
-        props[i].wm[0] = props[i].nr_pages
-                            * cells[i * COLWIDTH + 2] / 100;
-        props[i].wm[1] = props[i].nr_pages
-                            * cells[i * COLWIDTH + 3] / 100;
-        pr_info("order %d, pages %d, wm1 %d, wm2 %d",
-                    props[i].order, props[i].nr_pages,
-                    props[i].wm[0],
-                    props[i].wm[1]);
-    }
-
-out:
-   kfree(cells);
-
-err:
-    of_node_put(np);
-    return ret;
+    kfree(sysctl_uimem_stats);
+    sysctl_uimem_stats = NULL;
 }
 
 static int uimem_init_page_pool(void)
 {
     int  ret = 0;
 
-    ret = uimem_init_pools_from_dt();
-    if (ret < 0) {
-        pools_size = NUM_POOLS;
-        props = props_data;
-    }
+    pools_size = NUM_POOLS;
+    props = props_data;
 
     ret = uimem_pools_create();
     if (ret < 0) {
@@ -475,7 +429,7 @@ static void uimem_alloc_from_pool(void* data, gfp_t gfp_mask, int order, int all
     }
 
     /* NOTE: The page is from alloc_pages */
-    p = uimem_page_pool_remove(index, migratetype);
+    p = uimem_page_pool_remove(index, uimem_migratetype_to_pool(migratetype));
     if (p && order && (gfp_mask & __GFP_COMP)) {
         prep_compound_page(p, order);
     }
@@ -484,36 +438,40 @@ out:
     *page = p;
 }
 
-static void si_meminfo_adjust_hook(void* data, unsigned long *total, unsigned long *free)
+/* Don't skip, pages will merge to buddy, notify uimem_supplier to work*/
+static void uimem_free_page_available(void* data, struct page *page, struct zone *zone, int order,
+	int migratetype, int fflags, bool *bypass)
 {
-    struct pool_struct* pool;
-    unsigned long flags;
-    unsigned long size = 0;
-    int i, j;
+    int i = 0;
+    unsigned long mark = zone->_watermark[WMARK_LOW];
+    long free_pages = zone_page_state(zone, NR_FREE_PAGES);
+
+    free_pages -= zone->nr_reserved_highatomic;
 
     if (unlikely(!sysctl_uimem_enable))
         return;
 
-    for (i = 0; i < pools_size; i++) {
-        pool = pools[i];
-        spin_lock_irqsave(&pool->lock, flags);
-        for (j = 0; j < POOL_NR_MIGRATE_TYPES; j++) {
-            size += pool->buoy[j] << pool->order;
+    if (current_is_kswapd() && migratetype <= MIGRATE_MOVABLE
+         && (zone_idx(zone) == ZONE_NORMAL)) {
+        if (!IS_ERR_OR_NULL(supplier.supplier_task) && (free_pages > mark)) {
+            if (task_nice(supplier.supplier_task) > -10) {
+                set_user_nice(supplier.supplier_task, -10);
+            }
         }
-        spin_unlock_irqrestore(&pool->lock, flags);
+        for (i = 0; i < pools_size; i++) {
+            uimem_fill_pool_ifneeded(pools[i], uimem_migratetype_to_pool(migratetype));
+        }
     }
-    //*free += size;
 }
 
 static int uimem_register_vendor_hook(void)
 {
     int rc = 0;
-    //register_trace_android_vh_alloc_pages_reclaim_bypass(uimem_alloc_from_pool, NULL);
     REGISTER_ANDROID_VH_ALIAS_HOOK(alloc_pages_reclaim_bypass, uimem_alloc_from_pool);
-    REGISTER_ANDROID_VH_HOOK(si_meminfo_adjust);
+    REGISTER_ANDROID_VH_ALIAS_HOOK(free_one_page_bypass, uimem_free_page_available);
     return 0;
 
-ERROR_OUT(si_meminfo_adjust):
+ERROR_OUT(free_one_page_bypass):
     UNREGISTER_ANDROID_VH_ALIAS_HOOK(alloc_pages_reclaim_bypass, uimem_alloc_from_pool);
 ERROR_OUT(alloc_pages_reclaim_bypass):
     return rc;
@@ -521,8 +479,7 @@ ERROR_OUT(alloc_pages_reclaim_bypass):
 
 static void uimem_unregister_vendor_hook(void)
 {
-    //unregister_trace_android_vh_alloc_pages_reclaim_bypass(uimem_alloc_from_pool, NULL);
-    UNREGISTER_ANDROID_VH_HOOK(si_meminfo_adjust);
+    UNREGISTER_ANDROID_VH_ALIAS_HOOK(free_one_page_bypass, uimem_free_page_available);
     UNREGISTER_ANDROID_VH_ALIAS_HOOK(alloc_pages_reclaim_bypass, uimem_alloc_from_pool);
 }
 
@@ -543,10 +500,9 @@ static struct ctl_table uimem_ctl[] = {
 	},
 };
 
+static struct ctl_table_header *ctl_hdr = NULL;
 static void uimem_register_ctl(void)
 {
-	struct ctl_table_header *ctl_hdr;
-
     uimem_ctl[0].data = sysctl_uimem_stats;
     uimem_ctl[0].maxlen = sizeof(int) * pools_size * POOL_NR_MIGRATE_TYPES;
     ctl_hdr = register_sysctl("uimem", uimem_ctl);
@@ -565,6 +521,7 @@ static int __init uimem_init(void)
 
     ret = uimem_register_vendor_hook();
     if (ret) {
+        uimem_pools_destory();
         return ret;
     }
 
@@ -577,6 +534,7 @@ static void __exit uimem_exit(void)
 {
     sysctl_uimem_enable = false;
 
+    unregister_sysctl_table(ctl_hdr);
     uimem_unregister_vendor_hook();
     uimem_pools_destory();
 }
