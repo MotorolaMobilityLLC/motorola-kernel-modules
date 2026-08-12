@@ -221,7 +221,7 @@ static int zram_decomp_page(struct zram *zram, struct page **src_page,
 	u32 index, prio;
 	u8 *src, *dst, *addr;
 
-	src = kmap_atomic(src_page[page_idx]);
+	src = kmap_local_page(src_page[page_idx]);
 	zhdr = (struct zram_wb_header *)(src + offset);
 	index = zhdr->index;
 	if (zhdr->size != size) {
@@ -229,23 +229,23 @@ static int zram_decomp_page(struct zram *zram, struct page **src_page,
 			__func__, size, zhdr->size, src, offset);
 		print_hex_dump_pages(src_page, page_idx);
 		zram_error_count_store(zram, ERR_TYPE2);
-		kunmap_atomic(src);
+		kunmap_local(src);
 		return -EINVAL;
 	}
-	kunmap_atomic(src);
+	kunmap_local(src);
 
 	if (size == PAGE_SIZE) {
-		dst = kmap_atomic(dst_page);
+		dst = kmap_local_page(dst_page);
 		copy_to_buf(src_page, dst, page_idx, offset + header_sz, size);
-		kunmap_atomic(dst);
+		kunmap_local(dst);
 		return 0;
 	}
 
 	prio = zram_get_priority(zram, index);
 	zstrm = zcomp_stream_get(zram->comps[prio]);
 
-	src = kmap_atomic(src_page[page_idx]);
-	dst = kmap_atomic(dst_page);
+	src = kmap_local_page(src_page[page_idx]);
+	dst = kmap_local_page(dst_page);
 
 	if (offset + header_sz + size > PAGE_SIZE) {
 		addr = zstrm->tmpbuf;
@@ -254,8 +254,8 @@ static int zram_decomp_page(struct zram *zram, struct page **src_page,
 		addr = src + offset + header_sz;
 	}
 	ret = zcomp_decompress(zram->comps[prio], zstrm, addr, size, dst);
-	kunmap_atomic(dst);
-	kunmap_atomic(src);
+	kunmap_local(dst);
+	kunmap_local(src);
 	zcomp_stream_put(zstrm);
 
 	if (unlikely(ret)) {
