@@ -585,6 +585,7 @@ static void mmi_update_charger_event(struct mmi_glink_chip *chip)
 		mmi_changed = true;
 		chip->real_charger_type = real_charger_type;
 		mmi_notify_charger_event(chip, NOTIFY_EVENT_TYPE_CHG_REAL_TYPE);
+		mmi_chrg_type_thermal_update();
 		mmi_info(chip, "charger real type is %d\n", real_charger_type);
 	}
 

@@ -61,9 +61,11 @@ struct battery_host {
 	int num_thermal_secondary_levels;
 	struct thermal_cooling_device *secondary_tcd;
 
+	struct thermal_zone_device *chrg_type_tz;
 };
 
 void battery_supply_init(struct battery_host *batt_host);
 void battery_supply_deinit(struct battery_host *batt_host);
 void battery_glink_host_deinit(void);
+void mmi_chrg_type_thermal_update(void);
 #endif

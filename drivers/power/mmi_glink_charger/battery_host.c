@@ -872,6 +872,41 @@ static const struct thermal_cooling_device_ops secondary_charge_ops = {
     .set_cur_state = secondary_set_cur_charge_cntl_limit,
 };
 
+static struct thermal_zone_device *mmi_chrg_type_tz_register(const char *type,
+							void *devdata, struct thermal_zone_device_ops *ops)
+{
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6,11,0)
+    return thermal_zone_device_register_with_trips(type, NULL, 0,
+                    devdata, ops, NULL,
+                    0, 0);
+#elif LINUX_VERSION_CODE >= KERNEL_VERSION(6,6,30)
+    return thermal_zone_device_register_with_trips(type, NULL, 0, 0,
+                    devdata, ops, NULL,
+                    0, 0);
+#else
+    return thermal_zone_device_register(type, 0, 0, devdata, ops, NULL, 0, 0);
+#endif
+}
+
+static int mmi_chrg_type_get_temp(struct thermal_zone_device *tz, int *temp)
+{
+	if (!this_root_chip)
+		return -EINVAL;
+
+	*temp = this_root_chip->real_charger_type;
+	return 0;
+}
+
+static struct thermal_zone_device_ops mmi_chrg_type_ops = {
+	.get_temp = mmi_chrg_type_get_temp,
+};
+
+void mmi_chrg_type_thermal_update(void)
+{
+	if (this_batt_host && this_batt_host->chrg_type_tz)
+		thermal_zone_device_update(this_batt_host->chrg_type_tz, THERMAL_EVENT_UNSPECIFIED);
+}
+
 static void thermal_charge_control_init(struct battery_host *batt_host)
 {
 	struct power_supply		*battery_psy;
@@ -886,6 +921,14 @@ static void thermal_charge_control_init(struct battery_host *batt_host)
 	if (!battery_psy) {
 		pr_err("No battery power supply found\n");
 		return;
+	}
+
+	batt_host->chrg_type_tz = mmi_chrg_type_tz_register("chrg_type", batt_host, &mmi_chrg_type_ops);
+	if (IS_ERR(batt_host->chrg_type_tz)) {
+		pr_err("Failed to register chrg_type thermal zone, rc=%ld\n", PTR_ERR(batt_host->chrg_type_tz));
+		batt_host->chrg_type_tz = NULL;
+	} else {
+		mmi_info(this_root_chip, "Registered chrg_type thermal zone successfully\n");
 	}
 
 	if (batt_host->num_thermal_primary_levels > 0) {
@@ -938,6 +981,11 @@ static void thermal_charge_control_deinit(struct battery_host *batt_host)
 	if (!batt_host) {
 		pr_err("QTI: chip not valid\n");
 		return;
+	}
+
+	if (batt_host->chrg_type_tz) {
+		thermal_zone_device_unregister(batt_host->chrg_type_tz);
+		batt_host->chrg_type_tz = NULL;
 	}
 
 	battery_psy = power_supply_get_by_name("battery");
