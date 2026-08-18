@@ -430,8 +430,20 @@ static void uimem_alloc_from_pool(void* data, gfp_t gfp_mask, int order, int all
 
     /* NOTE: The page is from alloc_pages */
     p = uimem_page_pool_remove(index, uimem_migratetype_to_pool(migratetype));
-    if (p && order && (gfp_mask & __GFP_COMP)) {
-        prep_compound_page(p, order);
+    if (p) {
+        if (order && (gfp_mask & __GFP_COMP)) {
+            prep_compound_page(p, order);
+        }
+
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 18, 0)
+        /*
+         * Reset the page count to 0 (freeze the page).
+         * This aligns the returned page with the expectations of __alloc_frozen_pages_noprof().
+         * If the caller expects a standard refcounted page (e.g. from __alloc_pages_noprof),
+         * the allocator will automatically call set_page_refcounted() to restore it to 1.
+         */
+        set_page_count(p, 0);
+#endif
     }
 
 out:
