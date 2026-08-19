@@ -396,8 +396,8 @@ defined(CONFIG_TOUCHCLASS_MMI_FORCE_ENABLE_GESTURES)
 			;
 	}
 #ifdef CONFIG_TOUCHCLASS_MMI_FORCE_ENTER_STANDBY
-    /* hal call this function twice to set the single/double tap, so we handle the gesture after double tap event */
-    if (value > 0x21) {
+    /* we handle the gesture single tap event since double tap is disabled*/
+    if (value > 0x11) {
         if (touch_cdev->gesture_mode_type == 0x0) {
             TRY_TO_CALL(force_enter_standby_mode);
         } else {
