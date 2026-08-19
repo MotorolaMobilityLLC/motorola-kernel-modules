@@ -25,6 +25,8 @@ extern "C" {
 #include <linux/stddef.h>
 #include <linux/string.h>
 #include <linux/types.h>
+#include <linux/gpio/consumer.h>
+#include <linux/i2c.h>
 #else
 #include <stdbool.h>
 #include <stddef.h>
@@ -41,17 +43,23 @@ extern "C" {
  * @brief user's platform customized IO access structure
  */
 typedef struct {
-    void *bus;
-    uint8_t address;
-    void *htim;
-} io_vl53lb_t; /* redefine here your bus setting data structure (i2c/i3c, address, misc pointer, etc) */
+#ifdef __KERNEL__
+	struct i2c_client *client;
+	struct gpio_desc *gpio_sync;
+#else
+	void *bus;
+	uint8_t address;
+	void *htim;
+#endif
+} io_vl53lb_t; /* redefine here your bus setting data structure (i2c/i3c, address, misc pointer,
+		  etc) */
 
 /**
  * @brief user's platform customized configuration structure
  */
 typedef struct {
-    vl53lb_devdata_t data; /* this field must be kept as it is */
-    io_vl53lb_t iodata;    /* bus setting data (i2c/i3c, address, etc) */
+	vl53lb_devdata_t data; /* this field must be kept as it is */
+	io_vl53lb_t iodata;    /* bus setting data (i2c/i3c, address, etc) */
 } vl53lb_configuration_t;
 
 /** @} VL53LB_Platform_user_group */

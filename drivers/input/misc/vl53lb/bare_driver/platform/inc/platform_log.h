@@ -33,37 +33,36 @@ extern "C" {
 
 static inline void VL53LB_trace_print_module_function(const char *fmt, ...)
 {
-    va_list args;
-    char buf[256];
+	va_list args;
+	char buf[256];
 
-    va_start(args, fmt);
-    vscnprintf(buf, sizeof(buf), fmt, args);
-    va_end(args);
-
-    pr_debug(VL53LB_LOG_PREFIX "%s", buf);
+	va_start(args, fmt);
+	vscnprintf(buf, sizeof(buf), fmt, args);
+	va_end(args);
+	pr_debug(VL53LB_LOG_PREFIX "%s", buf);
 }
 
-#define _LOG_TRACE_PRINT(fmt, ...) \
-    VL53LB_trace_print_module_function(fmt, ##__VA_ARGS__)
+#define _LOG_TRACE_PRINT(fmt, ...) VL53LB_trace_print_module_function(fmt, ##__VA_ARGS__)
 
-#define _LOG_FUNCTION_START(fmt, ...) \
-    VL53LB_trace_print_module_function("<START> %s " fmt "\n", \
-                                       __func__, ##__VA_ARGS__)
+#define _LOG_FUNCTION_START(fmt, ...)                                                              \
+	VL53LB_trace_print_module_function("<START> %s " fmt "\n", __func__, ##__VA_ARGS__)
 
-#define _LOG_FUNCTION_END(status, ...) \
-    VL53LB_trace_print_module_function("<END> %s status %d\n", \
-                                       __func__, (int)(status), ##__VA_ARGS__)
+#define _LOG_FUNCTION_END(status, ...)                                                             \
+	VL53LB_trace_print_module_function("<END> %s status %d\n", __func__, (int)(status),        \
+					   ##__VA_ARGS__)
 
 #else
 
-#define _LOG_TRACE_PRINT(function, ...)
+#define _LOG_TRACE_PRINT(fmt, ...) ((void)(fmt))
+
 #ifdef STACK_USAGE_DISPLAY
 void UpdateStackBot(const char *func_name);
-#define _LOG_FUNCTION_START(fmt, ...) UpdateStackBot(__FUNCTION__)
+#define _LOG_FUNCTION_START(fmt, ...) ((void)(fmt), UpdateStackBot(__func__))
 #else
-#define _LOG_FUNCTION_START(fmt, ...)
+#define _LOG_FUNCTION_START(fmt, ...) ((void)(fmt))
 #endif
-#define _LOG_FUNCTION_END(status, ...)
+
+#define _LOG_FUNCTION_END(status, ...) ((void)(status))
 
 #endif
 

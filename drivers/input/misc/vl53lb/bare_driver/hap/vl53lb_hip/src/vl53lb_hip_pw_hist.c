@@ -103,9 +103,49 @@ int32_t vl53lb_hip_pw_hist_main(
 
 	pcfg = &(pdevice->cfg.hist_pipe_cfg);
 
+	if (((phist->channel.hist__no_of_bins < 8U) ||
+	     (phist->channel.hist__no_of_bins > (uint8_t)VL53LB_DEF__HIP_HIST_MAX_BINS))) {
+		status = vl53lb_hap_error_handler(
+			VL53LB_HIP_ALGO_PW_HIST_ID,
+			VL53LB_HIP_PW_HIST_FUNC_ID__MAIN,
+			(uint8_t)VL53LB_HIP_PW_HIST_ERROR_HIST_NO_OF_BINS_INVALID,
+			(uint8_t)6);
+		return status;
+	}
+
+	if ((pxtalk != NULL) &&
+		((pxtalk->channel.hist__no_of_bins < 8U) ||
+	    (pxtalk->channel.hist__no_of_bins > (uint8_t)VL53LB_DEF__HIP_HIST_MAX_BINS))) {
+		status = vl53lb_hap_error_handler(
+			VL53LB_HIP_ALGO_PW_HIST_ID,
+			VL53LB_HIP_PW_HIST_FUNC_ID__MAIN,
+			(uint8_t)VL53LB_HIP_PW_HIST_ERROR_XTALK_NO_OF_BINS_INVALID,
+			(uint8_t)7);
+		return status;
+	}
+
+	if (pcfg->pw_hist_search_start.offset <= pcfg->pw_hist_window_start.offset) {
+		status = vl53lb_hap_error_handler(
+			VL53LB_HIP_ALGO_PW_HIST_ID,
+			VL53LB_HIP_PW_HIST_FUNC_ID__MAIN,
+			(uint8_t)VL53LB_HIP_PW_HIST_ERROR_START_WINDOW_NOT_LT_SEARCH,
+			(uint8_t)8);
+		return status;
+	}
+
+	if (pcfg->pw_hist_search_end.offset >= pcfg->pw_hist_window_end.offset) {
+		status = vl53lb_hap_error_handler(
+			VL53LB_HIP_ALGO_PW_HIST_ID,
+			VL53LB_HIP_PW_HIST_FUNC_ID__MAIN,
+			(uint8_t)VL53LB_HIP_PW_HIST_ERROR_END_WINDOW_NOT_GT_SEARCH,
+			(uint8_t)9);
+		return status;
+	}
+
 	vl53lb_hip_pw_hist_init_input(
 		pcfg,
 		phist,
+		pxtalk,
 		palgo);
 
 	vl53lb_hip_pw_hist_init_window(
@@ -113,16 +153,12 @@ int32_t vl53lb_hip_pw_hist_main(
 		ptgt,
 		palgo);
 
-	if (pxtalk == NULL) {
-		palgo->ip.pw_hist_ctrl_xtalk_en = 0U;
-		VL53LB_HAP_LOGD("pxtalk is NULL, disabling xtalk correction");
-	}
-
 	vl53lb_hip_pw_hist_clear(
 		ptgt,
 		pwork);
 
-	if (ptgt->corr.peak_location >= (int32_t)VL53LB_DEF__HIP_HIST_MAX_BINS) {
+	if ((ptgt->corr.peak_location < 0) ||
+		(ptgt->corr.peak_location >= (int32_t)VL53LB_DEF__HIP_HIST_MAX_BINS)) {
 		VL53LB_HAP_LOGD(
 			"peak location invalid, skipping PW Hist algo");
 		return status;

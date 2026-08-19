@@ -90,6 +90,7 @@ struct vl53lb_range_config {
  * @adaptive_buf: Cached adaptive buffer for each distance mode.
  * @range_config: Cached range configuration currently applied to the device.
  * @thresholds: Cached detection threshold configuration.
+ * @raw_data: Cached range raw data.
  * @results: Cached results from the host algorithm processing.
  * @config_data: Buffer for encoding configuration data to be sent to the core driver.
  * @psample_ring: Optional pointer to a debug sample ring buffer for dumping raw data frames
@@ -109,11 +110,12 @@ struct VL53LB_Dev {
 	uint8_t adaptive_buf[3][VL53LB_DEF__HIP2_ADAPTIVE_BUFFER_SIZE];
 	struct vl53lb_range_config range_config;
 	vl53lb_threshold_config_t thresholds;
+	vl53lb_range_packet_t raw_data;
 	struct vl53lb_results_data results;
 	uint8_t config_data[VL53LB_EXPECTED_CONFIG_BUFFER_SIZE];
 	struct vl53lb_debug_sample_ring *psample_ring;
-#ifdef MOT_DRV_TOF
 	uint8_t is_print_raw_data;
+#ifdef MOT_DRV_TOF
 	uint64_t print_raw_data_count;
 #endif //MOT_DRV_TOF
 };
@@ -123,6 +125,21 @@ typedef int32_t VL53LB_Error;
 #define VL53LB_LS_ERROR_CONTINUITY_FAIL ((uint8_t)5U)
 #define VL53LB_ERROR_DROP_DATA ((uint8_t)200U)
 #define VL53LB_ERROR_RESTART_RANGE ((uint8_t)201U)
+
+/**
+ * @brief Extract the encoded low-level/core error code from a VL53LB error value.
+ *
+ * This helper returns the 8-bit low-level/core error code stored in bits 23:16
+ * of an error value encoded by @ref VL53LB_ERROR().
+ *
+ * @param err  Encoded VL53LB error value.
+ *
+ * @return 8-bit low-level/core error code.
+ */
+static inline uint8_t VL53LB_ErrorGetCoreCode(VL53LB_Error err)
+{
+	return (uint8_t)((((uint32_t)err) >> 16) & 0xFFU);
+}
 
 /**
  * @brief Initialize the VL53LB sensor and host algorithm structures.
@@ -261,6 +278,19 @@ VL53LB_Error VL53LB_ReadNVMCali(struct VL53LB_Dev *dev);
  *  - Core error wrapped by @ref core_err() on failure.
  */
 VL53LB_Error VL53LB_GetUID(struct VL53LB_Dev *dev, uint64_t *p_sensor_uid);
+
+/**
+ * @brief Get the sensor test program FMT version.
+ *
+ * @param dev            Pointer to device instance.
+ * @param p_test_version Pointer to a 32-bit variable that will receive
+ *                       the test version. Must not be NULL.
+ *
+ * @return
+ *  - VL53LB_ERR_NONE on success.
+ *  - Core error wrapped by @ref core_err() on failure.
+ */
+VL53LB_Error VL53LB_GetTestVersion(struct VL53LB_Dev *dev, uint32_t *p_test_version);
 
 /**
  * @brief  Perform crosstalk calibration for the VL53LB sensor.

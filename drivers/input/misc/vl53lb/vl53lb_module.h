@@ -61,6 +61,7 @@ enum vl53lb_suspend_power {
  * @dev_num:       Device number index used to build the misc device name.
  * @devname:       Misc device name buffer (e.g. "vl53lb0").
  * @sensor_uid:    Unique sensor ID read from the VL53LB NVM.
+ * @test_version:  Test program FMT version read from the VL53LB NVM.
  * @polling_time:  Polling period in ms; 0 means pure interrupt-driven mode.
  * @dwork:         Delayed work item for periodic data polling/processing.
  * @lock:          Mutex protecting shared driver state.
@@ -89,6 +90,7 @@ struct vl53lb_drvdata {
 	int dev_num;
 	char devname[8];
 	u64 sensor_uid;
+	u32 test_version;
 	u32 polling_time;
 	struct delayed_work dwork;
 	struct mutex lock;
@@ -103,7 +105,7 @@ struct vl53lb_drvdata {
 	u32 flush_todo;
 	u32 flush_count;
 	enum vl53lb_suspend_power suspend_power;
-	enum vl53lb_state sensor_state;
+	u32 sensor_state;
 	u8 debug;
 };
 

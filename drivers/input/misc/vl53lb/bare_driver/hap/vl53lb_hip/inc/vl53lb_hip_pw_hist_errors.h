@@ -34,6 +34,18 @@ extern "C" {
 #define VL53LB_HIP_PW_HIST_FUNC_ID__FINI \
 	((uint8_t) 4U)
 
+#define VL53LB_HIP_PW_HIST_ERROR_HIST_NO_OF_BINS_INVALID \
+	((uint8_t) 128U)
+
+#define VL53LB_HIP_PW_HIST_ERROR_XTALK_NO_OF_BINS_INVALID \
+	((uint8_t) 129U)
+
+#define VL53LB_HIP_PW_HIST_ERROR_START_WINDOW_NOT_LT_SEARCH \
+	((uint8_t) 130U)
+
+#define VL53LB_HIP_PW_HIST_ERROR_END_WINDOW_NOT_GT_SEARCH \
+	((uint8_t) 131U)
+
 #ifdef __cplusplus
 }
 #endif

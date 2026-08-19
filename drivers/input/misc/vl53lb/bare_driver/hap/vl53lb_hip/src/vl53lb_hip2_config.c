@@ -79,7 +79,7 @@ void vl53lb_hip2_set_defaults(
 	pchecker->target_status =
 		VL53LB_TARGET_STATUS__VALID_HIGH_REFLECTANCE;
 
-	phip2_cfg->xtalk_cal.monitor_en = 1U;
+	phip2_cfg->xtalk_cal.monitor_en = 0U;
 
 	pcorr_cfg->corr_rectangular_pulse_en = 0U;
 	pcorr_cfg->corr_shape_peak_location  = 12;

@@ -30,10 +30,12 @@ extern "C" {
 #include <string.h>
 #endif
 
-#if !defined(STDINT_H) && !defined(_STDINT_H) && !defined(__STDINT_H) && !defined(_GCC_STDINT_H) && \
-    !defined(__STDINT_DECLS) && !defined(_GCC_WRAP_STDINT_H) && !defined(_STDINT) && !defined(__KERNEL__)
+#if !defined(STDINT_H) && !defined(_STDINT_H) && !defined(__STDINT_H) &&                           \
+	!defined(_GCC_STDINT_H) && !defined(__STDINT_DECLS) && !defined(_GCC_WRAP_STDINT_H) &&     \
+	!defined(_STDINT) && !defined(__KERNEL__)
 
-#pragma message("Please review  type definition of STDINT define for your platform and add to list above ")
+#pragma message(                                                                                   \
+	"Please review  type definition of STDINT define for your platform and add to list above ")
 
 typedef unsigned long long uint64_t;
 

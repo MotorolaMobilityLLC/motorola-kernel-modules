@@ -444,6 +444,16 @@ int vl53lb_get_uid(vl53lb_ctx_t *ctx)
 	return 0;
 }
 
+int vl53lb_get_test_version(vl53lb_ctx_t *ctx)
+{
+	int rc = ioctl(ctx->fd_dev, IOCTL_GET_TEST_VERSION, &ctx->test_version);
+	if (rc) {
+		DBG_ERR("failed to IOCTL_GET_TEST_VERSION : %s\n", strerror(errno));
+		return rc;
+	}
+	return 0;
+}
+
 int vl53lb_set_suspend_power(vl53lb_ctx_t *ctx)
 {
 	int rc = ioctl(ctx->fd_dev, IOCTL_SET_SUSPEND_POWER, &ctx->suspend_power);
@@ -600,7 +610,7 @@ int vl53lb_reset_config(vl53lb_ctx_t *ctx)
 
 void print_range_data(const struct vl53lb_range_data *range_data)
 {
-	float distance, near, far, sigma, signal_rate, snr;
+	float distance, near, far, sigma, signal_rate, snr, reflectance_pc;
 	float rate_scale_factor = (1 << range_data->rtn_rate_fractional_bits);
 	float amr = (float)range_data->ambient_rate_mcps_per_spad / rate_scale_factor * 1000;
 	float spad = (float)range_data->spad_count / SPAD_SCALE_FACTOR;
@@ -621,9 +631,11 @@ void print_range_data(const struct vl53lb_range_data *range_data)
 		signal_rate = (float)range_data->target[i].signal_rate_mcps_per_spad /
 			      rate_scale_factor * 1000;
 		snr = (float)range_data->target[i].range_snr / SNR_SCALE_FACTOR;
+		reflectance_pc =
+			(float)range_data->target[i].reflectance_pc / REFLECTANCE_SCALE_FACTOR;
 		DBG_LOG("                 %d: status=%4u d=%.3f near=%.3f far=%.3f sigma=%.3f, "
-			"sr=%.3fkcps, snr=%.3f\n",
+			"sr=%.3fkcps, snr=%.3f, reflectance_pc=%.2f%%\n",
 			i, range_data->target[i].range_status, distance, near, far, sigma,
-			signal_rate, snr);
+			signal_rate, snr, reflectance_pc);
 	}
 }

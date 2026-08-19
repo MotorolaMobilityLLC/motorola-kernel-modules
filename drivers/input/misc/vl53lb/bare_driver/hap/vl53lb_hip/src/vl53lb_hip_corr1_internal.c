@@ -72,9 +72,16 @@ void vl53lb_hip_corr1_init_coeffs(
 		pfilter->coeffs_data[i] = ((coeff + 32U) >> 6U);
 	}
 
-	pfilter->coeffs_size = (int32_t)pcfg->corr_filter_coeffs_size;
-	pfilter->latency =
-		(int32_t)(pcfg->corr_filter_coeffs_size >> 1U);
+	if (pcfg->corr_filter_coeffs_size < 1U) {
+		pfilter->coeffs_size = 1;
+		pfilter->latency     = 0;
+	} else if (pcfg->corr_filter_coeffs_size >= (uint8_t)VL53LB_DEF__CORR_FILTER_COEFFS_SIZE) {
+		pfilter->coeffs_size = (int32_t)VL53LB_DEF__CORR_FILTER_COEFFS_SIZE;
+		pfilter->latency     = (int32_t)(VL53LB_DEF__CORR_FILTER_COEFFS_SIZE >> 1U);
+	} else {
+		pfilter->coeffs_size = (int32_t)pcfg->corr_filter_coeffs_size;
+		pfilter->latency     = (int32_t)(pcfg->corr_filter_coeffs_size >> 1U);
+	}
 }
 
 int32_t vl53lb_hip_corr1_shape_init(
@@ -227,28 +234,28 @@ void vl53lb_hip_corr1_padded_hist(
 	int32_t i = 0;
 	int32_t b = 0;
 
-	int32_t   left_pad   = pfilter->latency;
-	int32_t   right_pad  = pfilter->coeffs_size - pfilter->latency;
 	int32_t   no_of_bins = (int32_t)pip->channel.hist__no_of_bins;
+	int32_t   start_bin  = pfilter->latency;
+	int32_t   end_bin    = 0;
 	uint32_t  amb_events_per_bin = pip->amb.amb_events_per_bin_int;
+
+	no_of_bins  =
+		(no_of_bins > (int32_t)VL53LB_DEF__HIP_HIST_MAX_BINS) ?
+		(int32_t)VL53LB_DEF__HIP_HIST_MAX_BINS :
+		no_of_bins;
+	end_bin = start_bin + no_of_bins - 1;
 
 	pop->no_of_bins = no_of_bins;
 	pop->amb_events_per_bin = amb_events_per_bin;
 
-	for (b = 0; b < left_pad; b++) {
-		pop->data[i] = amb_events_per_bin;
-		VL53LB_HAP_LOGD(
-			"Hist: Left Pad: %d\n",
-			 b);
-	}
-	for (b = 0; ((b < no_of_bins) &&
-			(b < (int32_t)VL53LB_DEF__HIP_HIST_MAX_BINS)); b++) {
-		i = b + left_pad;
-		pop->data[i] = pip->events.hist__bin_events[b];
-	}
-	for (b = 0; b < right_pad; b++) {
-		i = b + no_of_bins + left_pad;
-		pop->data[i] = amb_events_per_bin;
+	for (b = 0; b < (int32_t)VL53LB_DEF__HIP_CORR1_MAX_BINS; b++) {
+		pop->data[b] = amb_events_per_bin;
+		if ((b >= start_bin) && (b <= end_bin)) {
+			i = b - start_bin;
+			if ((i >= 0) && (i < no_of_bins)) {
+				pop->data[b] = pip->events.hist__bin_events[i];
+			}
+		}
 	}
 }
 
@@ -263,7 +270,9 @@ void vl53lb_hip_corr1_filter_init(
 	struct  vl53lb_hip_corr1_filter  *pfilter = &(palgo->filter);
 	struct  vl53lb_hip_corr1_hist    *phist   = &(pwork->hist);
 
-	for (i = 0; i < pfilter->coeffs_size; i++) {
+	for (i = 0;
+		((i < pfilter->coeffs_size) && (i < (int32_t)VL53LB_DEF__CORR_FILTER_COEFFS_SIZE));
+		i++) {
 		tmp32u0 = phist->amb_events_per_bin * pfilter->coeffs_data[i];
 		corr_sum += tmp32u0;
 	}
@@ -380,13 +389,16 @@ void vl53lb_hip_corr1_calc_xtalk(
 	ptgt_corr->xtalk_corr = 0U;
 
 	if ((palgo->ip.corr_ctrl_xtalk_en > 0U) &&
+	    (peak_location >= 0) &&
 		(peak_location < (int32_t)VL53LB_DEF__HIP_HIST_MAX_BINS)) {
 
 		corr_sum = 0U;
 		for (i = 0; i < coeffs_size; i++) {
 			f = peak_location + i;
-			tmp32u0 = pxtalk->data[f] * pfilter->coeffs_data[i];
-			corr_sum += tmp32u0;
+			if (f < (int32_t)VL53LB_DEF__HIP_CORR1_MAX_BINS) {
+				tmp32u0 = pxtalk->data[f] * pfilter->coeffs_data[i];
+				corr_sum += tmp32u0;
+			}
 		}
 		ptgt_corr->xtalk_corr = corr_sum >> 4U;
 	}
@@ -417,7 +429,7 @@ uint32_t vl53lb_hip_corr1_bin_valid(
 	return is_valid;
 }
 
-uint32_t vl53lb_hip_corr1_find_peak(
+void vl53lb_hip_corr1_find_peak(
 	struct  vl53lb_hap_hist_pipe_cfg   *pcfg,
 	struct  vl53lb_hip_corr1_algo      *palgo,
 	struct  vl53lb_hip_corr1_work      *pwork,
@@ -455,7 +467,7 @@ uint32_t vl53lb_hip_corr1_find_peak(
 	if (ppeak->peak_location >= (int32_t)VL53LB_DEF__HIP_HIST_MAX_BINS) {
 		VL53LB_HAP_LOGI(
 			"No Peak found in range: %d to %d\n", bs, be);
-		return ppeak->peak_status;
+		return;
 	}
 
 	vl53lb_hip_corr1_calc_xtalk(
@@ -468,8 +480,6 @@ uint32_t vl53lb_hip_corr1_find_peak(
 			pcfg,
 			palgo,
 			&(ptgt->corr));
-
-	 return ppeak->peak_status;
 }
 
 uint32_t vl53lb_hip_corr1_shape_scale_factor(

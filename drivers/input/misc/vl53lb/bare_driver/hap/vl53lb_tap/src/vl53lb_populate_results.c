@@ -64,6 +64,8 @@ int32_t vl53lb_populate_results_set_defaults(
 
 	palgo->preset = VL53LB_POPULATE_RESULTS_PRESET_ID_1;
 
+	palgo->clip_negative_flag = VL53LB_POPULATE_RESULTS_DISABLE_CLIP_NEGATIVE;
+
 	status = vl53lb_populate_results_set_preset(palgo, palgo->preset);
 
 	return status;
@@ -139,7 +141,6 @@ int32_t vl53lb_populate_results(
 	uint32_t t_index = 0U;
 
 	uint32_t filled_target_count = 0U;
-	uint32_t high_reflectance_flag = 0U;
 	struct vl53lb_results_targets_data *ptarget = NULL;
 	struct vl53lb_hap_rng_targets_data *prtn_targets = NULL;
 
@@ -229,13 +230,6 @@ int32_t vl53lb_populate_results(
 			vl53lb_pop_results_target_status_filter(
 					palgo->status_array, target_status);
 
-		if((VL53LB_POPULATE_RESULTS_SKIP_AFTER_HIGH_REFLECTANCE) &&
-			(high_reflectance_flag == 1U)) {
-			filter_target = 1U;
-			VL53LB_HAP_LOGD(
-				"Skipping due to previous high reflectance target\n");
-		}
-
 		if (filter_target == 1U) {
 			VL53LB_HAP_LOGD(
 				"Skipping target %u with status %u\n",
@@ -267,7 +261,7 @@ int32_t vl53lb_populate_results(
 		}
 
 		if ((ptarget->targets[t_index].median_range_mm < 0) &&
-				(VL53LB_POPULATE_RESULTS_CLIP_NEGATIVE)) {
+				(palgo->clip_negative_flag)) {
 			ptarget->targets[t_index].median_range_mm =
 					VL53LB_POPULATE_RESULTS_CLIP_RNG_MM;
 			palgo->median_range_mm_min =
@@ -301,9 +295,6 @@ int32_t vl53lb_populate_results(
 		ptarget->targets[t_index].median_range_mm_max =
 				(int32_t)palgo->median_range_mm_max;
 
-		if (target_status == VL53LB_TARGET_STATUS__VALID_HIGH_REFLECTANCE) {
-			high_reflectance_flag = 1U;
-		}
 		filled_target_count++;
 		t_index++;
 	}

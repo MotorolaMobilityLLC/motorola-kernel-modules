@@ -58,6 +58,12 @@ extern "C" {
 #define VL53LB_HIP_CORR1_FUNC_ID__MAIN \
 	((uint8_t) 16U)
 
+#define VL53LB_HIP_CORR1_ERROR_HIST_NO_OF_BINS_INVALID \
+	((uint8_t) 128U)
+
+#define VL53LB_HIP_CORR1_ERROR_XTALK_NO_OF_BINS_INVALID \
+	((uint8_t) 129U)
+
 #ifdef __cplusplus
 }
 #endif

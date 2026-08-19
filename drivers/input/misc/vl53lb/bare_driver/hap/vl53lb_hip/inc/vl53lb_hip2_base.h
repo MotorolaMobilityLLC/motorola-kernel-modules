@@ -30,7 +30,7 @@ int32_t vl53lb_hip2_start_rng_init(
 
 int32_t vl53lb_hip2_target_processing(
 	uint32_t                             hist__type,
-	uint32_t 					         cal_select,
+	uint32_t                             cal_select,
 	struct  vl53lb_hap_algo_input       *pdevice,
 	struct  vl53lb_hap_hist_data        *phist,
 	struct  vl53lb_hip2_algo            *palgo,

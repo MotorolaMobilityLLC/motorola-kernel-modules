@@ -61,10 +61,11 @@ int example_get_threshold(vl53lb_ctx_t *ctx)
 		DBG_ERR("failed to get detection threshold : %s\n", strerror(errno));
 		return rc;
 	}
-	DBG_LOG("threshold: enable=%u, distance_mode=%u, "
-		"pk_rate_mode=%u\n",
+	DBG_LOG("threshold: enable=%u, distance_mode=%u, distance_select=%u, "
+		"pk_rate_mode=%u, notify_no_target=%u\n",
 		detection.u.detection_thd.enable, detection.u.detection_thd.distance_mode,
-		detection.u.detection_thd.pk_rate_mode);
+		detection.u.detection_thd.distance_select, detection.u.detection_thd.pk_rate_mode,
+		detection.u.detection_thd.notify_no_target);
 	DBG_LOG("           distance[%u, %u], pk_rate[%.3f, %.3f]kcps, "
 		"snr>%u\n",
 		detection.u.detection_thd.distance_low_mm,

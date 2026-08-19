@@ -97,7 +97,7 @@ uint32_t vl53lb_hip_corr1_bin_valid(
 	struct  vl53lb_hip_corr1_algo        *palgo,
 	struct  vl53lb_hap_target_corr_data  *ptgt_corr);
 
-uint32_t vl53lb_hip_corr1_find_peak(
+void vl53lb_hip_corr1_find_peak(
 	struct  vl53lb_hap_hist_pipe_cfg   *pcfg,
 	struct  vl53lb_hip_corr1_algo      *palgo,
 	struct  vl53lb_hip_corr1_work      *pwork,

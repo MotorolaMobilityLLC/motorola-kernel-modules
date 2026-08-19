@@ -21,10 +21,12 @@
 void vl53lb_hip_pw_hist_init_input(
 	struct  vl53lb_hap_hist_pipe_cfg    *pcfg,
 	struct  vl53lb_hap_hist_data        *phist,
+	struct  vl53lb_hap_hist_data        *pxtalk,
 	struct  vl53lb_hip_pw_hist_algo     *palgo)
 {
 
-	if (phist->channel.hist__type == VL53LB_HIST_TYPE__RTN_ARRAY) {
+	if ((phist->channel.hist__type == VL53LB_HIST_TYPE__RTN_ARRAY) &&
+		(pxtalk != NULL)) {
 		palgo->ip.pw_hist_ctrl_xtalk_en = pcfg->xtalk_corr_mode.mode_en;
 		VL53LB_HAP_LOGD("RTN_ARRAY, xtalk correction enabled");
 	} else {
@@ -46,6 +48,7 @@ int32_t vl53lb_hip_pw_hist_window_bin_idx(
 		VL53LB_HAP_LOGD(
 			"bin_idx < 0, setting to 0");
 	}
+
 	if (bin_idx > VL53LB_DEF__HIP_PW_HIST_MAX_WINDOW_IDX) {
 		bin_idx = VL53LB_DEF__HIP_PW_HIST_MAX_WINDOW_IDX;
 		VL53LB_HAP_LOGD(
@@ -75,9 +78,9 @@ int32_t vl53lb_hip_pw_hist_search_bin_idx(
 			"bin_idx > %d, setting to %d",
 			VL53LB_DEF__HIP_PW_HIST_MAX_SEARCH_IDX,
 			VL53LB_DEF__HIP_PW_HIST_MAX_SEARCH_IDX);
- 	}
+	}
 
- 	return bin_idx;
+	return bin_idx;
 }
 
 void vl53lb_hip_pw_hist_init_window(
@@ -97,12 +100,12 @@ void vl53lb_hip_pw_hist_init_window(
 			pcfg->pw_hist_window_end.offset);
 
 	palgo->window.search_start =
-		vl53lb_hip_pw_hist_window_bin_idx(
+		vl53lb_hip_pw_hist_search_bin_idx(
 			ptgt->corr.peak_location,
 			pcfg->pw_hist_search_start.offset);
 
 	palgo->window.search_end =
-		vl53lb_hip_pw_hist_window_bin_idx(
+		vl53lb_hip_pw_hist_search_bin_idx(
 			ptgt->corr.peak_location,
 			pcfg->pw_hist_search_end.offset);
 }
@@ -144,6 +147,11 @@ void vl53lb_hip_pw_hist_filter(
 	struct vl53lb_hip_pw_hist_data *pdata = &(pwork->data);
 
 	int32_t pw_hist_latency = palgo->ip.pw_hist_latency;
+
+	no_of_bins  =
+		(no_of_bins > (int32_t)VL53LB_DEF__HIP_HIST_MAX_BINS) ?
+		(int32_t)VL53LB_DEF__HIP_HIST_MAX_BINS :
+		no_of_bins;
 
 	for (b = ws; b <= we; b++) {
 
@@ -224,10 +232,21 @@ void vl53lb_hip_pw_hist_events(
 	int32_t ws = palgo->window.window_start;
 	int32_t we = palgo->window.window_end;
 	int32_t i = 0;
-	int32_t no_of_bins = phist->channel.hist__no_of_bins;
+	int32_t hist_no_of_bins = phist->channel.hist__no_of_bins;
+	int32_t xtalk_no_of_bins = (pxtalk != NULL) ? pxtalk->channel.hist__no_of_bins : 0;
 
 	struct vl53lb_hap_target_events_data  *pevents = &(ptgt->events);
 	struct vl53lb_hip_pw_hist_data        *pdata   = &(pwork->data);
+
+	hist_no_of_bins  =
+		(hist_no_of_bins > (int32_t)VL53LB_DEF__HIP_HIST_MAX_BINS) ?
+		(int32_t)VL53LB_DEF__HIP_HIST_MAX_BINS :
+		hist_no_of_bins;
+
+	xtalk_no_of_bins  =
+		(xtalk_no_of_bins > (int32_t)VL53LB_DEF__HIP_HIST_MAX_BINS) ?
+		(int32_t)VL53LB_DEF__HIP_HIST_MAX_BINS :
+		xtalk_no_of_bins;
 
 	pdata->pw_hist_amb_events_frac = 0U;
 
@@ -241,7 +260,7 @@ void vl53lb_hip_pw_hist_events(
 		pdata->pw_hist_amb_events_frac +=
 			phist->amb.amb_events_per_bin_frac;
 
-		if ((i < 0) || (i >= no_of_bins)) {
+		if ((i < 0) || (i >= hist_no_of_bins)) {
 			pevents->rng_events +=
 				phist->amb.amb_events_per_bin_int;
 			VL53LB_HAP_LOGD("using amb_events_per_bin_int");
@@ -253,7 +272,7 @@ void vl53lb_hip_pw_hist_events(
 		}
 
 		if ((pxtalk != NULL) && (palgo->ip.pw_hist_ctrl_xtalk_en > 0)) {
-			if ((i >= 0) && (i < no_of_bins)) {
+			if ((i >= 0) && (i < xtalk_no_of_bins)) {
 				pevents->xtalk_events +=
 					pxtalk->events.hist__bin_events[i];
 				VL53LB_HAP_LOGD(

@@ -18,7 +18,7 @@ extern "C" {
 #endif
 
 #define VL53LB_HIP_CORR1_DEF__VERSION__MAJOR      ((uint32_t) 1)
-#define VL53LB_HIP_CORR1_DEF__VERSION__MINOR      ((uint32_t) 1)
+#define VL53LB_HIP_CORR1_DEF__VERSION__MINOR      ((uint32_t) 2)
 #define VL53LB_HIP_CORR1_DEF__VERSION__BUILD      ((uint32_t) 0)
 #define VL53LB_HIP_CORR1_DEF__VERSION__REVISION   ((uint32_t) 0)
 

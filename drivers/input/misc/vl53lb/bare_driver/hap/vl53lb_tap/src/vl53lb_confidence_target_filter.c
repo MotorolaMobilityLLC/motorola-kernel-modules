@@ -89,7 +89,7 @@ int32_t vl53lb_confidence_target_filter_set_config(
 		palgo->anchor_rules.lhs = 5;
 		palgo->anchor_rules.rhs = 30;
 		palgo->anchor_rules.search = 5U;
-		palgo->anchor_rules.left_start = -3;
+		palgo->anchor_rules.left_start = -palgo->anchor_rules.lhs;
 		palgo->anchor_rules.left_end = 5;
 		palgo->anchor_rules.right_start = -9;
 		palgo->anchor_rules.right_end = 15;
@@ -98,7 +98,7 @@ int32_t vl53lb_confidence_target_filter_set_config(
 		palgo->anchor_rules.lhs = 5;
 		palgo->anchor_rules.rhs = 18;
 		palgo->anchor_rules.search = 3U;
-		palgo->anchor_rules.left_start = -3;
+		palgo->anchor_rules.left_start = -palgo->anchor_rules.lhs;
 		palgo->anchor_rules.left_end = 5;
 		palgo->anchor_rules.right_start = -6;
 		palgo->anchor_rules.right_end = 12;
@@ -107,7 +107,7 @@ int32_t vl53lb_confidence_target_filter_set_config(
 		palgo->anchor_rules.lhs = 5;
 		palgo->anchor_rules.rhs = 14;
 		palgo->anchor_rules.search = 2U;
-		palgo->anchor_rules.left_start = -3;
+		palgo->anchor_rules.left_start = -palgo->anchor_rules.lhs;
 		palgo->anchor_rules.left_end = 5;
 		palgo->anchor_rules.right_start = -3;
 		palgo->anchor_rules.right_end = 7;

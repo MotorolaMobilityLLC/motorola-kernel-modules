@@ -143,6 +143,7 @@ static void print_usage(const char *prog)
 		"enable)\n");
 	DBG_LOG("\n");
 	DBG_LOG("  -t <num>                Select demo / test case:\n");
+	DBG_LOG("                            4 : Get sensor's test version\n");
 	DBG_LOG("                            5 : Get sensor's UID\n");
 	DBG_LOG("                            6 : Distance threshold demo       [100, 300]\n");
 	DBG_LOG("                            7 : Change timing budget at runtime\n");
@@ -166,11 +167,13 @@ static void print_usage(const char *prog)
 	DBG_LOG("                            1           : MEDIUM  (set mode)\n");
 	DBG_LOG("                            2           : LONG    (set mode)\n");
 	DBG_LOG("\n");
-	DBG_LOG("  -R[<enable,dist_mode,pk_mode,dist_lo,dist_hi,pk_lo,pk_hi,snr>]\n");
+	DBG_LOG("  "
+		"-R[<enable,dist_mode,dist_sel,pk_mode,dist_lo,dist_hi,pk_lo,pk_hi,snr,notify>]\n");
 	DBG_LOG("                          Get/set threshold configuration:\n");
 	DBG_LOG("                            No argument : get threshold\n");
 	DBG_LOG("                            enable      : 0=disable, 1=enable\n");
 	DBG_LOG("                            dist_mode   : check mode, integer in range [0, 6]\n");
+	DBG_LOG("                            dist_sel    : 0=median range, 1=min range\n");
 	DBG_LOG("                            pk_mode     : check mode, integer in range [0, 6]\n");
 	DBG_LOG("                              0         : IN_WINDOW\n");
 	DBG_LOG("                              1         : OUT_OF_WINDOW\n");
@@ -186,6 +189,10 @@ static void print_usage(const char *prog)
 	DBG_LOG("                            pk_hi       : peak rate high threshold in KCPS "
 		"(float)\n");
 	DBG_LOG("                            snr         : SNR threshold (float)\n");
+	DBG_LOG("                            notify      : enable / disable notification if no "
+		"target\n");
+	DBG_LOG("                              0         : disable notification\n");
+	DBG_LOG("                              1         : enable notification\n");
 	DBG_LOG("\n");
 	DBG_LOG("  -X[<mode>]              Xtalk calibration:\n");
 	DBG_LOG("                            No argument : run default calibration (mode = 0x7)\n");
@@ -222,11 +229,11 @@ static void print_usage(const char *prog)
 	DBG_LOG("  sudo build/test -X              Run xtalk calibration at short/medium/long "
 		"distance mode\n");
 	DBG_LOG("  sudo build/test -l \"vl53lb_cal_data.bin vl53lb_cal_data.json\"\n");
-	DBG_LOG("  sudo build/test -R                      Get threshold\n");
-	DBG_LOG("  sudo build/test -R1,0,0,10,800,0,0,0    Set threshold\n");
-	DBG_LOG("  sudo build/test -O                      Dump data while another application is "
+	DBG_LOG("  sudo build/test -R                       Get threshold\n");
+	DBG_LOG("  sudo build/test -R1,0,0,0,10,800,0,0,0,0 Set threshold\n");
+	DBG_LOG("  sudo build/test -O                       Dump data while another application is "
 		"ranging\n");
-	DBG_LOG("  sudo build/test -S\"/sys/...\" -s1 -X     Dump data for calibration\n");
+	DBG_LOG("  sudo build/test -S\"/sys/...\" -s1 -X      Dump data for calibration\n");
 	DBG_LOG("\n");
 }
 
@@ -263,22 +270,28 @@ static int parse_threshold(const char *str, struct vl53lb_detection_thd *thd)
 			thd->distance_mode = (uint8_t)atoi(token);
 			break;
 		case 2:
-			thd->pk_rate_mode = (uint8_t)atoi(token);
+			thd->distance_select = (uint8_t)atoi(token);
 			break;
 		case 3:
-			thd->distance_low_mm = (uint16_t)atoi(token);
+			thd->pk_rate_mode = (uint8_t)atoi(token);
 			break;
 		case 4:
-			thd->distance_high_mm = (uint16_t)atoi(token);
+			thd->distance_low_mm = (uint16_t)atoi(token);
 			break;
 		case 5:
-			thd->pk_rate_low = (uint32_t)(atof(token) * RATE_SCALE_FACTOR / 1000.f);
+			thd->distance_high_mm = (uint16_t)atoi(token);
 			break;
 		case 6:
-			thd->pk_rate_high = (uint32_t)(atof(token) * RATE_SCALE_FACTOR / 1000.f);
+			thd->pk_rate_low = (uint32_t)(atof(token) * RATE_SCALE_FACTOR / 1000.f);
 			break;
 		case 7:
+			thd->pk_rate_high = (uint32_t)(atof(token) * RATE_SCALE_FACTOR / 1000.f);
+			break;
+		case 8:
 			thd->snr_threshold = (uint16_t)(atof(token) * SNR_SCALE_FACTOR);
+			break;
+		case 9:
+			thd->notify_no_target = (uint16_t)atoi(token);
 			break;
 		default:
 			break;
@@ -375,7 +388,7 @@ static int parse_options(int argc, char **argv, cmd_options_t *opt, vl53lb_ctx_t
 				int b = 0;
 				parse_two_ints(optarg, &a, &b);
 				ctx->integration_time_us = (uint32_t)a;
-				ctx->range_rate_hz = (uint16_t)b;
+				ctx->range_rate_hz = (uint32_t)b;
 				opt->test_case = 51;
 				DBG_LOG("input timing(%uus, %uHz)\n", ctx->integration_time_us,
 					ctx->range_rate_hz);
@@ -416,8 +429,10 @@ static int parse_options(int argc, char **argv, cmd_options_t *opt, vl53lb_ctx_t
 				DBG_LOG("set threshold: enable=%u, distance_mode=%u, "
 					"pk_rate_mode=%u\n",
 					ctx->detection_thd.enable, ctx->detection_thd.distance_mode,
-					ctx->detection_thd.pk_rate_mode);
-				DBG_LOG("                 distance[%u, %u], pk_rate[%.3f, "
+					ctx->detection_thd.distance_select,
+					ctx->detection_thd.pk_rate_mode,
+					ctx->detection_thd.notify_no_target);
+				DBG_LOG("                 distance[%u, %u, %u, %u], pk_rate[%.3f, "
 					"%.3f]kcps, "
 					"snr>%u\n",
 					ctx->detection_thd.distance_low_mm,
@@ -578,6 +593,9 @@ int main(int argc, char **argv)
 #endif //MOT_DRV_TOF
 
 	switch (opt.test_case) {
+	case 4:
+		rc = example_get_test_version(&g_ctx);
+		break;
 	case 5:
 		rc = example_get_uid(&g_ctx);
 		break;

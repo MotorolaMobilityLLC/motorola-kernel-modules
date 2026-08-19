@@ -191,16 +191,36 @@ static uint8_t VL53LB_GO2_BUG_FIXES_PATCH_DATA[] = { 0x01, 0x07, 0x06, 0x00, 0x0
 						     0x01, 0x9B, 0x00, 0x04, 0x00 };
 
 /**
- * @brief Helper to generate a composite VL53LB error code.
+ * @brief Encode an 8-bit error with source line information.
  *
- * @param err    16-bit core error code.
- * @param index  Context index to identify the call site.
+ * Error format:
+ * - bit31      : 0
+ * - bit30..16  : error information, currently 8-bit error code stored in bit23..16
+ * - bit15..0   : source line number
  *
- * @return Combined @ref VL53LB_Error code.
+ * @param err   8-bit error code.
+ * @param line  Source line number.
+ *
+ * @return Encoded VL53LB_Error value.
  */
-static inline VL53LB_Error core_err(uint16_t err, uint8_t index)
+static inline VL53LB_Error vl53lb_error_encode(uint8_t err, uint16_t line)
 {
-	return (VL53LB_Error)(((uint32_t)err << 8) | (uint32_t)index);
+	return (VL53LB_Error)((((uint32_t)err & 0xFFU) << 16) | ((uint32_t)line & 0xFFFFU));
+}
+
+#define VL53LB_ERROR(err) vl53lb_error_encode((uint8_t)err, (uint16_t)__LINE__)
+
+/**
+ * @brief Swap the byte order of a 32-bit value.
+ *
+ * @param val  32-bit value to swap.
+ *
+ * @return  Byte-swapped 32-bit value.
+ */
+static inline uint32_t vl53lb_swab32(uint32_t val)
+{
+	return ((val & 0x000000FFU) << 24) | ((val & 0x0000FF00U) << 8) |
+	       ((val & 0x00FF0000U) >> 8) | ((val & 0xFF000000U) >> 24);
 }
 
 /**
@@ -210,22 +230,24 @@ static inline VL53LB_Error core_err(uint16_t err, uint8_t index)
  *
  * @return
  *  - VL53LB_ERR_NONE on success.
- *  - Core error wrapped by @ref core_err() on failure.
+ *  - Encoded low-level/core error returned by @ref VL53LB_ERROR() on device access failure.
+ *  - Original HAP/XC1 error code returned as-is on host algorithm failure.
+ *
+ * Error source can be identified by the top bit of the returned value.
  */
 VL53LB_Error VL53LB_SensorInit(struct VL53LB_Dev *dev)
 {
 	VL53LB_Error ret = VL53LB_ERR_NONE;
-	vl53lb_error_t ret_core;
 
 	if (dev == NULL)
-		return core_err(VL53LB_ERROR_INVALID_ARGUMENT, 0);
+		return VL53LB_ERROR(VL53LB_ERROR_INVALID_ARGUMENT);
 	if (!dev->is_nvm_cal)
-		return core_err(VL53LB_ERROR_NVM_CORRUPTED, 1);
+		return VL53LB_ERROR(VL53LB_ERROR_NVM_CORRUPTED);
 
 	/* Initialize core driver. */
-	ret_core = vl53lb_init(&dev->core_dev, &dev->init_param);
-	if (ret_core != VL53LB_ERROR_NONE)
-		return core_err(ret_core, 2);
+	ret = vl53lb_init(&dev->core_dev, &dev->init_param);
+	if (ret != VL53LB_ERROR_NONE)
+		return VL53LB_ERROR(ret);
 
 	/* Initialize HAP. */
 	ret = vl53lb_host_algo_processing_init(&dev->hap_dev, &dev->results);
@@ -253,17 +275,20 @@ VL53LB_Error VL53LB_SensorInit(struct VL53LB_Dev *dev)
  *
  * @return
  *  - VL53LB_ERR_NONE on success.
- *  - Core error wrapped by @ref core_err() on failure.
+ *  - Encoded low-level/core error returned by @ref VL53LB_ERROR() on device access failure.
+ *  - Original HAP/XC1 error code returned as-is on host algorithm failure.
+ *
+ * Error source can be identified by the top bit of the returned value.
  */
 VL53LB_Error VL53LB_StartRanging(struct VL53LB_Dev *dev)
 {
-	vl53lb_error_t ret_core;
 	VL53LB_Error ret = VL53LB_ERR_NONE;
-	int32_t distance_mode = dev->range_config.distance_mode;
+	int32_t distance_mode;
 
-	if (dev == NULL)
-		return core_err(VL53LB_ERROR_INVALID_ARGUMENT, 0);
+	if (dev == NULL || dev->range_config.distance_mode > VL53LB_DISTANCE_MODE__LONG)
+		return VL53LB_ERROR(VL53LB_ERROR_INVALID_ARGUMENT);
 
+	distance_mode = dev->range_config.distance_mode;
 	if (dev->has_adaptive[distance_mode])
 		ret = vl53lb_host_algo_processing_adaptive_decode(
 			&dev->hap_dev, dev->adaptive_buf[distance_mode],
@@ -275,9 +300,9 @@ VL53LB_Error VL53LB_StartRanging(struct VL53LB_Dev *dev)
 	if (ret != VL53LB_HAP_NO_ERR)
 		return ret;
 
-	ret_core = vl53lb_start_ranging(&dev->core_dev);
-	if (ret_core != VL53LB_ERROR_NONE)
-		return core_err(ret_core, 1);
+	ret = vl53lb_start_ranging(&dev->core_dev);
+	if (ret != VL53LB_ERROR_NONE)
+		return VL53LB_ERROR(ret);
 	if (dev->psample_ring)
 		memset(dev->psample_ring, 0, sizeof(struct vl53lb_debug_sample_ring));
 	return VL53LB_ERR_NONE;
@@ -290,20 +315,23 @@ VL53LB_Error VL53LB_StartRanging(struct VL53LB_Dev *dev)
  *
  * @return
  *  - VL53LB_ERR_NONE on success.
- *  - Core error wrapped by @ref core_err() on failure.
+ *  - Encoded low-level/core error returned by @ref VL53LB_ERROR() on device access failure.
+ *  - Original HAP/XC1 error code returned as-is on host algorithm failure.
+ *
+ * Error source can be identified by the top bit of the returned value.
  */
 VL53LB_Error VL53LB_StopRanging(struct VL53LB_Dev *dev)
 {
-	vl53lb_error_t ret_core;
 	VL53LB_Error ret = VL53LB_ERR_NONE;
-	int32_t distance_mode = dev->range_config.distance_mode;
+	int32_t distance_mode;
 
-	if (dev == NULL)
-		return core_err(VL53LB_ERROR_INVALID_ARGUMENT, 0);
-	ret_core = vl53lb_stop_ranging(&dev->core_dev);
-	if (ret_core != VL53LB_ERROR_NONE)
-		return core_err(ret_core, 1);
+	if (dev == NULL || dev->range_config.distance_mode > VL53LB_DISTANCE_MODE__LONG)
+		return VL53LB_ERROR(VL53LB_ERROR_INVALID_ARGUMENT);
+	ret = vl53lb_stop_ranging(&dev->core_dev);
+	if (ret != VL53LB_ERROR_NONE)
+		return VL53LB_ERROR(ret);
 
+	distance_mode = dev->range_config.distance_mode;
 	ret = vl53lb_host_algo_processing_adaptive_encode(&dev->hap_dev,
 							  dev->adaptive_buf[distance_mode],
 							  VL53LB_DEF__HIP2_ADAPTIVE_BUFFER_SIZE);
@@ -321,17 +349,20 @@ VL53LB_Error VL53LB_StopRanging(struct VL53LB_Dev *dev)
  *
  * @return
  *  - VL53LB_ERR_NONE on success.
- *  - Core error wrapped by @ref core_err() on failure.
+ *  - Encoded low-level/core error returned by @ref VL53LB_ERROR() on device access failure.
+ *  - Original HAP/XC1 error code returned as-is on host algorithm failure.
+ *
+ * Error source can be identified by the top bit of the returned value.
  */
 VL53LB_Error VL53LB_CheckForDataReady(struct VL53LB_Dev *dev, uint8_t *p_is_data_ready)
 {
-	vl53lb_error_t ret_core;
+	VL53LB_Error ret = VL53LB_ERR_NONE;
 
 	if (dev == NULL || p_is_data_ready == NULL)
-		return core_err(VL53LB_ERROR_INVALID_ARGUMENT, 0);
-	ret_core = vl53lb_check_data_ready(&dev->core_dev, p_is_data_ready);
-	if (ret_core != VL53LB_ERROR_NONE)
-		return core_err(ret_core, 1);
+		return VL53LB_ERROR(VL53LB_ERROR_INVALID_ARGUMENT);
+	ret = vl53lb_check_data_ready(&dev->core_dev, p_is_data_ready);
+	if (ret != VL53LB_ERROR_NONE)
+		return VL53LB_ERROR(ret);
 	return VL53LB_ERR_NONE;
 }
 
@@ -346,23 +377,26 @@ VL53LB_Error VL53LB_CheckForDataReady(struct VL53LB_Dev *dev, uint8_t *p_is_data
  *
  * @return
  *  - VL53LB_ERR_NONE when the query succeeds.
- *  - Core error wrapped by @ref core_err() on low-level access failure.
+ *  - Encoded low-level/core error returned by @ref VL53LB_ERROR() on device access failure.
+ *  - Original HAP/XC1 error code returned as-is on host algorithm failure.
+ *
+ * Error source can be identified by the top bit of the returned value.
  */
 VL53LB_Error VL53LB_CheckError(struct VL53LB_Dev *dev, uint8_t *error)
 {
-	vl53lb_error_t ret_core;
+	VL53LB_Error ret = VL53LB_ERR_NONE;
 	uint8_t status, has_error, error_code;
 
 	if (dev == NULL || error == NULL)
-		return core_err(VL53LB_ERROR_INVALID_ARGUMENT, 0);
-	ret_core = vl53lb_check_error(&dev->core_dev, &status, &has_error, &error_code);
-	if (ret_core != VL53LB_ERROR_NONE)
-		return core_err(ret_core, 1);
+		return VL53LB_ERROR(VL53LB_ERROR_INVALID_ARGUMENT);
+	ret = vl53lb_check_error(&dev->core_dev, &status, &has_error, &error_code);
+	if (ret != VL53LB_ERROR_NONE)
+		return VL53LB_ERROR(ret);
 	if (has_error) {
 		if (error_code == VL53LB_LS_ERROR_CONTINUITY_FAIL)
 			*error = VL53LB_ERROR_RESTART_RANGE;
 		else
-			*error = VL53LB_ERROR_DROP_DATA;
+			*error = error_code;
 	} else
 		*error = VL53LB_ERROR_NONE;
 	return VL53LB_ERR_NONE;
@@ -377,56 +411,55 @@ VL53LB_Error VL53LB_CheckError(struct VL53LB_Dev *dev, uint8_t *error)
  *
  * @return
  *  - VL53LB_ERR_NONE on success.
- *  - HAP error code on host-algorithm failures.
- *  - Core error wrapped by @ref core_err() on low-level failures.
+ *  - Encoded low-level/core error returned by @ref VL53LB_ERROR() on device access failure.
+ *  - Original HAP/XC1 error code returned as-is on host algorithm failure.
+ *
+ * Error source can be identified by the top bit of the returned value.
  */
 VL53LB_Error VL53LB_SetRangeConfig(struct VL53LB_Dev *dev, struct vl53lb_range_config *range_config)
 {
 	VL53LB_Error ret = VL53LB_ERR_NONE;
-	vl53lb_error_t ret_core = VL53LB_ERROR_NONE;
 	struct vl53lb_host_algo_processing_timing_dev timing = { 0 };
 	uint8_t start_stop_gpio_not_reg;
 
 	if (dev == NULL || range_config == NULL)
-		return core_err(VL53LB_ERROR_INVALID_ARGUMENT, 0);
+		return VL53LB_ERROR(VL53LB_ERROR_INVALID_ARGUMENT);
 
 	/* Only support Continous and Autonomous mode */
 	if (range_config->range_mode != VL53LB_RANGING_MODE_CONTINUOUS &&
 	    range_config->range_mode != VL53LB_RANGING_MODE_AUTONOMOUS)
-		return core_err(VL53LB_ERROR_NOT_IMPLEMENTED, 1);
+		return VL53LB_ERROR(VL53LB_ERROR_NOT_IMPLEMENTED);
 
 	/* Load FW patch if range mode has changed. */
 	if (range_config->range_mode != dev->range_config.range_mode) {
 		start_stop_gpio_not_reg = dev->init_param.start_stop_use_gpio_not_reg;
 		if (range_config->range_mode == VL53LB_RANGING_MODE_CONTINUOUS) {
-			ret_core =
-				vl53lb_load_fw_patch(&dev->core_dev, VL53LB_PATCH_DATA_ADDR,
-						     VL53LB_PATCH_DATA, sizeof(VL53LB_PATCH_DATA));
-			if (ret_core != VL53LB_ERROR_NONE)
-				return core_err(ret_core, 2);
+			ret = vl53lb_load_fw_patch(&dev->core_dev, VL53LB_PATCH_DATA_ADDR,
+						   VL53LB_PATCH_DATA, sizeof(VL53LB_PATCH_DATA));
+			if (ret != VL53LB_ERROR_NONE)
+				return VL53LB_ERROR(ret);
 
-			ret_core =
-				vl53lb_load_fw_patch(&dev->core_dev, VL53LB_PATCH_CODE_ADDR,
-						     VL53LB_PATCH_CODE, sizeof(VL53LB_PATCH_CODE));
-			if (ret_core != VL53LB_ERROR_NONE)
-				return core_err(ret_core, 3);
+			ret = vl53lb_load_fw_patch(&dev->core_dev, VL53LB_PATCH_CODE_ADDR,
+						   VL53LB_PATCH_CODE, sizeof(VL53LB_PATCH_CODE));
+			if (ret != VL53LB_ERROR_NONE)
+				return VL53LB_ERROR(ret);
 
 		} else { /* VL53LB_RANGING_MODE_AUTONOMOUS */
-			ret_core = vl53lb_load_fw_patch(&dev->core_dev,
-							VL53LB_GO2_BUG_FIXES_PATCH_DATA_ADDR,
-							VL53LB_GO2_BUG_FIXES_PATCH_DATA,
-							sizeof(VL53LB_GO2_BUG_FIXES_PATCH_DATA));
-			if (ret_core != VL53LB_ERROR_NONE)
-				return core_err(ret_core, 4);
+			ret = vl53lb_load_fw_patch(&dev->core_dev,
+						   VL53LB_GO2_BUG_FIXES_PATCH_DATA_ADDR,
+						   VL53LB_GO2_BUG_FIXES_PATCH_DATA,
+						   sizeof(VL53LB_GO2_BUG_FIXES_PATCH_DATA));
+			if (ret != VL53LB_ERROR_NONE)
+				return VL53LB_ERROR(ret);
 
 			/* Use gpio2 for autonomous mode. */
 			start_stop_gpio_not_reg = 1;
 		}
 
-		ret_core = vl53lb_set_ranging_mode(&dev->core_dev, range_config->range_mode,
-						   start_stop_gpio_not_reg);
-		if (ret_core != VL53LB_ERROR_NONE)
-			return core_err(ret_core, 5);
+		ret = vl53lb_set_ranging_mode(&dev->core_dev, range_config->range_mode,
+					      start_stop_gpio_not_reg);
+		if (ret != VL53LB_ERROR_NONE)
+			return VL53LB_ERROR(ret);
 	}
 
 	/* Load configure if range configure has changed */
@@ -446,7 +479,7 @@ VL53LB_Error VL53LB_SetRangeConfig(struct VL53LB_Dev *dev, struct vl53lb_range_c
 				memcpy(dev->config_data, VL53LB_CFG_CAL_XTALK_MEDIUM_30HZ_28MS_DATA,
 				       sizeof(dev->config_data));
 			else
-				return core_err(VL53LB_ERROR_INVALID_ARGUMENT, 3);
+				return VL53LB_ERROR(VL53LB_ERROR_INVALID_ARGUMENT);
 		} else {
 			if (range_config->distance_mode == VL53LB_DISTANCE_MODE__LONG)
 				memcpy(dev->config_data, VL53LB_CFG_RNG_CONT_LONG_30HZ_28MS_DATA,
@@ -458,7 +491,7 @@ VL53LB_Error VL53LB_SetRangeConfig(struct VL53LB_Dev *dev, struct vl53lb_range_c
 				memcpy(dev->config_data, VL53LB_CFG_RNG_CONT_MEDIUM_30HZ_28MS_DATA,
 				       sizeof(dev->config_data));
 			else
-				return core_err(VL53LB_ERROR_INVALID_ARGUMENT, 3);
+				return VL53LB_ERROR(VL53LB_ERROR_INVALID_ARGUMENT);
 		}
 
 		/* Map raw configuration into HAP structures. */
@@ -490,10 +523,10 @@ VL53LB_Error VL53LB_SetRangeConfig(struct VL53LB_Dev *dev, struct vl53lb_range_c
 			return ret;
 
 		/* Load configuration into the device. */
-		ret_core = vl53lb_load_config(&dev->core_dev, dev->config_data,
-					      sizeof(dev->config_data));
-		if (ret_core != VL53LB_ERROR_NONE)
-			return core_err(ret_core, 4);
+		ret = vl53lb_load_config(&dev->core_dev, dev->config_data,
+					 sizeof(dev->config_data));
+		if (ret != VL53LB_ERROR_NONE)
+			return VL53LB_ERROR(ret);
 
 		/* reset threshold */
 		memset(&dev->thresholds, 0, sizeof(dev->thresholds));
@@ -501,7 +534,7 @@ VL53LB_Error VL53LB_SetRangeConfig(struct VL53LB_Dev *dev, struct vl53lb_range_c
 
 	/* Cache current configuration in device context. */
 	dev->range_config = *range_config;
-	return ret;
+	return VL53LB_ERR_NONE;
 }
 
 /**
@@ -537,36 +570,32 @@ static inline void vl53lb_dump_data_frame(struct vl53lb_debug_sample_ring *psamp
  *
  * @return
  *  - VL53LB_ERR_NONE on success.
- *  - HAP error code on processing failure.
- *  - Core error wrapped by @ref core_err() on I/O failure.
+ *  - Encoded low-level/core error returned by @ref VL53LB_ERROR() on device access failure.
+ *  - Original HAP/XC1 error code returned as-is on host algorithm failure.
+ *
+ * Error source can be identified by the top bit of the returned value.
  */
 VL53LB_Error VL53LB_GetResult(struct VL53LB_Dev *dev)
 {
 	VL53LB_Error ret = VL53LB_ERR_NONE;
-	vl53lb_error_t ret_core;
-	vl53lb_range_packet_t raw_data = { 0 };
 	uint16_t raw_size;
 
 	if (dev == NULL)
-		return core_err(VL53LB_ERROR_INVALID_ARGUMENT, 0);
-	ret_core = vl53lb_get_range_packet(&dev->core_dev, &raw_data, &raw_size);
-	if (ret_core != VL53LB_ERROR_NONE)
-		return core_err(ret_core, 1);
-
-#ifdef MOT_DRV_TOF
-	if (raw_size > sizeof(raw_data))
-		return core_err(VL53LB_ERROR_INVALID_ARGUMENT, 2);
+		return VL53LB_ERROR(VL53LB_ERROR_INVALID_ARGUMENT);
+	memset(&dev->raw_data, 0, sizeof(dev->raw_data));
+	ret = vl53lb_get_range_packet(&dev->core_dev, &dev->raw_data, &raw_size);
+	if (ret != VL53LB_ERROR_NONE)
+		return VL53LB_ERROR(ret);
+	if (raw_size > sizeof(dev->raw_data))
+		return VL53LB_ERROR(VL53LB_ERROR_INVALID_ARGUMENT);
 	if (dev->is_print_raw_data)
-		vl53lb_print_raw_data((uint8_t *)&raw_data, raw_size);
-#endif //MOT_DRV_TOF
+		vl53lb_print_raw_data((uint8_t *)&dev->raw_data, raw_size);
 
-	ret = vl53lb_host_algo_processing(&dev->hap_dev, &dev->results, (uint8_t *)&raw_data,
+	ret = vl53lb_host_algo_processing(&dev->hap_dev, &dev->results, (uint8_t *)&dev->raw_data,
 					  raw_size);
 	if (dev->psample_ring)
-		vl53lb_dump_data_frame(dev->psample_ring, &raw_data, raw_size,
+		vl53lb_dump_data_frame(dev->psample_ring, &dev->raw_data, raw_size,
 				       dev->results.meta.stream_count);
-	if (ret != VL53LB_HAP_NO_ERR)
-		return ret;
 	return ret;
 }
 
@@ -578,19 +607,23 @@ VL53LB_Error VL53LB_GetResult(struct VL53LB_Dev *dev)
  *
  * @return
  *  - VL53LB_ERR_NONE on success.
- *  - Core error wrapped by @ref core_err() on failure.
+ *  - Encoded low-level/core error returned by @ref VL53LB_ERROR() on device access failure.
+ *  - Original HAP/XC1 error code returned as-is on host algorithm failure.
+ *
+ * Error source can be identified by the top bit of the returned value.
  */
 VL53LB_Error VL53LB_SetDetectionThresholds(struct VL53LB_Dev *dev,
 					   vl53lb_threshold_config_t *p_thresholds)
 {
-	vl53lb_error_t ret_core;
+	VL53LB_Error ret = VL53LB_ERR_NONE;
 
 	if (dev == NULL || p_thresholds == NULL)
-		return core_err(VL53LB_ERROR_INVALID_ARGUMENT, 0);
+		return VL53LB_ERROR(VL53LB_ERROR_INVALID_ARGUMENT);
 	if (p_thresholds->notification_mode == dev->thresholds.notification_mode &&
 	    p_thresholds->threshold_distance_mode == dev->thresholds.threshold_distance_mode &&
-	    p_thresholds->threshold_no_distance == dev->thresholds.threshold_no_distance &&
+	    p_thresholds->threshold_pk_rate_mode == dev->thresholds.threshold_pk_rate_mode &&
 	    p_thresholds->threshold_distance_select == dev->thresholds.threshold_distance_select &&
+	    p_thresholds->threshold_no_distance == dev->thresholds.threshold_no_distance &&
 	    p_thresholds->threshold_distance_upper == dev->thresholds.threshold_distance_upper &&
 	    p_thresholds->threshold_distance_lower == dev->thresholds.threshold_distance_lower &&
 	    p_thresholds->threshold_pk_rate_upper == dev->thresholds.threshold_pk_rate_upper &&
@@ -598,9 +631,9 @@ VL53LB_Error VL53LB_SetDetectionThresholds(struct VL53LB_Dev *dev,
 	    p_thresholds->threshold_snr_confidence_threshold ==
 		    dev->thresholds.threshold_snr_confidence_threshold)
 		return VL53LB_ERR_NONE;
-	ret_core = vl53lb_set_detection_thresholds(&dev->core_dev, p_thresholds);
-	if (ret_core != VL53LB_ERROR_NONE)
-		return core_err(ret_core, 1);
+	ret = vl53lb_set_detection_thresholds(&dev->core_dev, p_thresholds);
+	if (ret != VL53LB_ERROR_NONE)
+		return VL53LB_ERROR(ret);
 	dev->thresholds = *p_thresholds;
 	return VL53LB_ERR_NONE;
 }
@@ -613,18 +646,21 @@ VL53LB_Error VL53LB_SetDetectionThresholds(struct VL53LB_Dev *dev,
  *
  * @return
  *  - VL53LB_ERR_NONE on success.
- *  - Core error wrapped by @ref core_err() on failure.
+ *  - Encoded low-level/core error returned by @ref VL53LB_ERROR() on device access failure.
+ *  - Original HAP/XC1 error code returned as-is on host algorithm failure.
+ *
+ * Error source can be identified by the top bit of the returned value.
  */
 VL53LB_Error VL53LB_GetDetectionThresholds(struct VL53LB_Dev *dev,
 					   vl53lb_threshold_config_t *p_thresholds)
 {
-	vl53lb_error_t ret_core;
+	VL53LB_Error ret = VL53LB_ERR_NONE;
 
 	if (dev == NULL || p_thresholds == NULL)
-		return core_err(VL53LB_ERROR_INVALID_ARGUMENT, 0);
-	ret_core = vl53lb_get_detection_thresholds(&dev->core_dev, p_thresholds);
-	if (ret_core != VL53LB_ERROR_NONE)
-		return core_err(ret_core, 1);
+		return VL53LB_ERROR(VL53LB_ERROR_INVALID_ARGUMENT);
+	ret = vl53lb_get_detection_thresholds(&dev->core_dev, p_thresholds);
+	if (ret != VL53LB_ERROR_NONE)
+		return VL53LB_ERROR(ret);
 	return VL53LB_ERR_NONE;
 }
 
@@ -635,21 +671,23 @@ VL53LB_Error VL53LB_GetDetectionThresholds(struct VL53LB_Dev *dev,
  *
  * @return
  *  - VL53LB_ERR_NONE on success.
- *  - Core error wrapped by @ref core_err() on failure.
+ *  - Encoded low-level/core error returned by @ref VL53LB_ERROR() on device access failure.
+ *  - Original HAP/XC1 error code returned as-is on host algorithm failure.
+ *
+ * Error source can be identified by the top bit of the returned value.
  */
 VL53LB_Error VL53LB_ReadNVMCali(struct VL53LB_Dev *dev)
 {
 	VL53LB_Error ret = VL53LB_ERR_NONE;
-	vl53lb_error_t ret_core;
 
 	if (dev == NULL)
-		return core_err(VL53LB_ERROR_INVALID_ARGUMENT, 0);
-	ret_core = vl53lb_get_nvm_calibration(&dev->core_dev, (uint8_t *)&dev->nvm_cal,
-					      sizeof(dev->nvm_cal));
-	if (ret_core != VL53LB_ERROR_NONE)
-		return core_err(ret_core, 1);
+		return VL53LB_ERROR(VL53LB_ERROR_INVALID_ARGUMENT);
+	ret = vl53lb_get_nvm_calibration(&dev->core_dev, (uint8_t *)&dev->nvm_cal,
+					 sizeof(dev->nvm_cal));
+	if (ret != VL53LB_ERROR_NONE)
+		return VL53LB_ERROR(ret);
 	dev->is_nvm_cal = 1;
-	return ret;
+	return VL53LB_ERR_NONE;
 }
 
 /**
@@ -661,17 +699,46 @@ VL53LB_Error VL53LB_ReadNVMCali(struct VL53LB_Dev *dev)
  *
  * @return
  *  - VL53LB_ERR_NONE on success.
- *  - Core error wrapped by @ref core_err() on failure.
+ *  - Encoded low-level/core error returned by @ref VL53LB_ERROR() on device access failure.
+ *  - Original HAP/XC1 error code returned as-is on host algorithm failure.
+ *
+ * Error source can be identified by the top bit of the returned value.
  */
 VL53LB_Error VL53LB_GetUID(struct VL53LB_Dev *dev, uint64_t *p_sensor_uid)
 {
-	vl53lb_error_t ret_core;
+	VL53LB_Error ret = VL53LB_ERR_NONE;
 
 	if (dev == NULL || p_sensor_uid == NULL)
-		return core_err(VL53LB_ERROR_INVALID_ARGUMENT, 0);
-	ret_core = vl53lb_get_sensor_uid(&dev->core_dev, p_sensor_uid);
-	if (ret_core != VL53LB_ERROR_NONE)
-		return core_err(ret_core, 1);
+		return VL53LB_ERROR(VL53LB_ERROR_INVALID_ARGUMENT);
+	ret = vl53lb_get_sensor_uid(&dev->core_dev, p_sensor_uid);
+	if (ret != VL53LB_ERROR_NONE)
+		return VL53LB_ERROR(ret);
+	return VL53LB_ERR_NONE;
+}
+
+/**
+ * @brief Get the sensor test program FMT version.
+ *
+ * @param dev            Pointer to device instance.
+ * @param p_test_version Pointer to a 32-bit variable that will receive
+ *                       the test version. Must not be NULL.
+ *
+ * @return
+ *  - VL53LB_ERR_NONE on success.
+ *  - Core error wrapped by @ref core_err() on failure.
+ */
+VL53LB_Error VL53LB_GetTestVersion(struct VL53LB_Dev *dev, uint32_t *p_test_version)
+{
+	VL53LB_Error ret = VL53LB_ERR_NONE;
+	uint32_t test_version;
+
+	if (dev == NULL || p_test_version == NULL)
+		return VL53LB_ERROR(VL53LB_ERROR_INVALID_ARGUMENT);
+	ret = vl53lb_get_test_version(&dev->core_dev, &test_version);
+	if (ret != VL53LB_ERROR_NONE)
+		return VL53LB_ERROR(ret);
+
+	*p_test_version = vl53lb_swab32(test_version);
 	return VL53LB_ERR_NONE;
 }
 
@@ -705,25 +772,24 @@ VL53LB_Error VL53LB_CalibrateXtalk(struct VL53LB_Dev *dev, uint8_t distance_mode
 				   uint32_t buff_size)
 {
 	VL53LB_Error ret;
-	vl53lb_error_t ret_core;
+	vl53lb_error_t stop_ret;
 	uint8_t value, index;
-	vl53lb_range_packet_t raw_data;
 	uint16_t raw_size;
 	struct vl53lb_range_config range_config = { VL53LB_RANGING_MODE_CONTINUOUS, distance_mode,
 						    30, 28300, 1 };
 
 	/* Validate calibration arguments. */
 	if (dev == NULL || distance_mode > VL53LB_DISTANCE_MODE__LONG)
-		return core_err(VL53LB_ERROR_INVALID_ARGUMENT, 0);
+		return VL53LB_ERROR(VL53LB_ERROR_INVALID_ARGUMENT);
 
 	/* Initialize sensor and HAP before calibration. */
 	ret = VL53LB_SensorInit(dev);
 	if (ret != VL53LB_ERR_NONE)
-		return core_err(ret, 1);
+		return ret;
 
 	ret = vl53lb_host_algo_processing_calibration_init(&dev->hap_dev, &dev->cal);
 	if (ret != VL53LB_HAP_NO_ERR)
-		return core_err(ret, 2);
+		return ret;
 
 	/* Map NVM calibration data into HAP structures. */
 	ret = vl53lb_host_algo_processing_nvm_calibration_mapper(
@@ -737,7 +803,7 @@ VL53LB_Error VL53LB_CalibrateXtalk(struct VL53LB_Dev *dev, uint8_t distance_mode
 	/* Apply 28.3ms@30hz range configuration. */
 	ret = VL53LB_SetRangeConfig(dev, &range_config);
 	if (ret != VL53LB_ERR_NONE)
-		return core_err(ret, 2);
+		return ret;
 
 	/* These values are set to these default values in
 	 * vl53lb_host_algo_processing_calibration_init but can be tuned by the user for better
@@ -757,9 +823,9 @@ VL53LB_Error VL53LB_CalibrateXtalk(struct VL53LB_Dev *dev, uint8_t distance_mode
 		return ret;
 
 	/* Start continuous ranging. */
-	ret_core = vl53lb_start_ranging(&dev->core_dev);
-	if (ret_core != VL53LB_ERROR_NONE)
-		return core_err(ret_core, 3);
+	ret = vl53lb_start_ranging(&dev->core_dev);
+	if (ret != VL53LB_ERROR_NONE)
+		return VL53LB_ERROR(ret);
 	if (dev->psample_ring)
 		memset(dev->psample_ring, 0, sizeof(struct vl53lb_debug_sample_ring));
 
@@ -768,41 +834,41 @@ VL53LB_Error VL53LB_CalibrateXtalk(struct VL53LB_Dev *dev, uint8_t distance_mode
 		/* Wait for data ready with timeout. */
 		for (index = 0; index < 200; index++) {
 			vl53lb_wait_ms(NULL, 1);
-			ret_core = vl53lb_check_data_ready(&dev->core_dev, &value);
-			if (ret_core != VL53LB_ERROR_NONE) {
-				ret = core_err(ret_core, 4);
+			ret = vl53lb_check_data_ready(&dev->core_dev, &value);
+			if (ret != VL53LB_ERROR_NONE) {
+				ret = VL53LB_ERROR(ret);
 				goto FAIL_XTALK;
 			}
 			if (value == 1)
 				break;
 		}
 		if (index >= 200) {
-			ret = core_err(VL53LB_ERROR_TIMEOUT, 5);
+			ret = VL53LB_ERROR(VL53LB_ERROR_TIMEOUT);
 			goto FAIL_XTALK;
 		}
 
 		/* Read histogram and range buffer. */
-		memset(&raw_data, 0, sizeof(raw_data));
-		ret_core = vl53lb_get_range_packet(&dev->core_dev, &raw_data, &raw_size);
-		if (ret_core != VL53LB_ERROR_NONE) {
-			ret = core_err(ret_core, 6);
+		memset(&dev->raw_data, 0, sizeof(dev->raw_data));
+		ret = vl53lb_get_range_packet(&dev->core_dev, &dev->raw_data, &raw_size);
+		if (ret != VL53LB_ERROR_NONE) {
+			ret = VL53LB_ERROR(ret);
 			goto FAIL_XTALK;
 		}
 
 		/* Process calibration with HAP*/
 		ret = vl53lb_host_algo_processing_calibration(&dev->hap_dev, &dev->cal,
-							      (uint8_t *)&raw_data, raw_size);
+							      (uint8_t *)&dev->raw_data, raw_size);
 		if (dev->psample_ring)
-			vl53lb_dump_data_frame(dev->psample_ring, &raw_data, raw_size,
+			vl53lb_dump_data_frame(dev->psample_ring, &dev->raw_data, raw_size,
 					       dev->cal.cal_data.status.call_count);
 		if (ret != VL53LB_HAP_NO_ERR)
 			goto FAIL_XTALK;
 	} while (dev->cal.cal_data.status.call_count < VL53LB_CAL_MAX_SAMPLES);
 
 	/* Stop ranging after calibration completes. */
-	ret_core = vl53lb_stop_ranging(&dev->core_dev);
-	if (ret_core != VL53LB_ERROR_NONE) {
-		ret = core_err(ret_core, 7);
+	ret = vl53lb_stop_ranging(&dev->core_dev);
+	if (ret != VL53LB_ERROR_NONE) {
+		ret = VL53LB_ERROR(ret);
 		return ret;
 	}
 
@@ -829,11 +895,16 @@ VL53LB_Error VL53LB_CalibrateXtalk(struct VL53LB_Dev *dev, uint8_t distance_mode
 	}
 	dev->is_xtalk[distance_mode] = 1;
 	dev->range_config.distance_mode = VL53LB_DISTANCE_MODE_INVALID;
-	return ret;
+	return VL53LB_ERR_NONE;
 
 FAIL_XTALK:
-	/* Ensure ranging is stopped in case of calibration failure. */
-	vl53lb_stop_ranging(&dev->core_dev);
+	/* Ensure ranging is stopped in case of calibration failure.
+	 * Preserve the original error in ret even if stop also fails.
+	 */
+	stop_ret = vl53lb_stop_ranging(&dev->core_dev);
+	if (stop_ret != VL53LB_ERROR_NONE)
+		/* Intentionally ignored: cleanup failure must not hide original error. */
+		(void)stop_ret;
 	return ret;
 }
 
@@ -872,10 +943,10 @@ FAIL_XTALK:
  */
 VL53LB_Error VL53LB_DecodeXtalkBuf(struct VL53LB_Dev *dev, uint8_t *cal_buf, uint8_t *char_buf)
 {
-	VL53LB_Error ret = VL53LB_XC1_NO_ERROR;
+	VL53LB_Error ret = VL53LB_ERR_NONE;
 
 	if (dev == NULL)
-		return core_err(VL53LB_ERROR_INVALID_ARGUMENT, 0);
+		return VL53LB_ERROR(VL53LB_ERROR_INVALID_ARGUMENT);
 	if (cal_buf) {
 		ret = vl53lb_xc1_cal_data_decode_buffer(VL53LB_XTALK_BUFFER_DATA_EN__RATE_AND_SHAPE,
 							cal_buf, VL53LB_DEF__XC1_CAL_DATA_BUF_SZ,
@@ -905,18 +976,21 @@ VL53LB_Error VL53LB_DecodeXtalkBuf(struct VL53LB_Dev *dev, uint8_t *cal_buf, uin
  *
  * @return
  *  - VL53LB_ERR_NONE on success.
- *  - Core error wrapped by @ref core_err() on failure.
+ *  - Encoded low-level/core error returned by @ref VL53LB_ERROR() on device access failure.
+ *  - Original HAP/XC1 error code returned as-is on host algorithm failure.
+ *
+ * Error source can be identified by the top bit of the returned value.
  */
 VL53LB_Error VL53LB_EnterRetention(struct VL53LB_Dev *dev)
 {
-	vl53lb_error_t ret_core;
+	VL53LB_Error ret = VL53LB_ERR_NONE;
 
 	if (dev == NULL)
-		return core_err(VL53LB_ERROR_INVALID_ARGUMENT, 0);
+		return VL53LB_ERROR(VL53LB_ERROR_INVALID_ARGUMENT);
 
-	ret_core = vl53lb_llutils_enter_go2_retention(&dev->core_dev);
-	if (ret_core != VL53LB_ERROR_NONE)
-		return core_err(ret_core, 1);
+	ret = vl53lb_llutils_enter_go2_retention(&dev->core_dev);
+	if (ret != VL53LB_ERROR_NONE)
+		return VL53LB_ERROR(ret);
 
 	dev->range_config.range_mode = VL53LB_RANGING_MODE_INVALID;
 	return VL53LB_ERR_NONE;
@@ -932,17 +1006,20 @@ VL53LB_Error VL53LB_EnterRetention(struct VL53LB_Dev *dev)
  *
  * @return
  *  - VL53LB_ERR_NONE on success.
- *  - Core error wrapped by @ref core_err() on failure.
+ *  - Encoded low-level/core error returned by @ref VL53LB_ERROR() on device access failure.
+ *  - Original HAP/XC1 error code returned as-is on host algorithm failure.
+ *
+ * Error source can be identified by the top bit of the returned value.
  */
 VL53LB_Error VL53LB_ExitRetention(struct VL53LB_Dev *dev)
 {
-	vl53lb_error_t ret_core;
+	VL53LB_Error ret = VL53LB_ERR_NONE;
 
 	if (dev == NULL)
-		return core_err(VL53LB_ERROR_INVALID_ARGUMENT, 0);
+		return VL53LB_ERROR(VL53LB_ERROR_INVALID_ARGUMENT);
 
-	ret_core = vl53lb_llutils_exit_go2_rentention(&dev->core_dev);
-	if (ret_core != VL53LB_ERROR_NONE)
-		return core_err(ret_core, 1);
+	ret = vl53lb_llutils_exit_go2_rentention(&dev->core_dev);
+	if (ret != VL53LB_ERROR_NONE)
+		return VL53LB_ERROR(ret);
 	return VL53LB_ERR_NONE;
 }

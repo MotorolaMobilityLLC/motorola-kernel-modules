@@ -77,12 +77,13 @@ typedef struct {
 	char json_filename[128];
 	char debug_folder[128];
 	char adaptive_xtalk_filename[128];
-	uint16_t range_rate_hz;
+	uint32_t range_rate_hz;
 	uint32_t integration_time_us;
 	uint32_t max_loop;
 	uint8_t distance_mode;
 	uint8_t cal_mode;
 	uint64_t sensor_uid;
+	uint32_t test_version;
 	uint32_t suspend_power;
 	struct vl53lb_detection_thd detection_thd;
 	uint8_t debug;
@@ -90,6 +91,7 @@ typedef struct {
 } vl53lb_ctx_t;
 
 int example_get_uid(vl53lb_ctx_t *ctx);
+int example_get_test_version(vl53lb_ctx_t *ctx);
 int example_set_suspend_power(vl53lb_ctx_t *ctx);
 int example_set_timing(vl53lb_ctx_t *ctx);
 int example_get_timing(vl53lb_ctx_t *ctx);
@@ -110,6 +112,7 @@ int example_dump_data(vl53lb_ctx_t *ctx);
 
 int vl53lb_sensor_init(vl53lb_ctx_t *ctx);
 int vl53lb_get_uid(vl53lb_ctx_t *ctx);
+int vl53lb_get_test_version(vl53lb_ctx_t *ctx);
 int vl53lb_set_suspend_power(vl53lb_ctx_t *ctx);
 int vl53lb_set_xtalk(vl53lb_ctx_t *ctx);
 int read_input_event(vl53lb_ctx_t *ctx, struct vl53lb_range_data *range_data);

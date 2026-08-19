@@ -13,10 +13,8 @@
  */
 
 #include "platform.h"
-#include "vl53lb_module.h"
+#include "vl53lb_core.h"
 #include <linux/delay.h>
-#include <linux/gpio/consumer.h>
-#include <linux/i2c.h>
 
 #define MS_TO_US(ms) ((ms) * 1000U)
 #define MAX_COUNT 1000
@@ -27,9 +25,7 @@ uint8_t vl53lb_write(vl53lb_configuration_t *p_dev, uint16_t RegisterAdress, uin
 		     uint32_t size)
 {
 	int ret = 0;
-	struct VL53LB_Dev *dev = container_of(p_dev, struct VL53LB_Dev, core_dev);
-	struct vl53lb_drvdata *drvdata = container_of(dev, struct vl53lb_drvdata, dev);
-	struct i2c_client *client = drvdata->client;
+	struct i2c_client *client = p_dev->iodata.client;
 	struct i2c_msg msg;
 	uint16_t reg_addr;
 	uint32_t remaining;
@@ -37,7 +33,7 @@ uint8_t vl53lb_write(vl53lb_configuration_t *p_dev, uint16_t RegisterAdress, uin
 	uint32_t offset = 0;
 	u8 buf[2 + VL53LB_I2C_CHUNK_SIZE];
 
-	if (!p_value && size > 0)
+	if (size == 0 || !p_value || !client)
 		return VL53LB_ERROR_INVALID_ARGUMENT;
 
 	while (offset < size) {
@@ -73,9 +69,7 @@ uint8_t vl53lb_read(vl53lb_configuration_t *p_dev, uint16_t RegisterAdress, uint
 		    uint32_t size)
 {
 	int ret = 0;
-	struct VL53LB_Dev *dev = container_of(p_dev, struct VL53LB_Dev, core_dev);
-	struct vl53lb_drvdata *drvdata = container_of(dev, struct vl53lb_drvdata, dev);
-	struct i2c_client *client = drvdata->client;
+	struct i2c_client *client = p_dev->iodata.client;
 	uint32_t offset = 0;
 	struct i2c_msg msg[2];
 	uint16_t reg_addr;
@@ -83,7 +77,7 @@ uint8_t vl53lb_read(vl53lb_configuration_t *p_dev, uint16_t RegisterAdress, uint
 	uint16_t len;
 	u8 buf[2];
 
-	if (size == 0 || !p_value)
+	if (size == 0 || !p_value || !client)
 		return VL53LB_ERROR_INVALID_ARGUMENT;
 
 	while (offset < size) {
@@ -164,11 +158,9 @@ uint8_t vl53lb_wait_us(vl53lb_configuration_t *p_dev, uint32_t delay_us)
 uint8_t vl53lb_write_gpio(vl53lb_configuration_t *p_dev, uint8_t num, uint8_t value)
 {
 	uint8_t ret = VL53LB_ERROR_INVALID_ARGUMENT;
-	struct VL53LB_Dev *dev = container_of(p_dev, struct VL53LB_Dev, core_dev);
-	struct vl53lb_drvdata *drvdata = container_of(dev, struct vl53lb_drvdata, dev);
 
-	if (num == 2 && drvdata->gpio_sync) {
-		gpiod_set_value_cansleep(drvdata->gpio_sync, value);
+	if (num == 2 && p_dev->iodata.gpio_sync) {
+		gpiod_set_value_cansleep(p_dev->iodata.gpio_sync, value);
 		vl53lb_wait_us(p_dev, 200);
 		ret = VL53LB_ERROR_NONE;
 	}
@@ -212,7 +204,6 @@ uint8_t vl53lb_wait8_for_bitmask(vl53lb_configuration_t *p_dev, uint16_t address
 	return VL53LB_ERROR_TIMEOUT;
 }
 
-#ifdef MOT_DRV_TOF
 void vl53lb_print_raw_data(const uint8_t *pbuffer, uint32_t buffer_size)
 {
 	if (!pbuffer || !buffer_size)
@@ -221,4 +212,3 @@ void vl53lb_print_raw_data(const uint8_t *pbuffer, uint32_t buffer_size)
 	print_hex_dump(KERN_INFO, "vl53lb raw: ", DUMP_PREFIX_OFFSET, 16, 1, pbuffer, buffer_size,
 		       false);
 }
-#endif //MOT_DRV_TOF

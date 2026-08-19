@@ -124,11 +124,18 @@ int32_t vl53lb_hip_corr_gen1_start_rng_init(
 	vl53lb_hip_corr1_clear_work_peak(pwork);
 	vl53lb_hip_corr1_clear_results(&(pdevice->results));
 
-	vl53lb_hip_corr1_shape_init(
-		pdevice->results.cfg_meta.distance_mode,
-		palgo->cfg.corr_rectangular_pulse_en,
-		palgo->filter.latency,
-		&(pwork->hist));
+	status =
+		vl53lb_hip_corr1_shape_init(
+			pdevice->results.cfg_meta.distance_mode,
+			palgo->cfg.corr_rectangular_pulse_en,
+			palgo->filter.latency,
+			&(pwork->hist));
+
+	if (status < VL53LB_HAP_NO_ERR) {
+		VL53LB_HAP_LOGD(
+			"vl53lb_hip_corr1_shape_init() failed\n");
+		return status;
+	}
 
 	vl53lb_hip_corr1_filter(
 		0,
@@ -192,6 +199,16 @@ int32_t vl53lb_hip_corr_gen1_min_value(
 			VL53LB_HIP_CORR1_FUNC_ID__MIN_VALUE,
 			(uint8_t)VL53LB_HAP_NULL_PTR,
 			(uint8_t)4);
+		return status;
+	}
+
+	if (((phist->channel.hist__no_of_bins < 8U) ||
+	     (phist->channel.hist__no_of_bins > (uint8_t)VL53LB_DEF__HIP_HIST_MAX_BINS))) {
+		status = vl53lb_hap_error_handler(
+			VL53LB_HIP_ALGO_CORR_GEN1_ID,
+			VL53LB_HIP_CORR1_FUNC_ID__MIN_VALUE,
+			(uint8_t)VL53LB_HIP_CORR1_ERROR_HIST_NO_OF_BINS_INVALID,
+			(uint8_t)5);
 		return status;
 	}
 
@@ -380,6 +397,16 @@ int32_t vl53lb_hip_corr_gen1_xtalk_window(
 		return status;
 	}
 
+	if (((phist->channel.hist__no_of_bins < 8U) ||
+	     (phist->channel.hist__no_of_bins > (uint8_t)VL53LB_DEF__HIP_HIST_MAX_BINS))) {
+		status = vl53lb_hap_error_handler(
+			VL53LB_HIP_ALGO_CORR_GEN1_ID,
+			VL53LB_HIP_CORR1_FUNC_ID__XTALK_PULSE,
+			(uint8_t)VL53LB_HIP_CORR1_ERROR_HIST_NO_OF_BINS_INVALID,
+			(uint8_t)5);
+		return status;
+	}
+
 	pcfg    = &(pdevice->cfg.hist_pipe_cfg);
 	pedge   = &(pdevice->results.xmon_edge);
 	pwindow = &(pdevice->results.xmon_window);
@@ -395,7 +422,11 @@ int32_t vl53lb_hip_corr_gen1_xtalk_window(
 	vl53lb_hip_corr1_find_xtalk_window_fsm_init(pwindow);
 	vl53lb_hip_corr1_clear_target(ptgt_xmon);
 
-	if (pedge->edge_status) {
+	xmon_location = prng_xtalk->xtalk_monitor_location;
+
+	if ((pedge->edge_status > 0) &&
+		(xmon_location >= 0) &&
+		(xmon_location < (int32_t)VL53LB_DEF__HIP_HIST_MAX_BINS)) {
 
 		xmon_location = prng_xtalk->xtalk_monitor_location;
 		xmon_events = phist->events.hist__bin_events[xmon_location];
@@ -474,6 +505,27 @@ int32_t vl53lb_hip_corr_gen1_peak_init(
 		return status;
 	}
 
+	if (((phist->channel.hist__no_of_bins < 8U) ||
+	     (phist->channel.hist__no_of_bins > (uint8_t)VL53LB_DEF__HIP_HIST_MAX_BINS))) {
+		status = vl53lb_hap_error_handler(
+			VL53LB_HIP_ALGO_CORR_GEN1_ID,
+			VL53LB_HIP_CORR1_FUNC_ID__PEAK_INIT,
+			(uint8_t)VL53LB_HIP_CORR1_ERROR_HIST_NO_OF_BINS_INVALID,
+			(uint8_t)5);
+		return status;
+	}
+
+	if ((pxtalk != NULL) &&
+		((pxtalk->channel.hist__no_of_bins < 8U) ||
+	    (pxtalk->channel.hist__no_of_bins > (uint8_t)VL53LB_DEF__HIP_HIST_MAX_BINS))) {
+		status = vl53lb_hap_error_handler(
+			VL53LB_HIP_ALGO_CORR_GEN1_ID,
+			VL53LB_HIP_CORR1_FUNC_ID__PEAK_INIT,
+			(uint8_t)VL53LB_HIP_CORR1_ERROR_XTALK_NO_OF_BINS_INVALID,
+			(uint8_t)6);
+		return status;
+	}
+
 	pcfg = &(pdevice->cfg.hist_pipe_cfg);
 	hist_type = phist->channel.hist__type;
 
@@ -498,17 +550,17 @@ int32_t vl53lb_hip_corr_gen1_peak_init(
 		&(palgo->filter),
 		&(pwork->corr));
 
-	if ((pxtalk == NULL) || (palgo->ip.corr_ctrl_xtalk_en == 0U)) {
+	if ((pxtalk != NULL) && (palgo->ip.corr_ctrl_xtalk_en > 0U)) {
+		vl53lb_hip_corr1_padded_hist(
+			pxtalk,
+			&(palgo->filter),
+			&(pwork->hist));
+	} else {
 		palgo->ip.corr_ctrl_xtalk_en = 0U;
 		memset(
 			&(pwork->hist),
 			0U,
 			sizeof(struct vl53lb_hip_corr1_hist));
-	} else {
-		vl53lb_hip_corr1_padded_hist(
-			pxtalk,
-			&(palgo->filter),
-			&(pwork->hist));
 	}
 
 	memcpy(
@@ -568,7 +620,7 @@ int32_t vl53lb_hip_corr_gen1_peak_finder(
 
 	vl53lb_hip_corr1_clear_target(ptgt);
 
-	(void)vl53lb_hip_corr1_find_peak(
+	vl53lb_hip_corr1_find_peak(
 		&(pdevice->cfg.hist_pipe_cfg),
 		palgo,
 		pwork,

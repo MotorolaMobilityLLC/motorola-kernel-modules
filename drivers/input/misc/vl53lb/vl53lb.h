@@ -74,6 +74,7 @@
  *   float distance_mm = (float)distance_mm / RANGE_SCALE_FACTOR;
  */
 #define RANGE_SCALE_FACTOR (1u << 2u)
+#define REFLECTANCE_SCALE_FACTOR (1u << 2u)
 #define SNR_SCALE_FACTOR (1u << 4u)
 #define SIGMA_SCALE_FACTOR (1u << 6u)
 #define SPAD_SCALE_FACTOR (1u << 8u)
@@ -87,7 +88,7 @@
  *                       From 10us to  1000000 / range_rate_hz.
  */
 struct vl53lb_range_timing {
-	__u16 range_rate_hz;
+	__u32 range_rate_hz;
 	__u32 integration_time_us;
 };
 
@@ -98,6 +99,8 @@ struct vl53lb_range_timing {
  *                       0 = IN_WINDOW, 1 = OUT_OF_WINDOW, 2 = LESS_OR_EQUAL_MIN,
  *                       3 = GREATER_THAN_MAX, 4 = EQUAL_MIN, 5 = NOT_EQUAL_MIN,
  *                       6 = NO_TARGET.
+ * @distance_select:     Select the source of distance
+ *                       0 = Median range distance, 1 = Min range distance.
  * @pk_rate_mode:        Peak rate detection mode.
  *                       0 = IN_WINDOW, 1 = OUT_OF_WINDOW, 2 = LESS_OR_EQUAL_MIN,
  *                       3 = GREATER_THAN_MAX, 4 = EQUAL_MIN, 5 = NOT_EQUAL_MIN,
@@ -110,6 +113,8 @@ struct vl53lb_range_timing {
  *                       (scaled by RATE_SCALE_FACTOR).
  * @snr_threshold:       SNR threshold in fixed-point units
  *                       (scaled by SNR_SCALE_FACTOR).
+ * @notify_no_target:    Enable / Disable notification if no target
+ *                       0 = Disable notification, 1 = Enable notification.
  *
  * A target is first matched against the distance criteria and the peak rate
  * criteria independently, according to @distance_mode/@distance_low_mm/
@@ -123,12 +128,14 @@ struct vl53lb_range_timing {
 struct vl53lb_detection_thd {
 	__u8 enable;
 	__u8 distance_mode;
+	__u8 distance_select;
 	__u8 pk_rate_mode;
 	__u16 distance_low_mm;
 	__u16 distance_high_mm;
 	__u32 pk_rate_low;
 	__u32 pk_rate_high;
 	__u16 snr_threshold;
+	__u16 notify_no_target;
 };
 
 /**
@@ -152,14 +159,16 @@ enum vl53lb_param_id {
  * @u.distance_mode: Distance mode value.
  * @u.range_timing:  Ranging timing configuration.
  * @u.detection_thd: Distance threshold configuration.
+ * @u.reserved:      Reserved for future parameter types
  */
 struct vl53lb_param {
-	enum vl53lb_param_id id;
+	__u32 id;
 	union {
-		__u8 range_mode;
-		__u8 distance_mode;
+		__u32 range_mode;
+		__u32 distance_mode;
 		struct vl53lb_range_timing range_timing;
 		struct vl53lb_detection_thd detection_thd;
+		__u8 reserved[20];
 	} u;
 };
 
@@ -169,6 +178,7 @@ struct vl53lb_param {
  *                              0 ~ 4 = INVALID, 5 = VALID, 6 = VALID_1ST_RNG,
  *                              9 = VALID_MERGED_PULSE, 17 = VALID_PILE_UP,
  *                              19 = VALID_CLIPPED, 20 = VALID_XTALK.
+ * @reserved:                   Reserved bytes
  * @distance_mm:                Measured distance in millimetres.
  * @range_mm_min:               Estimated minimum distance of the range
  *                               interval in millimetres.
@@ -180,32 +190,37 @@ struct vl53lb_param {
  *                               per SPAD (fixed point per HAP definition).
  * @range_snr:                  Signal-to-noise ratio for the target (unit
  *                               as defined by the HAP results structure).
+ * @reflectance_pc:             Estimated target reflectance in percent
+ *                               (fixed point per HAP definition).
  */
 struct vl53lb_target_data {
 	__u8 range_status;
+	__u8 reserved[3];
 	__s16 distance_mm;
 	__s16 range_mm_min;
 	__s16 range_mm_max;
 	__u16 range_sigma_mm;
 	__u32 signal_rate_mcps_per_spad;
 	__u16 range_snr;
+	__u16 reflectance_pc;
 };
 
 /**
  * struct vl53lb_range_data - Range result data reported to user space.
  * @time_stamp_us:              Timestamp in microseconds (system time).
- * @stream_count:               Frame/stream counter provided by device.
  * @ambient_rate_mcps_per_spad: Ambient rate (MCPS) per SPAD (fixed‑point,
  *                               see @rtn_rate_fractional_bits).
  * @rtn_rate_fractional_bits:   Number of fractional bits used for rate
  *                               fields in this result.
  * @spad_count:                 Effective SPAD count used for the measurement.
  * @dmax:                       Estimated maximum range (DMAX) in millimetres.
+ * @stream_count:               Frame/stream counter provided by device.
  * @xtalk_change:               Crosstalk-change flag; when non-zero indicates
  *                               that a new internal xtalk value has been
  *                               computed since the last report.
  * @xtalk_value:                Current applied crosstalk value in cps/SPAD.
  * @xtalk_monitor:              Current monitored crosstalk value in cps/SPAD.
+ * @reserved:                   Reserved for future range data
  * @num_obj:                    Number of valid targets stored in @target[]
  *                               (0..8).
  * @target:                     Per-target result array; only the first
@@ -213,14 +228,15 @@ struct vl53lb_target_data {
  */
 struct vl53lb_range_data {
 	__u64 time_stamp_us;
-	__u8 stream_count;
 	__u32 ambient_rate_mcps_per_spad;
 	__u16 rtn_rate_fractional_bits;
 	__u16 spad_count;
 	__u16 dmax;
+	__u8 stream_count;
 	__u8 xtalk_change;
 	__u32 xtalk_value;
 	__u32 xtalk_monitor;
+	__u8 reserved[3];
 	__u8 num_obj;
 	struct vl53lb_target_data target[8];
 };
@@ -229,7 +245,9 @@ struct vl53lb_range_data {
  * struct vl53lb_xtalk_cali - Crosstalk calibration parameters and outputs.
  * @in_distance_mode:  Input: distance mode used for calibration
  *                      (0 = SHORT, 1 = MEDIUM, 2 = LONG).
+ * @in_reserved:       Input: reserved for future parameters
  * @out_xtalk_value:   Output: calibrated xtalk in cps per SPAD (scaled integer).
+ * @out_reserved:      Output: reserved for future outputs
  * @out_cal_buf:       Output: encoded crosstalk calibration buffer
  *                      (RATE_AND_SHAPE, size = 30 bytes).
  * @out_char_buf:      Output: encoded crosstalk characterization buffer
@@ -237,7 +255,9 @@ struct vl53lb_range_data {
  */
 struct vl53lb_xtalk_cali {
 	__u8 in_distance_mode;
+	__u8 in_reserved[3];
 	__u32 out_xtalk_value;
+	__u8 out_reserved[2];
 	__u8 out_cal_buf[30];
 	__u8 out_char_buf[452];
 };
@@ -403,6 +423,14 @@ struct vl53lb_adaptive_buf {
  * Direction: read-only
  * Argument : struct vl53lb_adaptive_buf
  */
-#define IOCTL_GET_ADAPTIVE_BUF _IOR('a', 0x0e, struct vl53lb_adaptive_buf)
+#define IOCTL_GET_ADAPTIVE_BUF _IOR('a', 0x0f, struct vl53lb_adaptive_buf)
+
+/**
+ * IOCTL_GET_TEST_VERSION - Get the test program FMT version.
+ *
+ * Direction: read-only
+ * Argument : __u32
+ */
+#define IOCTL_GET_TEST_VERSION _IOR('a', 0x10, __u32)
 
 #endif /* VL53LB_H_ */
