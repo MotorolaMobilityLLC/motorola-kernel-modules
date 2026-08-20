@@ -125,6 +125,9 @@ typedef struct phase_s
     PHASE_USAGE usage;
     PROX_STATUS state;
 
+    u16 force_release_cap;
+    u16 current_cap;
+
     struct input_dev *input;
     struct sensors_classdev sensor_class;
 
@@ -236,7 +239,7 @@ typedef struct self_s
 // Extra log time
 //=================================================================================================
 #define LOG_CHIP_NAME SMTC_CHIP_NAME
-#define _I2C_ADDR (self && self->client) ? self->client->addr : 0
+#define _SENSOR_ID (self) ? self->id : -1
 
 #if CFG_EXTRA_LOG_TIME
 #define EXTRA_LOG_DATE_TIME 0
@@ -304,16 +307,16 @@ static char* get_log_time(void)
 }
 #endif //LINUX_VERSION_CODE < KERNEL_VERSION(6, 3, 0)
 
-#define LOG_DBG(fmt, args...)   pr_debug("%s" LOG_CHIP_NAME"_%X " "%s(%d):" fmt "\n", get_log_time(), _I2C_ADDR, __func__, __LINE__, ##args)
-#define LOG_INF(fmt, args...)   pr_info ("%s" LOG_CHIP_NAME"_%X " "%s(%d):" fmt "\n", get_log_time(), _I2C_ADDR, __func__, __LINE__, ##args)
-#define LOG_WRN(fmt, args...)   pr_warn ("%s" LOG_CHIP_NAME"_%X " "%s(%d):" fmt "\n", get_log_time(), _I2C_ADDR, __func__, __LINE__, ##args)
-#define LOG_ERR(fmt, args...)   pr_err  ("%s" LOG_CHIP_NAME"_%X " "%s(%d):" fmt "\n", get_log_time(), _I2C_ADDR, __func__, __LINE__, ##args)
+#define LOG_DBG(fmt, args...)   pr_debug("%s" LOG_CHIP_NAME"_s%d " "%s(%d):" fmt "\n", get_log_time(), _SENSOR_ID, __func__, __LINE__, ##args)
+#define LOG_INF(fmt, args...)   pr_info ("%s" LOG_CHIP_NAME"_s%d " "%s(%d):" fmt "\n", get_log_time(), _SENSOR_ID, __func__, __LINE__, ##args)
+#define LOG_WRN(fmt, args...)   pr_warn ("%s" LOG_CHIP_NAME"_s%d " "%s(%d):" fmt "\n", get_log_time(), _SENSOR_ID, __func__, __LINE__, ##args)
+#define LOG_ERR(fmt, args...)   pr_err  ("%s" LOG_CHIP_NAME"_s%d " "%s(%d):" fmt "\n", get_log_time(), _SENSOR_ID, __func__, __LINE__, ##args)
 
 #else //CFG_EXTRA_LOG_TIME
-#define LOG_DBG(fmt, args...)   pr_debug(LOG_CHIP_NAME"_%X " "%s(%d):" fmt "\n", _I2C_ADDR, __func__, __LINE__, ##args)
-#define LOG_INF(fmt, args...)   pr_info (LOG_CHIP_NAME"_%X " "%s(%d):" fmt "\n", _I2C_ADDR, __func__, __LINE__, ##args)
-#define LOG_WRN(fmt, args...)   pr_warn (LOG_CHIP_NAME"_%X " "%s(%d):" fmt "\n", _I2C_ADDR, __func__, __LINE__, ##args)
-#define LOG_ERR(fmt, args...)   pr_err  (LOG_CHIP_NAME"_%X " "%s(%d):" fmt "\n", _I2C_ADDR, __func__, __LINE__, ##args)
+#define LOG_DBG(fmt, args...)   pr_debug(LOG_CHIP_NAME"_%X " "%s(%d):" fmt "\n", _SENSOR_ID, __func__, __LINE__, ##args)
+#define LOG_INF(fmt, args...)   pr_info (LOG_CHIP_NAME"_%X " "%s(%d):" fmt "\n", _SENSOR_ID, __func__, __LINE__, ##args)
+#define LOG_WRN(fmt, args...)   pr_warn (LOG_CHIP_NAME"_%X " "%s(%d):" fmt "\n", _SENSOR_ID, __func__, __LINE__, ##args)
+#define LOG_ERR(fmt, args...)   pr_err  (LOG_CHIP_NAME"_%X " "%s(%d):" fmt "\n", _SENSOR_ID, __func__, __LINE__, ##args)
 #define get_log_time() ""
 #endif //CFG_EXTRA_LOG_TIME
 
@@ -617,6 +620,9 @@ static int read_and_clear_irq(Self self, u32 *irq_src)
     return ret;
 }
 
+#if 0
+//Disable probing i2c addr on fodable device.
+// Another 9377 will be probed when both chips are connected to the same I2C bus
 static int probe_i2c_addr(Self self, u32 *chip_id_out)
 {
     int ret;
@@ -659,6 +665,7 @@ static int probe_i2c_addr(Self self, u32 *chip_id_out)
     LOG_ERR("Failed to probe smtc %s on all addr={0x20, 0x28, 0x2C}", SMTC_CHIP_NAME);
     return -EIO;
 }
+#endif
 
 static int check_hardware(Self self)
 {
@@ -669,11 +676,16 @@ RETRY:
     ret = smtc_i2c_read(self, REG_WHOAMI, &chip_id);
     if(ret < 0){
         LOG_ERR("Failed to read chip id. ret= %d.", ret);
-        ret = probe_i2c_addr(self, &chip_id);
-        if (ret<0){
-            return ret;
-        }
+        //Disable probing i2c addr on fodable device.
+        // Another 9377 will be probed when both chips are connected to the same I2C bus
+
+        //ret = probe_i2c_addr(self, &chip_id);
+        //if (ret<0){
+        //    return ret;
+        //}
+        return ret;
     }
+
     LOG_INF("chip_id=0x%X", chip_id);
     chip_id = smtc_get_chip_id(chip_id);
     //chip_id = 0x12; //simulate chip id error
@@ -1076,7 +1088,6 @@ static void smtc_log_dbg_data(Self self, int phid, PROX_STATUS state)
     phase_p phase;
     u32 use_hex, avg_hex, dif_hex, dlt_hex;
     s32 main_use, main_raw, avg, diff, ref_ph, ref_use, dlt_var;
-    u8 i2c_addr = self->client->addr;
 
     smtc_i2c_read(self, REG_RAW_DATA, &reg_val);
     main_raw = (s32)reg_val>>10;
@@ -1107,14 +1118,14 @@ static void smtc_log_dbg_data(Self self, int phid, PROX_STATUS state)
     }
 
     pr_info(
-    "%sSMTC_DBG_%X PH=%d DIFF=%d PH%d_USE=%d RAW=%d USE=%d AVG=%d STATE=%d OFF=%d DLT=%d SMTC_END\n",
-    get_log_time(), self->client->addr,
+    "%sSMTC_DBG_S%d PH=%d DIFF=%d PH%d_USE=%d RAW=%d USE=%d AVG=%d STATE=%d OFF=%d DLT=%d SMTC_END\n",
+    get_log_time(), self->id,
     phid, diff, ref_ph, ref_use, main_raw, main_use, avg, state, off, dlt_var);
 
     if (self->dbg_flag.log_hex_data){
         pr_info(
-        "%sSMTC_HEX_%X PH=%d USE=0x%X AVG=0x%X DIF=0x%X DLT=0x%X SMTC_END\n",
-        get_log_time(), i2c_addr,
+        "%sSMTC_HEX_S%d PH=%d USE=0x%X AVG=0x%X DIF=0x%X DLT=0x%X SMTC_END\n",
+        get_log_time(),self->id,
         phid, use_hex, avg_hex, dif_hex, dlt_hex);
     }
 }
@@ -1154,6 +1165,7 @@ static void log_raw_data(Self self)
         offset = (u16)(reg_val & OFFSET_VAL_MASK);
         dcap = off_to_dcap(offset);
         state = ph_prox_state[phid];
+        phase->current_cap = dcap / 100;
 
         ref_ph = self->main_map_ref[phid];
         if (phase->usage != MAIN || ref_ph == -1){
@@ -1165,8 +1177,8 @@ static void log_raw_data(Self self)
         }
 
         pr_info(
-        "%sSMTC_DAT_%X PH=%d DIFF=%d PH%d_USE=%d USE=%d AVG=%d STATE=%d OFF=%d CAP=%d.%d SMTC_END\n",
-        get_log_time(), self->client->addr,
+        "%sSMTC_DAT_S%d PH=%d DIFF=%d PH%d_USE=%d USE=%d AVG=%d STATE=%d OFF=%d CAP=%d.%d SMTC_END\n",
+        get_log_time(), self->id,
         phid, diff, ref_ph, ref_use, useful, average, state, offset, dcap/100, dcap%100);
     }
 
@@ -1479,6 +1491,16 @@ DEVICE_ATTR_STORE(headset)
 }
 #endif //CONFIG_CAPSENSE_HEADSET_STATE
 
+static void process_phase_cap_cmd(Self self, u32 phid, u32 cap)
+{
+    if (phid>(NUM_PHASES-1)){
+        LOG_ERR("Invalid phase=%d", phid);
+        return;
+    }
+    LOG_INF("Set phase=%d force release cap=%d", phid, cap);
+    self->phases[phid].force_release_cap = cap;
+}
+
 static void smtc_test_func(Self self)
 {
     LOG_INF("Add your debug function here");
@@ -1489,11 +1511,12 @@ static void smtc_test_func(Self self)
 //=================================================================================================
 DEVICE_ATTR_STORE(debug)
 {
-    int cmd, arg;
+    int cnt, cmd, arg, arg1;
     Self self = dev_get_drvdata(dev);
     debug_p dbg_flag = &self->dbg_flag;
 
-    if (sscanf(buf, "%d,%d", &cmd, &arg) != 2){
+    cnt = sscanf(buf, "%d,%d,%d", &cmd, &arg, &arg1);
+    if (cnt < 2){
         LOG_ERR("Invalid command format. Use 'cat debug' to show the usages.");
         return -EINVAL;
     }
@@ -1512,6 +1535,9 @@ DEVICE_ATTR_STORE(debug)
         cfg_esd_recovery(self, arg);
         break;
 #endif
+    case 6:
+        process_phase_cap_cmd(self, (u32)arg, (u32)arg1);
+        break;
 
 #if SIMULATE_I2C_ERR
     case 20:
@@ -1530,7 +1556,7 @@ DEVICE_ATTR_STORE(debug)
 DEVICE_ATTR_SHOW(debug)
 {
     return sprintf(buf, "%s",
-        "Usage: echo 'cmd,arg' > debug\n"
+        "Usage: echo 'cmd,arg [,arg1]' > debug\n"
         "cmd:\n"
 
         "3: Turn on(arg=1) | off(arg=0), default=0\n"
@@ -1540,7 +1566,7 @@ DEVICE_ATTR_SHOW(debug)
         "5: Turn on(arg=1) | off(arg=0), default=1\n"
         "   Enable(arg=1) | disable(arg=0) ESD recovery.\n"
 #endif
-
+        "6: Set phase=arg force release cap threshold=arg1\n"
 #if SIMULATE_I2C_ERR
         "20: Enable(arg=1) | disable(arg=0), default=0\n"
         "   Simulating i2c read/write error.\n"
@@ -2096,12 +2122,12 @@ static void process_touch_status(Self self)
 {
     int phid;
     u32 prox_state = 0;
-    bool status_changed=false;
     phase_p phase;
     struct input_dev *input;
-    char msg_updated_status[128];
-    char msg_prox_status[128];
+    char msg_updated_status[128]={0};
+    char msg_prox_status[128]={0};
     int msg_len = 0;
+    bool status_changed=false;
 
     if (self->variables.cfg_forete_detected == 0){
         smtc_i2c_read(self, REG_PROX_STATUS, &prox_state);
@@ -2115,6 +2141,18 @@ static void process_touch_status(Self self)
 
     LOG_DBG("prox_state= 0x%X", prox_state);
     log_raw_data(self);
+
+    for (phid=0; phid<NUM_PHASES; phid++)
+    {
+        phase = &self->phases[phid];
+        if (phase->force_release_cap !=0 && phase->current_cap > phase->force_release_cap){
+            LOG_WRN("The cap of %s = %d > %d, force all phases to release",
+                phase->name, phase->current_cap, phase->force_release_cap);
+
+            prox_state = 0;
+            break;
+        }
+    }
 
     // Protect hardware state evaluation from parallel sysfs vs interrupt execution
     mutex_lock(&self->phen_lock);
@@ -2322,6 +2360,40 @@ static int main_map_ref_dts(Self self, struct device_node *of_node)
     return 0;
 }
 
+static int phase_cap_dts(Self self, struct device_node *of_node)
+{
+    int num_phases, phid;
+    u16 main_phid, main_cap;
+    u32 phase_cap[NUM_PHASES*2];
+
+    num_phases = of_property_count_u32_elems(of_node, "phase-cap");
+    if (num_phases <= 0 || num_phases % 2 != 0 || num_phases/2 > NUM_PHASES){
+        LOG_ERR("Invalid phase-cap num= %d", num_phases);
+        return -EINVAL;
+    }
+    LOG_DBG("num_phases=%d", num_phases);
+
+    if (of_property_read_u32_array(of_node, "phase-cap", phase_cap, num_phases)){
+        LOG_ERR("Invalid dts item: phase-cap");
+        return -EINVAL;
+    }
+
+    for (phid=0; phid<num_phases/2; phid++)
+    {
+        main_phid = (u16)phase_cap[phid*2];
+        main_cap  = (u16)phase_cap[phid*2+1];
+        LOG_DBG("phid=%d cap=%d", main_phid, main_cap);
+
+        if (main_phid >= NUM_PHASES){
+            LOG_ERR("Invalid dts item: phase-cap main_phid=%d", main_phid);
+            return -EINVAL;
+        }
+        self->phases[main_phid].force_release_cap = main_cap;
+    }
+
+    return 0;
+}
+
 static int parse_dts_power_supply(Self self, struct device_node *of_node)
 {
     int ret = 0;
@@ -2508,6 +2580,14 @@ static int parse_dts(Self self)
         return -EINVAL;
     }
 
+    if (of_property_read_u32(of_node, "semtech,id", &dev_id)) {
+        LOG_INF("Failed to read semtech,id from dts, default to 0");
+        self->id = 0;
+    } else {
+        self->id = dev_id;
+    }
+    LOG_DBG("sensor id= %d", self->id);
+
     ret = parse_dts_power_supply(self, of_node);
     if (ret < 0){return ret;}
 
@@ -2543,13 +2623,10 @@ static int parse_dts(Self self)
     }
     LOG_DBG("chip_id= 0x%X", self->chip_id);
 
-    if (of_property_read_u32(of_node, "semtech,id", &dev_id)) {
-        LOG_INF("Failed to read semtech,id from dts, default to 0");
-        self->id = 0;
-    } else {
-        self->id = dev_id;
+    if (phase_cap_dts(self, of_node) < 0){
+        LOG_ERR("Failed to parse phase-cap from dts.");
+        return -EINVAL;
     }
-    LOG_DBG("device id= %d", self->id);
 
     return 0;
 }
@@ -2753,7 +2830,7 @@ static void vdd_power_off_on(Self self, bool on)
 static bool check_i2c_error(Self self)
 {
     //return true when an error has been detected and hanlded, else false
-    int ret;
+    //int ret;
     u32 irq_mask;
     power_supply_p power_supply = &self->power_supply;
     esd_recovery_p esd = &self->esd;
@@ -2774,15 +2851,20 @@ static bool check_i2c_error(Self self)
             vdd_power_off_on(self, true);
             msleep(50);
         }else{
-            ret = probe_i2c_addr(self, NULL);
-            if (ret < 0){
-                if (self->esd.check_interval < ESD_CHECK_INTERVAL_MAX){
-                    LOG_DBG("Increace the check interval by %d seconds", ESD_CHECK_INTERVAL_NOR);
-                    self->esd.check_interval += ESD_CHECK_INTERVAL_NOR;
-                }
-                return true;
-            }
-            msleep(50);
+            //Disable probing i2c addr on fodable device.
+            // Another 9377 will be probed when both chips are connected to the same I2C bus
+
+            //ret = probe_i2c_addr(self, NULL);
+            //if (ret < 0){
+            //    if (self->esd.check_interval < ESD_CHECK_INTERVAL_MAX){
+            //        LOG_DBG("Increace the check interval by %d seconds", ESD_CHECK_INTERVAL_NOR);
+            //        self->esd.check_interval += ESD_CHECK_INTERVAL_NOR;
+            //    }
+            //    return true;
+            //}
+            //msleep(50);
+            LOG_ERR("I2C comunication error is not recoverable");
+            return true;
         }
 
         reset_and_init_chip_esd(self);
