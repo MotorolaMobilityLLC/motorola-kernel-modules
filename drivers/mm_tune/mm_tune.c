@@ -21,6 +21,7 @@
 #include <linux/jiffies.h>
 #include <linux/mm.h>
 #include <linux/swap.h>
+#include <linux/shrinker.h>
 #include <linux/page-isolation.h>
 #include <linux/proc_fs.h>
 #include <linux/seq_file.h>
@@ -31,6 +32,7 @@
 #define ALLOC_CMA          0x80 /* allow allocations from CMA areas */
 
 #define CMA_ENABLE_TIME_MS 4000
+
 //pages threshed
 #define FREE_THRESHOLD (800*1024*1024/PAGE_SIZE)
 
@@ -44,6 +46,17 @@ static int bypass_cycle = 25;
 
 static int dump_once = 0;
 
+#if KERNEL_VERSION(6, 12, 0) <= LINUX_VERSION_CODE
+static struct shrinker *mm_tune_shrinker;
+#elif KERNEL_VERSION(6, 6, 0) <= LINUX_VERSION_CODE
+static struct shrinker mm_tune_shrinker;
+#endif
+
+static inline bool mm_tune_high_pressure(void)
+{
+	return si_mem_available() < mem_thresh;
+}
+
 enum TUNE_EVENT {
 	TUNE_EVENT_FLAG,
 	TUNE_EVENT_CMA_FLAG,
@@ -53,7 +66,6 @@ enum TUNE_EVENT {
 };
 static atomic64_t tune_event[NR_TUNE_EVENTS];
 
-
 static void cma_enable_workfn(struct work_struct *work);
 static DECLARE_DELAYED_WORK(cma_enable_work, cma_enable_workfn);
 
@@ -61,11 +73,16 @@ static void cma_enable_workfn(struct work_struct *work)
 {
 	long num_pages_avail;
 
-	if (!cma_bypass)
+	if (!cma_bypass) {
+		if (bypass_cycle){
+			pr_info("cma_bypass disabled in cnt %d\n", bypass_cycle);
+			bypass_cycle = 0;
+		}
 		return;
+	}
 	/* Get system memory information */
 	num_pages_avail = si_mem_available();
-	if (( num_pages_avail  < mem_thresh ) || (!bypass_cycle))
+	if (mm_tune_high_pressure() || (!bypass_cycle))
 	{
 		pr_info("tune available pages %ld < %d %d \n", num_pages_avail, mem_thresh, bypass_cycle);
 		if (bypass_cycle)
@@ -78,12 +95,36 @@ static void cma_enable_workfn(struct work_struct *work)
 		schedule_delayed_work(&cma_enable_work, msecs_to_jiffies(CMA_ENABLE_TIME_MS));
 	}
 }
+
+static unsigned long mm_tune_shrink_count(struct shrinker *shrink,
+					struct shrink_control *sc)
+{
+	(void)shrink;
+	(void)sc;
+
+	/* Advertise work only when cma_bypass is still enabled and pressure is high. */
+	if (cma_bypass && mm_tune_high_pressure()) {
+		pr_info("mm_tune: high pressure detected, disabling cma\n");
+		cma_bypass = 0;
+	}
+	return 0;
+}
+
+static unsigned long mm_tune_shrink_scan(struct shrinker *shrink,
+					struct shrink_control *sc)
+{
+	(void)shrink;
+	(void)sc;
+	return 0;
+}
 static inline void record_gfp(gfp_t gfp_mask)
 {
 	atomic64_inc(&tune_event[TUNE_EVENT_FLAG]);
 	if ( gfp_mask & __GFP_CMA )
 		atomic64_inc(&tune_event[TUNE_EVENT_CMA_FLAG]);
 }
+
+
 #if KERNEL_VERSION(6, 12, 0) <= LINUX_VERSION_CODE
 static void oem_vh_calc_alloc_flags(void *data, gfp_t gfp_mask,
 						  unsigned int *alloc_flags, bool *bypass)
@@ -136,7 +177,7 @@ static int tune_event_proc_show(struct seq_file *s, void *v)
 
 static int __init mm_tune_init(void)
 {
-    pr_info("%s init\n", __func__);
+	pr_info("%s init\n", __func__);
 #if KERNEL_VERSION(6, 12, 0) <= LINUX_VERSION_CODE
 	register_trace_android_vh_calc_alloc_flags(oem_vh_calc_alloc_flags, NULL);
 #elif KERNEL_VERSION(6, 6, 0) <= LINUX_VERSION_CODE
@@ -145,16 +186,37 @@ static int __init mm_tune_init(void)
 #endif
 	register_trace_android_vh_migration_target_bypass(oem_vh_migration_target_bypass, NULL);
 	register_trace_android_vh_cma_alloc_fail(oem_vh_cma_alloc_fail, NULL);
-	schedule_delayed_work(&cma_enable_work, msecs_to_jiffies(CMA_ENABLE_TIME_MS));
+#if KERNEL_VERSION(6, 12, 0) <= LINUX_VERSION_CODE
+	mm_tune_shrinker = shrinker_alloc(0, "mm_tune-shrinker");
+	if (mm_tune_shrinker) {
+		mm_tune_shrinker->count_objects = mm_tune_shrink_count;
+		mm_tune_shrinker->scan_objects = mm_tune_shrink_scan;
+		shrinker_register(mm_tune_shrinker);
+	}
+#elif KERNEL_VERSION(6, 6, 0) <= LINUX_VERSION_CODE
+	mm_tune_shrinker.count_objects = mm_tune_shrink_count;
+	mm_tune_shrinker.scan_objects = mm_tune_shrink_scan;
+	shrinker_register(&mm_tune_shrinker);
+#endif
 
+	schedule_delayed_work(&cma_enable_work, msecs_to_jiffies(CMA_ENABLE_TIME_MS));
 	proc_create_single_data("mm_tune",0640, NULL, tune_event_proc_show, NULL);
-    return 0;
+	return 0;
 }
 
 static void __exit mm_tune_exit(void)
 {
 	remove_proc_entry("mm_tune", NULL);
 	cancel_delayed_work(&cma_enable_work);
+#if KERNEL_VERSION(6, 12, 0) <= LINUX_VERSION_CODE
+	if (mm_tune_shrinker) {
+		shrinker_free(mm_tune_shrinker);
+		mm_tune_shrinker = NULL;
+	}
+#elif KERNEL_VERSION(6, 6, 0) <= LINUX_VERSION_CODE
+	shrinker_unregister(&mm_tune_shrinker);
+#endif
+
 	unregister_trace_android_vh_cma_alloc_fail(oem_vh_cma_alloc_fail, NULL);
 	unregister_trace_android_vh_migration_target_bypass(oem_vh_migration_target_bypass, NULL);
 #if KERNEL_VERSION(6, 12, 0) <= LINUX_VERSION_CODE
