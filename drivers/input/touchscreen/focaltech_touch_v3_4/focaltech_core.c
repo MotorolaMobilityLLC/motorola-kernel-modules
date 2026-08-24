@@ -1731,6 +1731,9 @@ int fts_power_source_ctrl(struct fts_ts_data *ts_data, int enable)
                     FTS_ERROR("enable vcc_i2c regulator failed,ret=%d", ret);
                 }
             }
+            if (gpio_is_valid(ts_data->pdata->iovcc_gpio)) {
+                gpio_set_value_cansleep(ts_data->pdata->iovcc_gpio, 1);
+            }
 
 #if FTS_PINCTRL_EN
             fts_pinctrl_select_normal(ts_data);
@@ -1756,6 +1759,9 @@ int fts_power_source_ctrl(struct fts_ts_data *ts_data, int enable)
                 if (ret) {
                     FTS_ERROR("disable vcc_i2c regulator failed,ret=%d", ret);
                 }
+            }
+            if (gpio_is_valid(ts_data->pdata->iovcc_gpio)) {
+                gpio_set_value_cansleep(ts_data->pdata->iovcc_gpio, 0);
             }
 #if FTS_PINCTRL_EN
 			if (ts_data->gesture_support == true) {
@@ -1945,8 +1951,27 @@ static int fts_gpio_configure(struct fts_ts_data *data)
         }
     }
 
+    /* request iovcc gpio */
+    if (gpio_is_valid(data->pdata->iovcc_gpio)) {
+        ret = gpio_request(data->pdata->iovcc_gpio, "fts_iovcc_gpio");
+        if (ret) {
+            FTS_ERROR("[GPIO]iovcc gpio request failed");
+            goto err_reset_gpio_dir;
+        }
+
+        ret = gpio_direction_output(data->pdata->iovcc_gpio, 0);
+        if (ret) {
+            FTS_ERROR("[GPIO]iovcc gpio direction set failed");
+            goto err_iovcc_gpio_dir;
+        }
+    }
+
     FTS_FUNC_EXIT();
     return 0;
+
+err_iovcc_gpio_dir:
+    if (gpio_is_valid(data->pdata->iovcc_gpio))
+        gpio_free(data->pdata->iovcc_gpio);
 
 err_reset_gpio_dir:
     if (gpio_is_valid(data->pdata->reset_gpio))
@@ -2071,6 +2096,10 @@ static int fts_parse_dt(struct device *dev, struct fts_ts_platform_data *pdata)
     if (pdata->irq_gpio < 0)
         FTS_ERROR("Unable to get irq_gpio");
 
+    pdata->iovcc_gpio = of_get_named_gpio(np, "focaltech,iovcc-gpio", 0);
+    if (pdata->iovcc_gpio < 0)
+        FTS_ERROR("Unable to get iovcc_gpio");
+
     ret = of_property_read_u32(np, "focaltech,max-touch-number", &temp_val);
     if (ret < 0) {
         FTS_ERROR("Unable to get max-touch-number, please check dts");
@@ -2092,8 +2121,8 @@ static int fts_parse_dt(struct device *dev, struct fts_ts_platform_data *pdata)
     FTS_INFO("max touch number:%d, irq gpio:%d, reset gpio:%d, vdd_gpio:%d",
              pdata->max_touch_number, pdata->irq_gpio, pdata->reset_gpio, pdata->vdd_gpio);
 #else
-    FTS_INFO("max touch number:%d, irq gpio:%d, reset gpio:%d,",
-             pdata->max_touch_number, pdata->irq_gpio, pdata->reset_gpio);
+    FTS_INFO("max touch number:%d, irq gpio:%d, reset gpio:%d, iovcc gpio:%d",
+             pdata->max_touch_number, pdata->irq_gpio, pdata->reset_gpio, pdata->iovcc_gpio);
 #endif
 
 	pdata->edge_ctrl = of_property_read_bool(np,
@@ -2536,6 +2565,8 @@ err_power_init:
         gpio_free(ts_data->pdata->reset_gpio);
     if (gpio_is_valid(ts_data->pdata->irq_gpio))
         gpio_free(ts_data->pdata->irq_gpio);
+    if (gpio_is_valid(ts_data->pdata->iovcc_gpio))
+        gpio_free(ts_data->pdata->iovcc_gpio);
 err_gpio_config:
     kfree_safe(ts_data->touch_buf);
 err_buffer_init:
@@ -2620,6 +2651,9 @@ static int fts_ts_remove_entry(struct fts_ts_data *ts_data)
 
     if (gpio_is_valid(ts_data->pdata->irq_gpio))
         gpio_free(ts_data->pdata->irq_gpio);
+
+    if (gpio_is_valid(ts_data->pdata->iovcc_gpio))
+        gpio_free(ts_data->pdata->iovcc_gpio);
 
 #if FTS_POWER_SOURCE_CUST_EN
     fts_power_source_exit(ts_data);
