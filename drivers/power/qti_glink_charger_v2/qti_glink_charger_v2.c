@@ -46,9 +46,18 @@
 #define MSG_TYPE_NOTIFY			2
 #define OEM_PROPERTY_DATA_SIZE		16
 
-#define OEM_READ_BUF_REQ		0x0101
-#define OEM_WRITE_BUF_REQ		0x0102
-#define OEM_NOTIFY_IND			0x0103
+#define OEM_READ_BUF_REQ(is_adsp_arch)	(is_adsp_arch	\
+					? 0x10000		\
+					: 0x0101)
+
+#define OEM_WRITE_BUF_REQ(is_adsp_arch)	(is_adsp_arch	\
+					? 0x10001		\
+					: 0x0102)
+
+#define OEM_NOTIFY_IND(is_adsp_arch)	(is_adsp_arch	\
+					? 0x10002		\
+					: 0x0103)
+
 #define OEM_SEND_RECE_BUF		0x0104
 
 #define OEM_WAIT_TIME_MS		5000
@@ -179,6 +188,8 @@ struct qti_charger {
 	struct usb_info			usb_info;
 	void				*ipc_log;
 	bool				*debug_enabled;
+
+	bool is_adsp_arch;
 };
 
 static struct qti_charger *this_chip = NULL;
@@ -251,11 +262,11 @@ static int oem_callback(void *priv, void *data, size_t len)
 	mmi_dbg(chg, "owner: %u type: %u opcode: 0x%x len:%zu\n", hdr->owner,
 		hdr->type, hdr->opcode, len);
 
-	if (hdr->opcode == OEM_READ_BUF_REQ)
+	if (hdr->opcode == OEM_READ_BUF_REQ(chg->is_adsp_arch))
 		handle_oem_read_ack(chg, data, len);
-	else if (hdr->opcode == OEM_WRITE_BUF_REQ)
+	else if (hdr->opcode == OEM_WRITE_BUF_REQ(chg->is_adsp_arch))
 		handle_oem_write_ack(chg, data, len);
-	else if (hdr->opcode == OEM_NOTIFY_IND)
+	else if (hdr->opcode == OEM_NOTIFY_IND(chg->is_adsp_arch))
 		handle_oem_notification(chg, data, len);
 	else
 		mmi_err(chg, "Unknown message opcode: %d\n", hdr->opcode);
@@ -301,7 +312,7 @@ static int qti_charger_write(struct qti_charger *chg, u32 property,
 	memset(&oem_buf, 0, sizeof(oem_buf));
 	oem_buf.hdr.owner = MSG_OWNER_OEM;
 	oem_buf.hdr.type = MSG_TYPE_REQ_RESP;
-	oem_buf.hdr.opcode = OEM_WRITE_BUF_REQ;
+	oem_buf.hdr.opcode = OEM_WRITE_BUF_REQ(chg->is_adsp_arch);
 	oem_buf.oem_property_id = property;
 	oem_buf.data_size = val_len;
 	memcpy(oem_buf.buf, val, val_len);
@@ -354,7 +365,7 @@ static int qti_charger_read(struct qti_charger *chg, u32 property,
 
 	oem_buf.hdr.owner = MSG_OWNER_OEM;
 	oem_buf.hdr.type = MSG_TYPE_REQ_RESP;
-	oem_buf.hdr.opcode = OEM_READ_BUF_REQ;
+	oem_buf.hdr.opcode = OEM_READ_BUF_REQ(chg->is_adsp_arch);
 	oem_buf.oem_property_id = property;
 	oem_buf.data_size = val_len;
 
@@ -1440,6 +1451,10 @@ static void qti_charger_notify_work(struct work_struct *work)
 
 static int qti_charger_parse_dt(struct qti_charger *chg)
 {
+	struct device_node *node = chg->dev->of_node;
+
+	chg->is_adsp_arch = of_property_read_bool(node, "mmi,is-adsp-arch");
+	mmi_info(chg, "mmi,is-adsp-arch = %d\n", chg->is_adsp_arch);
 
 	return 0;
 }
