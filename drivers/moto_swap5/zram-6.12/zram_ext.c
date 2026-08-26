@@ -174,14 +174,14 @@ static void copy_to_buf(struct page **pages, void *dst,
 	sizes[1] = size - sizes[0];
 
 	if (sizes[0]) {
-		src = kmap_atomic(pages[idx]);
+		src = kmap_local_page(pages[idx]);
 		memcpy(dst, src + offset, sizes[0]);
-		kunmap_atomic(src);
+		kunmap_local(src);
 	}
 	if (sizes[1]) {
-		src = kmap_atomic(pages[idx + 1]);
+		src = kmap_local_page(pages[idx + 1]);
 		memcpy(dst + sizes[0], src, sizes[1]);
-		kunmap_atomic(src);
+		kunmap_local(src);
 	}
 }
 
@@ -195,9 +195,9 @@ static void print_hex_dump_pages(struct page **src_page, int idx)
 
 	for (i = min_idx; i <= max_idx; i++) {
 		pr_err("%s page\n", keywords[i - idx + 1]);
-		src = kmap_atomic(src_page[i]);
+		src = kmap_local_page(src_page[i]);
 		print_hex_dump_fmt(src, PAGE_SIZE);
-		kunmap_atomic(src);
+		kunmap_local(src);
 	}
 }
 
@@ -213,9 +213,10 @@ static int zram_decomp_page(struct zram *zram, struct page **src_page,
 	int size = handle & (PAGE_SIZE - 1) ? : PAGE_SIZE;
 	int ret = 0, header_sz = sizeof(struct zram_wb_header);
 	u32 index, prio;
-	u8 *src, *dst, *addr;
+	u8 *src = NULL, *dst = NULL, *addr;
 
-	src = kmap_atomic(src_page[page_idx]);
+	/* Step 1: Read header safely and unmap immediately */
+	src = kmap_local_page(src_page[page_idx]);
 	zhdr = (struct zram_wb_header *)(src + offset);
 	index = zhdr->index;
 	if (zhdr->size != size) {
@@ -223,33 +224,52 @@ static int zram_decomp_page(struct zram *zram, struct page **src_page,
 			__func__, size, zhdr->size, src, offset);
 		print_hex_dump_pages(src_page, page_idx);
 		zram_error_count_store(zram, ERR_TYPE2);
-		kunmap_atomic(src);
+		kunmap_local(src);
 		return -EINVAL;
 	}
-	dst = kmap_atomic(dst_page);
-	if (size == PAGE_SIZE) {
-		copy_to_buf(src_page, dst, page_idx, offset + header_sz, size);
-		goto out;
-	}
+	kunmap_local(src);
+	src = NULL; /* Prevent any accidental re-use or double-unmap */
+
 	prio = zram_get_priority(zram, index);
 	zstrm = zcomp_stream_get(zram->comps[prio]);
+
+	/* Step 2: Handle uncompressed case without nested maps */
+	if (size == PAGE_SIZE) {
+		/* copy_to_buf handles its own mapping, call it with no other maps held */
+		copy_to_buf(src_page, zstrm->tmpbuf, page_idx, offset + header_sz, size);
+		dst = kmap_local_page(dst_page);
+		memcpy(dst, zstrm->tmpbuf, size);
+		kunmap_local(dst);
+		zcomp_stream_put(zram->comps[prio]);
+		return 0;
+	}
+
+	/* Step 3: Handle compressed case without nested maps */
+	dst = kmap_local_page(dst_page);
 	if (offset + header_sz + size > PAGE_SIZE) {
 		addr = zstrm->tmpbuf;
+		/* copy_to_buf handles its own mapping */
 		copy_to_buf(src_page, addr, page_idx, offset + header_sz, size);
 	} else {
+		/* Map src only when we need to read from it */
+		src = kmap_local_page(src_page[page_idx]);
 		addr = src + offset + header_sz;
 	}
-	ret = zcomp_decompress(zram->comps[prio],zstrm, addr, size, dst);
+
+	ret = zcomp_decompress(zram->comps[prio], zstrm, addr, size, dst);
 	zcomp_stream_put(zram->comps[prio]);
+
 	if (unlikely(ret)) {
 		pr_err("Decompression failed! err=%d, index=%u, len=%u, vaddr=0x%px\n",
 			 ret, index, size, addr);
 		print_hex_dump_fmt(addr, size);
 		zram_error_count_store(zram, ERR_TYPE1);
 	}
-out:
-	kunmap_atomic(dst);
-	kunmap_atomic(src);
+
+	/* Step 4: Unmap everything that was mapped in this scope */
+	if (src)
+		kunmap_local(src);
+	kunmap_local(dst);
 
 	return ret;
 }
@@ -352,11 +372,11 @@ static void zram_move_to_zspool(struct zram *zram, struct page **pages,
 	u8 *mem;
 
 	while (idx < NR_ZWBS) {
-		mem = kmap_atomic(pages[idx]);
+		mem = kmap_local_page(pages[idx]);
 		zhdr = (struct zram_wb_header *)(mem + offset);
 		index = zhdr->index;
 		size = zhdr->size;
-		kunmap_atomic(mem);
+		kunmap_local(mem);
 
 		/* last object */
 		if (index == UINT_MAX && size == 0) {
@@ -482,6 +502,229 @@ free_pages:
 	return false;
 }
 
+static int zram_decomp_page_precise(struct zram *zram, struct page **src_page,
+		struct page *dst_page, unsigned long handle)
+{
+	struct zcomp_strm *zstrm;
+	int offset = (handle >> PAGE_SHIFT) & (PAGE_SIZE - 1);
+	int size = handle & (PAGE_SIZE - 1) ? : PAGE_SIZE;
+	int ret = 0, header_sz = sizeof(struct zram_wb_header);
+	u32 index, prio;
+	u8 *src = NULL, *dst = NULL, *addr;
+
+	if (unlikely(!zram || !src_page || !src_page[0] || !dst_page))
+		return -EINVAL;
+
+	/* Step 1: Read header safely and unmap immediately */
+	src = kmap_local_page(src_page[0]);
+	index = ((struct zram_wb_header *)(src + offset))->index;
+	kunmap_local(src);
+	src = NULL;
+
+	prio = zram_get_priority(zram, index);
+	zstrm = zcomp_stream_get(zram->comps[prio]);
+
+	/* Step 2: Handle uncompressed case without nested maps */
+	if (size == PAGE_SIZE) {
+		copy_to_buf(src_page, zstrm->tmpbuf, 0, offset + header_sz, size);
+		dst = kmap_local_page(dst_page);
+		memcpy(dst, zstrm->tmpbuf, size);
+		kunmap_local(dst);
+		zcomp_stream_put(zram->comps[prio]);
+		return 0;
+	}
+
+	/* Step 3: Handle compressed case without nested maps */
+	dst = kmap_local_page(dst_page);
+	if (offset + header_sz + size > PAGE_SIZE) {
+		addr = zstrm->tmpbuf;
+		copy_to_buf(src_page, addr, 0, offset + header_sz, size);
+	} else {
+		src = kmap_local_page(src_page[0]);
+		addr = src + offset + header_sz;
+	}
+
+	ret = zcomp_decompress(zram->comps[prio], zstrm, addr, size, dst);
+	zcomp_stream_put(zram->comps[prio]);
+
+	if (unlikely(ret)) {
+		pr_err("Precise decompression failed! err=%d, index=%u, len=%u, vaddr=0x%px\n",
+			 ret, index, size, addr);
+		print_hex_dump_fmt(addr, size);
+		zram_error_count_store(zram, ERR_TYPE1);
+	}
+
+	/* Step 4: Unmap everything that was mapped in this scope */
+	if (src)
+		kunmap_local(src);
+	kunmap_local(dst);
+
+	return ret;
+}
+
+static void zram_precise_read_done_work(struct work_struct *work);
+static void zram_precise_read_end_io(struct bio *bio)
+{
+	struct page *page;
+	struct zram_precise_read_work *zw;
+
+	if (unlikely(!bio || !bio->bi_io_vec || !bio->bi_io_vec[0].bv_page))
+		return;
+
+	page = bio->bi_io_vec[0].bv_page;
+	zw = (struct zram_precise_read_work *)page_private(page);
+	if (unlikely(!zw))
+		return;
+
+	INIT_WORK(&zw->work, zram_precise_read_done_work);
+	schedule_work(&zw->work);
+}
+
+static void zram_precise_read_done_work(struct work_struct *work)
+{
+	struct zram_precise_read_work *zw = container_of(work, struct zram_precise_read_work, work);
+	struct zram *zram;
+	struct page **src_page;
+	struct page *dst_page;
+	struct bio *bio;
+	struct bio *bio_chain;
+	unsigned long blk_idx;
+	int offset;
+	int size;
+	int errno;
+	int i;
+	bool decomp_failed = false;
+
+	if (unlikely(!zw))
+		return;
+
+	zram = zw->zram;
+	src_page = zw->src_page;
+	dst_page = zw->dst_page;
+	bio = zw->bio;
+	bio_chain = zw->bio_chain;
+	blk_idx = zw->handle >> IDX_SHIFT;
+	offset = (zw->handle >> PAGE_SHIFT) & (PAGE_SIZE - 1);
+	size = zw->handle & (PAGE_SIZE - 1) ? : PAGE_SIZE;
+
+	if (unlikely(!bio)) {
+		for (i = 0; i < 2; i++) {
+			if (zw->src_page[i])
+				__free_page(zw->src_page[i]);
+		}
+		if (zw->bio_chain)
+			bio_put(zw->bio_chain);
+		kvfree(zw);
+		return;
+	}
+
+	errno = blk_status_to_errno(bio->bi_status);
+
+	if (dst_page) {
+		if (errno) {
+			if (bio_chain)
+				bio_chain->bi_status = bio->bi_status;
+			pr_err("[ZRAM_PRECISE] Read failed: index=%u, errno=%d\n", zw->index, errno);
+		} else {
+			pr_debug("[ZRAM_PRECISE] Read success: index=%u\n", zw->index);
+			pr_debug("[ZRAM_PRECISE] Decompress start: index=%u\n", zw->index);
+			if (zram_decomp_page_precise(zram, src_page, dst_page, zw->handle)) {
+				if (bio_chain)
+					bio_chain->bi_status = BLK_STS_IOERR;
+				pr_err("[ZRAM_PRECISE] Decompress failed: index=%u\n", zw->index);
+				decomp_failed = true;
+			} else {
+				pr_debug("[ZRAM_PRECISE] Decompress success: index=%u\n", zw->index);
+			}
+		}
+		if (bio_chain)
+			bio_endio(bio_chain);
+	}
+
+	if (!errno && !decomp_failed && zram && src_page) {
+		zram_move_entry(zram, src_page, 0, blk_idx, offset, size, zw->index);
+	}
+
+	for (i = 0; i < 2; i++) {
+		if (zw->src_page[i])
+			__free_page(zw->src_page[i]);
+	}
+	kvfree(zw);
+	bio_put(bio);
+}
+
+static bool zram_read_from_bdev_precise(struct zram *zram, struct page *page,
+		unsigned long handle, u32 index, struct bio *parent)
+{
+	struct zram_precise_read_work *zw;
+	struct bio *bio;
+	unsigned long blk_idx = handle >> IDX_SHIFT;
+	int offset = (handle >> PAGE_SHIFT) & (PAGE_SIZE - 1);
+	int size = handle & (PAGE_SIZE - 1) ? : PAGE_SIZE;
+	int header_sz = sizeof(struct zram_wb_header);
+	int nr_pages = 1;
+	int i;
+
+	if (unlikely(!zram))
+		return false;
+
+	if (offset + header_sz + size > PAGE_SIZE)
+		nr_pages = 2;
+
+	zw = kvzalloc(sizeof(struct zram_precise_read_work), GFP_NOIO);
+	if (!zw)
+		return false;
+
+	bio = bio_alloc(zram->bdev, nr_pages, REQ_OP_READ, GFP_NOIO);
+	if (!bio) {
+		kvfree(zw);
+		return false;
+	}
+
+	bio->bi_opf |= REQ_SYNC | REQ_META | REQ_PRIO | REQ_SWAP;
+	zw->dst_page = page;
+	zw->zram = zram;
+	zw->bio = bio;
+	zw->handle = handle;
+	zw->index = index;
+	bio->bi_end_io = zram_precise_read_end_io;
+	bio->bi_iter.bi_sector = blk_idx * (PAGE_SIZE >> 9);
+
+	for (i = 0; i < nr_pages; i++) {
+		zw->src_page[i] = alloc_page(GFP_NOIO | __GFP_HIGHMEM);
+		if (!zw->src_page[i])
+			goto free_pages;
+		__bio_add_page(bio, zw->src_page[i], PAGE_SIZE, 0);
+	}
+
+	set_page_private(zw->src_page[0], (unsigned long)zw);
+
+	if (parent) {
+		zw->bio_chain = bio_alloc(zram->bdev, 1, REQ_OP_READ, GFP_NOIO);
+		if (!zw->bio_chain)
+			goto free_pages;
+		zw->bio_chain->bi_opf = parent->bi_opf;
+		bio_chain(zw->bio_chain, parent);
+	}
+	pr_debug("[ZRAM_PRECISE] Read start: index=%u, handle=0x%lx, nr_pages=%d, sector=%llu\n",
+		index, handle, nr_pages, (unsigned long long)(blk_idx * (PAGE_SIZE >> 9)));
+	submit_bio(bio);
+
+	return true;
+
+free_pages:
+	for (i = 0; i < nr_pages; i++) {
+		if (zw->src_page[i])
+			__free_page(zw->src_page[i]);
+	}
+	if (zw->bio_chain)
+		bio_put(zw->bio_chain);
+	kvfree(zw);
+	bio_put(bio);
+
+	return false;
+}
+
 int try_read_from_bdev(struct zram *zram, struct page *page,
 		u32 index, struct bio *parent, bool wait)
 {
@@ -494,23 +737,32 @@ int try_read_from_bdev(struct zram *zram, struct page *page,
 		return -ENOENT;
 	}
 	handle = zram_get_element(zram, index);
+
+	if (page) {
+		/* Page fault path: precise sub-chunk read (1-2 pages) */
+		zram_slot_unlock(zram, index);
+		if (!zram_read_from_bdev_precise(zram, page, handle, index, parent))
+			return -EBUSY;
+		atomic64_inc(&zram->stats.bd_objreads);
+		return 0;
+	}
+
+	/* Prefetch path: full 256KB chunk read (existing logic) */
 	chunk_idx = blk_to_chunk_idx(handle >> IDX_SHIFT);
 	pin_chunk_bdev(zram, chunk_idx);
 	/* Do not block-wait on concurrent read; just return -EBUSY. */
     if (test_and_set_bit(chunk_idx, zram->read_bitmap) && wait) {
-		ret = zram_hook_read_work(zram, page, handle, chunk_idx);
+		ret = zram_hook_read_work(zram, NULL, handle, chunk_idx);
 		unpin_chunk_bdev(zram, chunk_idx);
 		zram_slot_unlock(zram, index);
 		return ret;
 	}
 	zram_slot_unlock(zram, index);
-	if (!zram_read_from_bdev(zram, page, handle, parent)) {
+	if (!zram_read_from_bdev(zram, NULL, handle, parent)) {
 		clear_bit(chunk_idx, zram->read_bitmap);
 		unpin_chunk_bdev(zram, chunk_idx);
 		return -EBUSY;
 	}
-	if (page)
-		atomic64_inc(&zram->stats.bd_objreads);
 	return 0;
 }
 
@@ -661,11 +913,11 @@ static void mark_end_of_page(struct zram_wb_buffer *buf)
 	void *mem;
 
 	if (offset + sizeof(struct zram_wb_header) <= PAGE_SIZE) {
-		mem = kmap_atomic(page);
+		mem = kmap_local_page(page);
 		zhdr = (struct zram_wb_header *)(mem + offset);
 		zhdr->index = UINT_MAX;
 		zhdr->size = 0;
-		kunmap_atomic(mem);
+		kunmap_local(mem);
 	}
 }
 
@@ -712,7 +964,7 @@ static int zram_writeback_fill_page(struct zram *zram,
 		return -ENOENT;
 	}
 	src = zs_map_object(zram->mem_pool, handle, ZS_MM_RO);
-	kaddr1 = kmap_atomic(buf->page[idx]);
+	kaddr1 = kmap_local_page(buf->page[idx]);
 	zhdr = (struct zram_wb_header *)(kaddr1 + offset);
 	zhdr->index = index;
 	zhdr->size = size;
@@ -722,18 +974,18 @@ static int zram_writeback_fill_page(struct zram *zram,
 		sizes[0] = PAGE_SIZE - (offset + header_sz);
 		sizes[1] = size - sizes[0];
 		memcpy(dst, src, sizes[0]);
-		kunmap_atomic(kaddr1);
+		kunmap_local(kaddr1);
 		kaddr1 = NULL;
-		kaddr2 = kmap_atomic(buf->page[idx + 1]);
+		kaddr2 = kmap_local_page(buf->page[idx + 1]);
 		memcpy(kaddr2, src + sizes[0], sizes[1]);
 		buf->off[idx + 1] = sizes[1];
 	} else {
 		memcpy(dst, src, size);
 	}
 	if (kaddr1)
-		kunmap_atomic(kaddr1);
+		kunmap_local(kaddr1);
 	if (kaddr2)
-		kunmap_atomic(kaddr2);
+		kunmap_local(kaddr2);
 	zs_unmap_object(zram->mem_pool, handle);
 	zram_slot_unlock(zram, index);
 

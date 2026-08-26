@@ -46,6 +46,17 @@ struct zram_wb_work {
 	u16 nr_waits;
 };
 
+struct zram_precise_read_work {
+	struct work_struct work;
+	struct page *src_page[2];
+	struct page *dst_page;
+	struct bio *bio;
+	struct bio *bio_chain;
+	struct zram *zram;
+	unsigned long handle;
+	u32 index;
+};
+
 struct zram_wb_entry {
 	u32 index;
 	int offset;

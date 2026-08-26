@@ -1455,8 +1455,10 @@ retry:
 		zram_slot_unlock(zram, index);
 #ifdef CONFIG_ZRAM_EXT
 		ret = try_read_from_bdev(zram, page, index, parent, time_before(jiffies,timeout));
-		if (ret== -ENOENT || ret == -EBUSY)
+		if (ret == -ENOENT || ret == -EBUSY) {
+			cond_resched();
 			goto retry;
+		}
 #else
 		ret = read_from_bdev(zram, page, zram_get_element(zram, index),
 				     parent);
