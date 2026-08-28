@@ -136,8 +136,8 @@ enum CHECKSUM_MODE {
 #define MAX_SCAN_FREQ_NUM            8
 #define MAX_SCAN_RATE_NUM            8
 #else
-#define MAX_SCAN_FREQ_NUM            5
-#define MAX_SCAN_RATE_NUM            5
+#define MAX_SCAN_FREQ_NUM            6
+#define MAX_SCAN_RATE_NUM            6
 #endif
 #define MAX_FREQ_NUM_STYLUS          8
 #define MAX_STYLUS_SCAN_FREQ_NUM     6
