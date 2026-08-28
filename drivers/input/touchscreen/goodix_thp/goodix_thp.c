@@ -1330,13 +1330,8 @@ static irqreturn_t goodix_thp_threadirq_func(int irq, void *data)
 
         if (core_data->pm_qos_state && !core_data->suspended) {
                 core_data->pm_qos_value = PM_QOS_TOUCH_WAKEUP_VALUE;
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5,10,0)
-
-                if (!cpu_latency_qos_request_active(&core_data->pm_qos_req)) {
-                        cpu_latency_qos_add_request(&core_data->pm_qos_req, core_data->pm_qos_value);
-                } else {
-                        cpu_latency_qos_update_request(&core_data->pm_qos_req, core_data->pm_qos_value);
-                }
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 10, 0)
+                cpu_latency_qos_update_request(&core_data->pm_qos_req, core_data->pm_qos_value);
 #else
                 pm_qos_update_request(&core_data->pm_qos_req, core_data->pm_qos_value);
 #endif
@@ -1375,11 +1370,10 @@ static irqreturn_t goodix_thp_threadirq_func(int irq, void *data)
 exit:
 #ifdef CONFIG_TOUCHIRQ_UPDATE_QOS
 
-        if (PM_QOS_TOUCH_WAKEUP_VALUE == core_data->pm_qos_value) {
+        if (core_data->pm_qos_state && core_data->pm_qos_value == PM_QOS_TOUCH_WAKEUP_VALUE) {
                 core_data->pm_qos_value = PM_QOS_DEFAULT_VALUE;
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5,10,0)
-
-                cpu_latency_qos_remove_request(&core_data->pm_qos_req);
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 10, 0)
+                cpu_latency_qos_update_request(&core_data->pm_qos_req, core_data->pm_qos_value);
 #else
                 pm_qos_update_request(&core_data->pm_qos_req, core_data->pm_qos_value);
 #endif
@@ -3261,14 +3255,16 @@ static int goodix_thp_probe(struct platform_device *pdev)
 
         if (!core_data->pm_qos_state) {
                 core_data->pm_qos_value = PM_QOS_DEFAULT_VALUE;
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(5,10,0)
-                if (!cpu_latency_qos_request_active(&core_data->pm_qos_req)) {
-                        cpu_latency_qos_add_request(&core_data->pm_qos_req, core_data->pm_qos_value);
-                } else {
-                        cpu_latency_qos_update_request(&core_data->pm_qos_req, core_data->pm_qos_value);
-                }
+                ts_info(tdev->dev, "adding pm qos request: req=%px, value=%d, node.next=%px, node.prev=%px",
+                        &core_data->pm_qos_req, core_data->pm_qos_value,
+                        core_data->pm_qos_req.node.node_list.next,
+                        core_data->pm_qos_req.node.node_list.prev);
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 10, 0)
+                cpu_latency_qos_add_request(&core_data->pm_qos_req, core_data->pm_qos_value);
 #else
-                pm_qos_add_request(&core_data->pm_qos_req, PM_QOS_CPU_DMA_LATENCY, core_data->pm_qos_value);
+                pm_qos_add_request(&core_data->pm_qos_req,
+                                   PM_QOS_CPU_DMA_LATENCY,
+                                   core_data->pm_qos_value);
 #endif
                 ts_info(tdev->dev, "add qos request in touch driver.");
                 core_data->pm_qos_state = 1;
@@ -3338,6 +3334,21 @@ err_init_pen_dev:
         misc_deregister(&core_data->thp_misc_dev);
 out:
         if (r) {
+                if (core_data->irq > 0) {
+                        devm_free_irq(&pdev->dev, core_data->irq, core_data);
+                        core_data->irq = 0;
+                }
+#ifdef CONFIG_TOUCHIRQ_UPDATE_QOS
+                if (core_data->pm_qos_state) {
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 10, 0)
+                        if (cpu_latency_qos_request_active(&core_data->pm_qos_req))
+                                cpu_latency_qos_remove_request(&core_data->pm_qos_req);
+#else
+                        pm_qos_remove_request(&core_data->pm_qos_req);
+#endif
+                        core_data->pm_qos_state = 0;
+                }
+#endif
                 platform_set_drvdata(pdev, NULL);
                 ts_info(tdev->dev, "Cleared pdev drvdata due to probe failure");
                 kfree_safe(core_data->frame_mmap_list.buf);
@@ -3353,9 +3364,26 @@ static void goodix_thp_remove(struct platform_device *pdev)
         struct thp_ts_device *tdev = core_data->ts_dev;
 
         ts_info(tdev->dev, "IN");
+
+        if (core_data->irq > 0) {
+                devm_free_irq(&pdev->dev, core_data->irq, core_data);
+                core_data->irq = 0;
+        }
+
 #ifdef CONFIG_INPUT_TOUCHSCREEN_MMI
         ts_info(tdev->dev, "goodix_ts_mmi_dev_unregister");
         goodix_ts_mmi_dev_unregister(pdev);
+#endif
+#ifdef CONFIG_TOUCHIRQ_UPDATE_QOS
+        if (core_data->pm_qos_state) {
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 10, 0)
+                if (cpu_latency_qos_request_active(&core_data->pm_qos_req))
+                        cpu_latency_qos_remove_request(&core_data->pm_qos_req);
+#else
+                pm_qos_remove_request(&core_data->pm_qos_req);
+#endif
+                core_data->pm_qos_state = 0;
+        }
 #endif
         goodix_thp_power_off(core_data);
         goodix_thp_sysfs_exit(core_data);
