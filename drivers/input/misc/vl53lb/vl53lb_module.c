@@ -30,13 +30,18 @@
 #include "platform.h"
 #include "vl53lb_module.h"
 
-#define VL53LB_DRIVER_VERSION "1.1.5"
+#define VL53LB_DRIVER_VERSION "1.1.6"
 #define VL53LB_DEVICE_ID 0x53334C42
 #define VL53LB_POLLING_MARGIN_MS 1
 #define VL53LB_RANGE_RATE_MIN_HZ 1
 #define VL53LB_RANGE_RATE_MAX_HZ 60
 #define VL53LB_INTEGRATION_MIN_US 10
 #define VL53LB_AUTOSUSPEND_MS 1000
+
+#define vl53lb_err(drvdata, fmt, ...) dev_err(&(drvdata)->client->dev, fmt, ##__VA_ARGS__)
+#define vl53lb_warn(drvdata, fmt, ...) dev_warn(&(drvdata)->client->dev, fmt, ##__VA_ARGS__)
+#define vl53lb_info(drvdata, fmt, ...) dev_info(&(drvdata)->client->dev, fmt, ##__VA_ARGS__)
+#define vl53lb_dbg(drvdata, fmt, ...) dev_dbg(&(drvdata)->client->dev, fmt, ##__VA_ARGS__)
 
 static long vl53lb_set_param(struct vl53lb_drvdata *drvdata, struct vl53lb_param *param);
 static long vl53lb_set_enable(struct vl53lb_drvdata *drvdata, u32 enable);
@@ -592,7 +597,7 @@ static ssize_t suspend_power_store(struct device *dev, struct device_attribute *
 
 	ret = kstrtouint(buf, 10, &val);
 	if (ret) {
-		dev_err(dev, "%s: invalid suspend_on_stop syntax\n", __func__);
+		dev_err(dev, "%s: invalid suspend_power syntax\n", __func__);
 		return ret;
 	}
 	if (val >= INVALID_PWR_MODE || (val == ULP_MODE && !drvdata->gpio_xshut) ||
@@ -603,7 +608,7 @@ static ssize_t suspend_power_store(struct device *dev, struct device_attribute *
 
 	ret = pm_runtime_resume_and_get(&drvdata->client->dev);
 	if (ret < 0) {
-		pr_err("%s: pm resume failed: %d\n", __func__, (int)ret);
+		dev_err(dev, "%s: pm resume failed: %d\n", __func__, (int)ret);
 		return ret;
 	}
 
@@ -861,8 +866,8 @@ static const struct attribute_group vl53lb_attr_group = {
 static const struct attribute_group *vl53lb_attr_groups[] = { &vl53lb_attr_group, NULL };
 
 /**
- * vl53lb_pr_err() - Print a decoded VL53LB error message.
- * @dev:  Device used for logging context, or NULL to use pr_err().
+ * vl53lb_log_api_error() - Decode and log a VL53LB API/core error.
+ * @drvdata: Valid driver private data for the target device.
  * @func: Caller function name, typically __func__.
  * @desc: Short description of the failed operation.
  * @err:  Encoded VL53LB error value.
@@ -870,29 +875,43 @@ static const struct attribute_group *vl53lb_attr_groups[] = { &vl53lb_attr_group
  * No message is printed when @err is 0 or when mandatory string parameters
  * are NULL.
  */
-static void vl53lb_pr_err(struct device *dev, const char *func, const char *desc, VL53LB_Error err)
+static void vl53lb_log_api_error(struct vl53lb_drvdata *drvdata, const char *func, const char *desc,
+				 VL53LB_Error err)
 {
 	u32 error = (u32)err;
 
 	if ((error == 0U) || (func == NULL) || (desc == NULL))
 		return;
-	if ((error >> 31U) == 0U) {
-		if (dev)
-			dev_err(dev, "%s: %s: core line=%u error=%u\n", func, desc, error & 0xFFFFU,
-				(error >> 16U) & 0xFFU);
-		else
-			pr_err("%s: %s: core line=%u error=%u\n", func, desc, error & 0xFFFFU,
-			       (error >> 16U) & 0xFFU);
-	} else {
-		if (dev)
-			dev_err(dev, "%s: %s: hap module=%u function=%u error=%u value=%u\n", func,
-				desc, (error >> 24U) & 0x7FU, (error >> 16U) & 0xFFU,
-				(error >> 8U) & 0xFFU, error & 0xFFU);
-		else
-			pr_err("%s: %s: hap module=%u function=%u error=%u value=%u\n", func, desc,
-			       (error >> 24U) & 0x7FU, (error >> 16U) & 0xFFU,
-			       (error >> 8U) & 0xFFU, error & 0xFFU);
+	if ((error >> 31U) == 0U)
+		vl53lb_err(drvdata, "%s: %s: core line=%u error=%u\n", func, desc, error & 0xFFFFU,
+			   (error >> 16U) & 0xFFU);
+	else
+		vl53lb_err(drvdata, "%s: %s: hap module=%u function=%u error=%u value=%u\n", func,
+			   desc, (error >> 24U) & 0x7FU, (error >> 16U) & 0xFFU,
+			   (error >> 8U) & 0xFFU, error & 0xFFU);
+}
+
+/**
+ * vl53lb_handle_resume_reinit() - Handle sensor re-initialization after resume.
+ * @drvdata: Driver private data.
+ *
+ * Returns: 0 on success, negative errno on failure.
+ */
+static long vl53lb_handle_resume_reinit(struct vl53lb_drvdata *drvdata)
+{
+	VL53LB_Error status = VL53LB_ERR_NONE;
+
+	if (drvdata->resume_reinit) {
+		vl53lb_info(drvdata, "%s: VL53LB_SensorInit(%u)\n", __func__,
+			    drvdata->dev.init_param.start_stop_use_gpio_not_reg);
+		status = VL53LB_SensorInit(&drvdata->dev);
+		if (status) {
+			vl53lb_log_api_error(drvdata, __func__, "VL53LB_SensorInit", status);
+			return -EIO;
+		}
+		drvdata->resume_reinit = false;
 	}
+	return 0;
 }
 
 /**
@@ -910,17 +929,18 @@ static long vl53lb_get_param(struct vl53lb_drvdata *drvdata, struct vl53lb_param
 	switch (param->id) {
 	case RANGE_MODE:
 		param->u.range_mode = drvdata->range_mode;
-		pr_info("%s: get range_mode [%u]\n", __func__, param->u.range_mode);
+		vl53lb_info(drvdata, "%s: get range_mode [%u]\n", __func__, param->u.range_mode);
 		break;
 	case DISTANCE_MODE:
 		param->u.distance_mode = drvdata->distance_mode;
-		pr_info("%s: get distance_mode [%u]\n", __func__, param->u.distance_mode);
+		vl53lb_info(drvdata, "%s: get distance_mode [%u]\n", __func__,
+			    param->u.distance_mode);
 		break;
 	case RANGE_TIMING:
 		param->u.range_timing = drvdata->range_timing;
-		pr_info("%s: get range_timing [%uus, %uHz]\n", __func__,
-			param->u.range_timing.integration_time_us,
-			param->u.range_timing.range_rate_hz);
+		vl53lb_info(drvdata, "%s: get range_timing [%uus, %uHz]\n", __func__,
+			    param->u.range_timing.integration_time_us,
+			    param->u.range_timing.range_rate_hz);
 		break;
 	case DETECTION_THD:
 		param->u.detection_thd.enable = drvdata->threshold.notification_mode;
@@ -937,7 +957,8 @@ static long vl53lb_get_param(struct vl53lb_drvdata *drvdata, struct vl53lb_param
 		param->u.detection_thd.snr_threshold =
 			drvdata->threshold.threshold_snr_confidence_threshold;
 		param->u.detection_thd.notify_no_target = drvdata->threshold.threshold_no_distance;
-		pr_info("%s: get detection thd [%u, %u, %u, %u, %u, %u, %u, %u, %u, %u]\n",
+		vl53lb_info(
+			drvdata, "%s: get detection thd [%u, %u, %u, %u, %u, %u, %u, %u, %u, %u]\n",
 			__func__, param->u.detection_thd.enable,
 			param->u.detection_thd.distance_mode,
 			param->u.detection_thd.distance_select, param->u.detection_thd.pk_rate_mode,
@@ -948,7 +969,7 @@ static long vl53lb_get_param(struct vl53lb_drvdata *drvdata, struct vl53lb_param
 		break;
 	default:
 		ret = -EPERM;
-		pr_err("%s: wrong input param id %d\n", __func__, param->id);
+		vl53lb_err(drvdata, "%s: wrong input param id %d\n", __func__, param->id);
 	}
 	mutex_unlock(&drvdata->lock);
 
@@ -974,20 +995,23 @@ static long vl53lb_update_param(struct vl53lb_drvdata *drvdata, struct vl53lb_pa
 	case RANGE_MODE:
 		if (param->u.range_mode <= VL53LB_RANGING_MODE_AUTONOMOUS) {
 			drvdata->range_mode = (u8)param->u.range_mode;
-			pr_info("%s: set range_mode [%u]\n", __func__, drvdata->range_mode);
+			vl53lb_info(drvdata, "%s: set range_mode [%u]\n", __func__,
+				    param->u.range_mode);
 		} else {
 			ret = -EINVAL;
-			pr_err("%s: range_mode [%u] is invalid.\n", __func__, param->u.range_mode);
+			vl53lb_err(drvdata, "%s: range_mode [%u] is invalid.\n", __func__,
+				   param->u.range_mode);
 		}
 		break;
 	case DISTANCE_MODE:
 		if (param->u.distance_mode <= VL53LB_DISTANCE_MODE__LONG) {
 			drvdata->distance_mode = (u8)param->u.distance_mode;
-			pr_info("%s: set distance_mode [%u]\n", __func__, param->u.distance_mode);
+			vl53lb_info(drvdata, "%s: set distance_mode [%u]\n", __func__,
+				    param->u.distance_mode);
 		} else {
 			ret = -EINVAL;
-			pr_err("%s: distance_mode [%u] is invalid.\n", __func__,
-			       param->u.distance_mode);
+			vl53lb_err(drvdata, "%s: distance_mode [%u] is invalid.\n", __func__,
+				   param->u.distance_mode);
 		}
 		break;
 	case RANGE_TIMING:
@@ -997,14 +1021,14 @@ static long vl53lb_update_param(struct vl53lb_drvdata *drvdata, struct vl53lb_pa
 		    param->u.range_timing.integration_time_us <=
 			    1000000 / param->u.range_timing.range_rate_hz) {
 			drvdata->range_timing = param->u.range_timing;
-			pr_info("%s: set range_timing [%uus, %uHz]\n", __func__,
-				param->u.range_timing.integration_time_us,
-				param->u.range_timing.range_rate_hz);
+			vl53lb_info(drvdata, "%s: set range_timing [%uus, %uHz]\n", __func__,
+				    param->u.range_timing.integration_time_us,
+				    param->u.range_timing.range_rate_hz);
 		} else {
 			ret = -EINVAL;
-			pr_err("%s: range_timing [%uus, %uHz] is invalid.\n", __func__,
-			       param->u.range_timing.integration_time_us,
-			       param->u.range_timing.range_rate_hz);
+			vl53lb_err(drvdata, "%s: range_timing [%uus, %uHz] is invalid.\n", __func__,
+				   param->u.range_timing.integration_time_us,
+				   param->u.range_timing.range_rate_hz);
 		}
 		break;
 	case DETECTION_THD:
@@ -1036,7 +1060,9 @@ static long vl53lb_update_param(struct vl53lb_drvdata *drvdata, struct vl53lb_pa
 				param->u.detection_thd.snr_threshold;
 			drvdata->threshold.threshold_no_distance =
 				(uint8_t)param->u.detection_thd.notify_no_target;
-			pr_info("%s: set detection thd [%u, %u, %u, %u, %u, %u, %u, %u, %u, %u]\n",
+			vl53lb_info(
+				drvdata,
+				"%s: set detection thd [%u, %u, %u, %u, %u, %u, %u, %u, %u, %u]\n",
 				__func__, param->u.detection_thd.enable,
 				param->u.detection_thd.distance_mode,
 				param->u.detection_thd.distance_select,
@@ -1049,22 +1075,23 @@ static long vl53lb_update_param(struct vl53lb_drvdata *drvdata, struct vl53lb_pa
 				param->u.detection_thd.notify_no_target);
 		} else {
 			ret = -EINVAL;
-			pr_err("%s: thd [%u, %u, %u, %u, %u, %u, %u, %u, %u, %u] is invalid.\n",
-			       __func__, param->u.detection_thd.enable,
-			       param->u.detection_thd.distance_mode,
-			       param->u.detection_thd.distance_select,
-			       param->u.detection_thd.pk_rate_mode,
-			       param->u.detection_thd.distance_low_mm,
-			       param->u.detection_thd.distance_high_mm,
-			       param->u.detection_thd.pk_rate_low,
-			       param->u.detection_thd.pk_rate_high,
-			       param->u.detection_thd.snr_threshold,
-			       param->u.detection_thd.notify_no_target);
+			vl53lb_err(drvdata,
+				   "%s: thd [%u, %u, %u, %u, %u, %u, %u, %u, %u, %u] is invalid.\n",
+				   __func__, param->u.detection_thd.enable,
+				   param->u.detection_thd.distance_mode,
+				   param->u.detection_thd.distance_select,
+				   param->u.detection_thd.pk_rate_mode,
+				   param->u.detection_thd.distance_low_mm,
+				   param->u.detection_thd.distance_high_mm,
+				   param->u.detection_thd.pk_rate_low,
+				   param->u.detection_thd.pk_rate_high,
+				   param->u.detection_thd.snr_threshold,
+				   param->u.detection_thd.notify_no_target);
 		}
 		break;
 	default:
 		ret = -EINVAL;
-		pr_err("%s: wrong input param id %d\n", __func__, param->id);
+		vl53lb_err(drvdata, "%s: wrong input param id %d\n", __func__, param->id);
 	}
 	return ret;
 }
@@ -1099,7 +1126,7 @@ static int vl53lb_reset(struct vl53lb_drvdata *drvdata)
 	VL53LB_Error status;
 
 	if (!drvdata->gpio_xshut) {
-		pr_err("%s: no xshut gpio for reset\n", __func__);
+		vl53lb_err(drvdata, "%s: no xshut gpio for reset\n", __func__);
 		return -ENODEV;
 	}
 	gpiod_set_value_cansleep(drvdata->gpio_xshut, 0);
@@ -1116,10 +1143,10 @@ static int vl53lb_reset(struct vl53lb_drvdata *drvdata)
 #endif
 	status = VL53LB_SensorInit(&drvdata->dev);
 	if (status) {
-		vl53lb_pr_err(NULL, __func__, "VL53LB_SensorInit", status);
+		vl53lb_log_api_error(drvdata, __func__, "VL53LB_SensorInit", status);
 		return -EFAULT;
 	}
-	pr_info("%s: reset sensor", __func__);
+	vl53lb_info(drvdata, "%s: reset sensor\n", __func__);
 	return 0;
 }
 
@@ -1141,27 +1168,31 @@ static long vl53lb_start(struct vl53lb_drvdata *drvdata)
 						    (uint16_t)drvdata->range_timing.range_rate_hz,
 						    drvdata->range_timing.integration_time_us, 0 };
 
+	if (drvdata->shutting_down)
+		return -ESHUTDOWN;
+
 	if (drvdata->sensor_state != RANGING_STATE) {
-		pr_info("%s: set range config [%u, %u, %uus, %uHz]\n", __func__,
-			(unsigned int)drvdata->range_mode, (unsigned int)drvdata->distance_mode,
-			drvdata->range_timing.integration_time_us,
-			drvdata->range_timing.range_rate_hz);
+		vl53lb_info(drvdata, "%s: set range config [%u, %u, %uus, %uHz]\n", __func__,
+			    (unsigned int)drvdata->range_mode, (unsigned int)drvdata->distance_mode,
+			    drvdata->range_timing.integration_time_us,
+			    drvdata->range_timing.range_rate_hz);
 		status = VL53LB_SetRangeConfig(&drvdata->dev, &range_config);
 		if (status) {
-			vl53lb_pr_err(NULL, __func__, "VL53LB_SetRangeConfig", status);
+			vl53lb_log_api_error(drvdata, __func__, "VL53LB_SetRangeConfig", status);
 			return -EFAULT;
 		}
 
 		status = VL53LB_SetDetectionThresholds(&drvdata->dev, &drvdata->threshold);
 		if (status) {
-			vl53lb_pr_err(NULL, __func__, "VL53LB_SetDetectionThresholds", status);
+			vl53lb_log_api_error(drvdata, __func__, "VL53LB_SetDetectionThresholds",
+					     status);
 			return -EFAULT;
 		}
 
-		pr_info("%s: start ranging\n", __func__);
+		vl53lb_info(drvdata, "%s: start ranging\n", __func__);
 		status = VL53LB_StartRanging(&drvdata->dev);
 		if (status) {
-			vl53lb_pr_err(NULL, __func__, "VL53LB_StartRanging", status);
+			vl53lb_log_api_error(drvdata, __func__, "VL53LB_StartRanging", status);
 			return -EFAULT;
 		}
 #ifdef MOT_DRV_TOF
@@ -1173,7 +1204,7 @@ static long vl53lb_start(struct vl53lb_drvdata *drvdata)
 		}
 		drvdata->sensor_state = RANGING_STATE;
 	} else {
-		pr_info("%s: already start ranging\n", __func__);
+		vl53lb_info(drvdata, "%s: already start ranging\n", __func__);
 	}
 	return 0;
 }
@@ -1192,15 +1223,15 @@ static long vl53lb_stop(struct vl53lb_drvdata *drvdata)
 	int ret = 0;
 
 	if (drvdata->sensor_state != RANGING_STATE) {
-		pr_info("%s: already stop ranging\n", __func__);
+		vl53lb_info(drvdata, "%s: already stop ranging\n", __func__);
 		return 0;
 	}
 
-	pr_info("%s: stop ranging\n", __func__);
+	vl53lb_info(drvdata, "%s: stop ranging\n", __func__);
 	drvdata->sensor_state = STOP_STATE;
 	status = VL53LB_StopRanging(&drvdata->dev);
 	if (status) {
-		vl53lb_pr_err(NULL, __func__, "VL53LB_StopRanging", status);
+		vl53lb_log_api_error(drvdata, __func__, "VL53LB_StopRanging", status);
 		if (VL53LB_ErrorGetCoreCode(status) == VL53LB_ERROR_NEED_FOR_XSHUT_RESET)
 			ret = vl53lb_reset(drvdata);
 		else
@@ -1224,33 +1255,38 @@ static long vl53lb_stop(struct vl53lb_drvdata *drvdata)
 static long vl53lb_set_enable(struct vl53lb_drvdata *drvdata, u32 enable)
 {
 	long ret;
-	enum vl53lb_state sensor_state;
+	enum vl53lb_state sensor_state = STOP_STATE;
 
 	if (enable) {
 		ret = pm_runtime_resume_and_get(&drvdata->client->dev);
 		if (ret < 0) {
-			pr_err("%s: pm resume failed: %d\n", __func__, (int)ret);
+			vl53lb_err(drvdata, "%s: pm resume failed: %d\n", __func__, (int)ret);
 			return ret;
 		}
 	}
 
 	mutex_lock(&drvdata->lock);
-	sensor_state = drvdata->sensor_state;
-	if (enable)
-		ret = vl53lb_start(drvdata);
-	else
-		ret = vl53lb_stop(drvdata);
+	if (drvdata->shutting_down)
+		ret = -ESHUTDOWN;
+	else {
+		sensor_state = drvdata->sensor_state;
+		if (enable) {
+			ret = vl53lb_handle_resume_reinit(drvdata);
+			if (!ret)
+				ret = vl53lb_start(drvdata);
+		} else
+			ret = vl53lb_stop(drvdata);
+	}
 	mutex_unlock(&drvdata->lock);
 	if (ret) {
-		pr_err("%s: failed to set enable=%u, ret=%ld\n", __func__, enable, ret);
+		vl53lb_err(drvdata, "%s: failed to set enable=%u, ret=%ld\n", __func__, enable,
+			   ret);
 		if (enable)
 			pm_runtime_put_noidle(&drvdata->client->dev);
 		return ret;
 	}
-	if (!enable && sensor_state == RANGING_STATE)
+	if (!enable && sensor_state == RANGING_STATE) {
 		cancel_delayed_work_sync(&drvdata->dwork);
-
-	if (!enable) {
 		pm_runtime_mark_last_busy(&drvdata->client->dev);
 		pm_runtime_put_autosuspend(&drvdata->client->dev);
 	}
@@ -1274,6 +1310,10 @@ static long vl53lb_set_param(struct vl53lb_drvdata *drvdata, struct vl53lb_param
 	enum vl53lb_state sensor_state;
 
 	mutex_lock(&drvdata->lock);
+	if (drvdata->shutting_down) {
+		mutex_unlock(&drvdata->lock);
+		return -ESHUTDOWN;
+	}
 	sensor_state = drvdata->sensor_state;
 	ret = vl53lb_update_param(drvdata, param);
 	if (!ret && sensor_state == RANGING_STATE)
@@ -1309,11 +1349,15 @@ static long vl53lb_set_delay(struct vl53lb_drvdata *drvdata, u32 delay_ms)
 	long ret = 0;
 
 	if (delay_ms == 0) {
-		pr_err("%s: delay_ms must be non-zero\n", __func__);
+		vl53lb_err(drvdata, "%s: delay_ms must be non-zero\n", __func__);
 		return -EINVAL;
 	}
 
 	mutex_lock(&drvdata->lock);
+	if (drvdata->shutting_down) {
+		mutex_unlock(&drvdata->lock);
+		return -ESHUTDOWN;
+	}
 
 	/* Ensure delay is not smaller than the integration time (ceil(us/1000)) */
 	integration_ms = drvdata->range_timing.integration_time_us / 1000;
@@ -1322,8 +1366,9 @@ static long vl53lb_set_delay(struct vl53lb_drvdata *drvdata, u32 delay_ms)
 
 	if (delay_ms < integration_ms) {
 		mutex_unlock(&drvdata->lock);
-		pr_err("%s: invalid delay_ms %u, expected value >= integration_ms %u\n", __func__,
-		       delay_ms, integration_ms);
+		vl53lb_err(drvdata,
+			   "%s: invalid delay_ms %u, expected value >= integration_ms %u\n",
+			   __func__, delay_ms, integration_ms);
 		return -EINVAL;
 	}
 
@@ -1342,7 +1387,7 @@ static long vl53lb_set_delay(struct vl53lb_drvdata *drvdata, u32 delay_ms)
 		ret = vl53lb_stop(drvdata);
 		mutex_unlock(&drvdata->lock);
 		if (ret) {
-			pr_err("%s: failed to stop ranging, ret=%ld\n", __func__, ret);
+			vl53lb_err(drvdata, "%s: failed to stop ranging, ret=%ld\n", __func__, ret);
 			return ret;
 		}
 		cancel_delayed_work_sync(&drvdata->dwork);
@@ -1350,12 +1395,13 @@ static long vl53lb_set_delay(struct vl53lb_drvdata *drvdata, u32 delay_ms)
 		ret = vl53lb_start(drvdata);
 		if (ret) {
 			mutex_unlock(&drvdata->lock);
-			pr_err("%s: failed to restart ranging, ret=%ld\n", __func__, ret);
+			vl53lb_err(drvdata, "%s: failed to restart ranging, ret=%ld\n", __func__,
+				   ret);
 			return ret;
 		}
 	}
-	pr_info("%s: delay_ms=%u, range_rate_hz=%u\n", __func__, delay_ms,
-		drvdata->range_timing.range_rate_hz);
+	vl53lb_info(drvdata, "%s: delay_ms=%u, range_rate_hz=%u\n", __func__, delay_ms,
+		    drvdata->range_timing.range_rate_hz);
 	mutex_unlock(&drvdata->lock);
 
 	return 0;
@@ -1383,29 +1429,32 @@ static long vl53lb_set_xtalk(struct vl53lb_drvdata *drvdata, struct vl53lb_xtalk
 		if (xtalk_data->is_xtalk[i]) {
 			status = VL53LB_DecodeXtalkBuf(&drvdata->dev, xtalk_data->cal_buf[i], NULL);
 			if (status != VL53LB_ERR_NONE) {
-				vl53lb_pr_err(NULL, __func__, "VL53LB_DecodeXtalkBuf", status);
+				vl53lb_log_api_error(drvdata, __func__, "VL53LB_DecodeXtalkBuf",
+						     status);
 				return -EFAULT;
 			}
 			drvdata->dev.xtalk_value[i] =
 				(u32)((xc1_dev->xr_cal.mcps_per_spad_default * 1000000ULL) >>
 				      xc1_dev->xr_cal.mcps_frac_bits);
 
-			pr_info("xtalk[%d]: %u.%03u\n", i, drvdata->dev.xtalk_value[i] / 1000,
-				drvdata->dev.xtalk_value[i] % 1000);
-			pr_debug("xtalk rate[%d]:%u,%u,%u,%u,%d\n", i,
-				 xc1_dev->xr_cal.mcps_per_spad_max,
-				 xc1_dev->xr_cal.mcps_per_spad_min,
-				 xc1_dev->xr_cal.mcps_per_spad_default,
-				 xc1_dev->xr_cal.mcps_frac_bits, xc1_dev->xr_cal.silicon_temp_degc);
-			pr_debug("xtalk shape[%d]:%u,%u,%u,%u,%u,%u,%u,%u\n", i,
-				 xc1_dev->xs_cal.lut_data[0], xc1_dev->xs_cal.lut_data[1],
-				 xc1_dev->xs_cal.lut_data[2], xc1_dev->xs_cal.lut_data[3],
-				 xc1_dev->xs_cal.lut_data[4], xc1_dev->xs_cal.lut_data[5],
-				 xc1_dev->xs_cal.lut_data[6], xc1_dev->xs_cal.lut_data[7]);
-			pr_debug("            %u,%u,%u,%u,%u,%u\n", xc1_dev->xs_cal.leaky_init[0],
-				 xc1_dev->xs_cal.leaky_init[1], xc1_dev->xs_cal.leaky_coeff[0],
-				 xc1_dev->xs_cal.leaky_coeff[1], xc1_dev->xs_cal.lut_size,
-				 xc1_dev->xs_cal.lut_median_bin);
+			vl53lb_info(drvdata, "xtalk[%d]: %u.%03u\n", i,
+				    drvdata->dev.xtalk_value[i] / 1000,
+				    drvdata->dev.xtalk_value[i] % 1000);
+			vl53lb_dbg(drvdata, "xtalk rate[%d]:%u,%u,%u,%u,%d\n", i,
+				   xc1_dev->xr_cal.mcps_per_spad_max,
+				   xc1_dev->xr_cal.mcps_per_spad_min,
+				   xc1_dev->xr_cal.mcps_per_spad_default,
+				   xc1_dev->xr_cal.mcps_frac_bits,
+				   xc1_dev->xr_cal.silicon_temp_degc);
+			vl53lb_dbg(drvdata, "xtalk shape[%d]:%u,%u,%u,%u,%u,%u,%u,%u\n", i,
+				   xc1_dev->xs_cal.lut_data[0], xc1_dev->xs_cal.lut_data[1],
+				   xc1_dev->xs_cal.lut_data[2], xc1_dev->xs_cal.lut_data[3],
+				   xc1_dev->xs_cal.lut_data[4], xc1_dev->xs_cal.lut_data[5],
+				   xc1_dev->xs_cal.lut_data[6], xc1_dev->xs_cal.lut_data[7]);
+			vl53lb_dbg(drvdata, "            %u,%u,%u,%u,%u,%u\n",
+				   xc1_dev->xs_cal.leaky_init[0], xc1_dev->xs_cal.leaky_init[1],
+				   xc1_dev->xs_cal.leaky_coeff[0], xc1_dev->xs_cal.leaky_coeff[1],
+				   xc1_dev->xs_cal.lut_size, xc1_dev->xs_cal.lut_median_bin);
 		}
 	}
 	return 0;
@@ -1428,22 +1477,26 @@ static long vl53lb_cali_xtalk(struct vl53lb_drvdata *drvdata, struct vl53lb_xtal
 {
 	VL53LB_Error status;
 
+	if (drvdata->shutting_down)
+		return -ESHUTDOWN;
+
 	if (drvdata->irq >= 0)
 		disable_irq_nosync(drvdata->irq);
 
 	status = VL53LB_CalibrateXtalk(&drvdata->dev, param->in_distance_mode, param->out_char_buf,
 				       sizeof(param->out_char_buf));
 	if (status != 0) {
-		vl53lb_pr_err(NULL, __func__, "VL53LB_CalibrateXtalk", status);
+		vl53lb_log_api_error(drvdata, __func__, "VL53LB_CalibrateXtalk", status);
 		if (drvdata->irq >= 0)
 			enable_irq(drvdata->irq);
 		return -EIO;
 	}
+	drvdata->resume_reinit = false;
 	memcpy(param->out_cal_buf, &drvdata->dev.xtalk_data[param->in_distance_mode][0],
 	       VL53LB_DEF__XC1_CAL_DATA_BUF_SZ);
 	param->out_xtalk_value = drvdata->dev.xtalk_value[param->in_distance_mode];
-	pr_info("%s: xtalk calibration: [%d] xtalk=%dcps\n", __func__, param->in_distance_mode,
-		param->out_xtalk_value);
+	vl53lb_info(drvdata, "%s: xtalk calibration: [%d] xtalk=%dcps\n", __func__,
+		    param->in_distance_mode, param->out_xtalk_value);
 
 	if (drvdata->irq >= 0)
 		enable_irq(drvdata->irq);
@@ -1469,23 +1522,29 @@ static long vl53lb_init_sensor(struct vl53lb_drvdata *drvdata, u32 use_gpio2)
 
 	ret = pm_runtime_resume_and_get(&drvdata->client->dev);
 	if (ret < 0) {
-		pr_err("%s: pm resume failed: %d\n", __func__, (int)ret);
+		vl53lb_err(drvdata, "%s: pm resume failed: %d\n", __func__, (int)ret);
 		return ret;
 	}
 
 	mutex_lock(&drvdata->lock);
+	if (drvdata->shutting_down) {
+		mutex_unlock(&drvdata->lock);
+		pm_runtime_put_noidle(&drvdata->client->dev);
+		return -ESHUTDOWN;
+	}
 	if (drvdata->sensor_state == RANGING_STATE) {
-		pr_err("%s: please stop ranging first\n", __func__);
+		vl53lb_err(drvdata, "%s: please stop ranging first\n", __func__);
 		ret = -EFAULT;
 	} else {
 		drvdata->dev.init_param.start_stop_use_gpio_not_reg = (uint8_t)use_gpio2;
-		pr_info("%s: init use_gpio2=%d\n", __func__,
-			drvdata->dev.init_param.start_stop_use_gpio_not_reg);
+		vl53lb_info(drvdata, "%s: init use_gpio2=%d\n", __func__,
+			    drvdata->dev.init_param.start_stop_use_gpio_not_reg);
 		status = VL53LB_SensorInit(&drvdata->dev);
-		if (!status)
+		if (!status) {
 			drvdata->sensor_state = INIT_STATE;
-		else {
-			vl53lb_pr_err(NULL, __func__, "VL53LB_SensorInit", status);
+			drvdata->resume_reinit = false;
+		} else {
+			vl53lb_log_api_error(drvdata, __func__, "VL53LB_SensorInit", status);
 			ret = -EIO;
 		}
 	}
@@ -1512,7 +1571,7 @@ static void vl53lb_insert_flush_events(struct vl53lb_drvdata *drvdata)
 		drvdata->flush_count++;
 		input_report_abs(input, ABS_FLUSH, drvdata->flush_count);
 		input_sync(input);
-		pr_debug("Sensor HAL Flush Count = %u\n", drvdata->flush_count);
+		vl53lb_dbg(drvdata, "Sensor HAL Flush Count = %u\n", drvdata->flush_count);
 		drvdata->flush_todo--;
 	}
 }
@@ -1550,13 +1609,25 @@ static long vl53lb_get_result(struct vl53lb_drvdata *drvdata, struct vl53lb_rang
 	int ret;
 
 	reinit_completion(&drvdata->completion);
+
+	mutex_lock(&drvdata->lock);
+	if (drvdata->shutting_down) {
+		mutex_unlock(&drvdata->lock);
+		return -ESHUTDOWN;
+	}
+	mutex_unlock(&drvdata->lock);
+
 	ret = wait_for_completion_interruptible(&drvdata->completion);
 	if (ret != 0) {
-		pr_err("%s: the function is interrupted\n", __func__);
+		vl53lb_err(drvdata, "%s: the function is interrupted\n", __func__);
 		return -ERESTARTSYS;
 	}
 
 	mutex_lock(&drvdata->lock);
+	if (drvdata->shutting_down) {
+		mutex_unlock(&drvdata->lock);
+		return -ESHUTDOWN;
+	}
 	*range_data = drvdata->range_data;
 	mutex_unlock(&drvdata->lock);
 	return 0;
@@ -1584,13 +1655,13 @@ static long vl53lb_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 
 	drvdata = container_of(file->private_data, struct vl53lb_drvdata, misc);
 
-	pr_debug("%s : cmd = %u\n", __func__, cmd);
+	vl53lb_dbg(drvdata, "%s : cmd = %u\n", __func__, cmd);
 	switch (cmd) {
 	case IOCTL_SENSOR_INIT: {
 		u32 use_gpio2;
 
 		if (copy_from_user(&use_gpio2, argp, sizeof(use_gpio2))) {
-			pr_err("%s: copy_from_user failed\n", __func__);
+			vl53lb_err(drvdata, "%s: copy_from_user failed\n", __func__);
 			return -EFAULT;
 		}
 		ret = vl53lb_init_sensor(drvdata, use_gpio2);
@@ -1600,7 +1671,7 @@ static long vl53lb_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 		u32 enable;
 
 		if (copy_from_user(&enable, argp, sizeof(enable))) {
-			pr_err("%s: copy_from_user failed\n", __func__);
+			vl53lb_err(drvdata, "%s: copy_from_user failed\n", __func__);
 			ret = -EFAULT;
 			break;
 		}
@@ -1613,7 +1684,7 @@ static long vl53lb_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 		ret = vl53lb_get_result(drvdata, &range_data);
 		if (ret == 0) {
 			if (copy_to_user(argp, &range_data, sizeof(range_data))) {
-				pr_err("%s: copy_to_user failed\n", __func__);
+				vl53lb_err(drvdata, "%s: copy_to_user failed\n", __func__);
 				return -EFAULT;
 			}
 		}
@@ -1623,13 +1694,13 @@ static long vl53lb_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 		struct vl53lb_param param = { 0 };
 
 		if (copy_from_user(&param, argp, sizeof(param))) {
-			pr_err("%s: copy_from_user failed\n", __func__);
+			vl53lb_err(drvdata, "%s: copy_from_user failed\n", __func__);
 			return -EFAULT;
 		}
 		ret = vl53lb_get_param(drvdata, &param);
 		if (ret == 0) {
 			if (copy_to_user(argp, &param, sizeof(param))) {
-				pr_err("%s: copy_to_user failed\n", __func__);
+				vl53lb_err(drvdata, "%s: copy_to_user failed\n", __func__);
 				return -EFAULT;
 			}
 		}
@@ -1639,7 +1710,7 @@ static long vl53lb_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 		struct vl53lb_param param = { 0 };
 
 		if (copy_from_user(&param, argp, sizeof(param))) {
-			pr_err("%s: copy_from_user failed\n", __func__);
+			vl53lb_err(drvdata, "%s: copy_from_user failed\n", __func__);
 			return -EFAULT;
 		}
 		ret = vl53lb_set_param(drvdata, &param);
@@ -1653,24 +1724,25 @@ static long vl53lb_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 			return -ENOMEM;
 
 		if (copy_from_user(param, argp, sizeof(*param))) {
-			pr_err("%s: copy_from_user failed\n", __func__);
+			vl53lb_err(drvdata, "%s: copy_from_user failed\n", __func__);
 			ret = -EFAULT;
 			goto out_xtalk_cali;
 		}
 		if (param->in_distance_mode > VL53LB_DISTANCE_MODE__LONG) {
-			pr_err("%s: invalid distance mode %u\n", __func__, param->in_distance_mode);
+			vl53lb_err(drvdata, "%s: invalid distance mode %u\n", __func__,
+				   param->in_distance_mode);
 			ret = -EINVAL;
 			goto out_xtalk_cali;
 		}
 		ret = pm_runtime_resume_and_get(&drvdata->client->dev);
 		if (ret < 0) {
-			pr_err("%s: pm resume failed: %d\n", __func__, (int)ret);
+			vl53lb_err(drvdata, "%s: pm resume failed: %d\n", __func__, (int)ret);
 			goto out_xtalk_cali;
 		}
 
 		mutex_lock(&drvdata->lock);
 		if (drvdata->sensor_state == RANGING_STATE) {
-			pr_err("%s: please stop ranging first\n", __func__);
+			vl53lb_err(drvdata, "%s: please stop ranging first\n", __func__);
 			ret = -EFAULT;
 		} else
 			ret = vl53lb_cali_xtalk(drvdata, param);
@@ -1679,7 +1751,7 @@ static long vl53lb_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 		pm_runtime_mark_last_busy(&drvdata->client->dev);
 		pm_runtime_put_autosuspend(&drvdata->client->dev);
 		if (!ret && copy_to_user(argp, param, sizeof(*param))) {
-			pr_err("%s: copy_to_user failed\n", __func__);
+			vl53lb_err(drvdata, "%s: copy_to_user failed\n", __func__);
 			ret = -EFAULT;
 		}
 
@@ -1691,7 +1763,7 @@ out_xtalk_cali:
 		struct vl53lb_xtalk_data xtalk_data = { 0 };
 
 		if (copy_from_user(&xtalk_data, argp, sizeof(struct vl53lb_xtalk_data))) {
-			pr_err("%s: copy_from_user failed\n", __func__);
+			vl53lb_err(drvdata, "%s: copy_from_user failed\n", __func__);
 			return -EFAULT;
 		}
 		mutex_lock(&drvdata->lock);
@@ -1703,7 +1775,7 @@ out_xtalk_cali:
 		u32 delay_ms;
 
 		if (copy_from_user(&delay_ms, argp, sizeof(delay_ms))) {
-			pr_err("%s: copy_from_user failed\n", __func__);
+			vl53lb_err(drvdata, "%s: copy_from_user failed\n", __func__);
 			return -EFAULT;
 		}
 		ret = vl53lb_set_delay(drvdata, delay_ms);
@@ -1714,14 +1786,14 @@ out_xtalk_cali:
 
 		enabled = vl53lb_get_enabled(drvdata);
 		if (copy_to_user(argp, &enabled, sizeof(enabled))) {
-			pr_err("%s: copy_to_user failed\n", __func__);
+			vl53lb_err(drvdata, "%s: copy_to_user failed\n", __func__);
 			return -EFAULT;
 		}
 		break;
 	}
 	case IOCTL_GET_UID: {
 		if (copy_to_user(argp, &drvdata->sensor_uid, sizeof(drvdata->sensor_uid))) {
-			pr_err("%s: copy_to_user failed\n", __func__);
+			vl53lb_err(drvdata, "%s: copy_to_user failed\n", __func__);
 			return -EFAULT;
 		}
 		break;
@@ -1733,18 +1805,19 @@ out_xtalk_cali:
 		u32 suspend_power;
 
 		if (copy_from_user(&suspend_power, argp, sizeof(suspend_power))) {
-			pr_err("%s: copy_from_user failed\n", __func__);
+			vl53lb_err(drvdata, "%s: copy_from_user failed\n", __func__);
 			return -EFAULT;
 		}
 		if (suspend_power >= INVALID_PWR_MODE ||
 		    (suspend_power == ULP_MODE && !drvdata->gpio_xshut) ||
 		    (suspend_power == RETENTION_MODE && !drvdata->gpio_sync)) {
-			pr_err("%s: fail to set the power mode = %u\n", __func__, suspend_power);
+			vl53lb_err(drvdata, "%s: fail to set the power mode = %u\n", __func__,
+				   suspend_power);
 			return -EINVAL;
 		}
 		ret = pm_runtime_resume_and_get(&drvdata->client->dev);
 		if (ret < 0) {
-			pr_err("%s: pm resume failed: %d\n", __func__, (int)ret);
+			vl53lb_err(drvdata, "%s: pm resume failed: %d\n", __func__, (int)ret);
 			return ret;
 		}
 
@@ -1758,7 +1831,7 @@ out_xtalk_cali:
 	}
 	case IOCTL_GET_NVM_CAL: {
 		if (copy_to_user(argp, &drvdata->dev.nvm_cal, sizeof(drvdata->dev.nvm_cal))) {
-			pr_err("%s: copy_to_user failed\n", __func__);
+			vl53lb_err(drvdata, "%s: copy_to_user failed\n", __func__);
 			return -EFAULT;
 		}
 		break;
@@ -1770,7 +1843,7 @@ out_xtalk_cali:
 		memcpy(config_data, drvdata->dev.config_data, VL53LB_EXPECTED_CONFIG_BUFFER_SIZE);
 		mutex_unlock(&drvdata->lock);
 		if (copy_to_user(argp, config_data, sizeof(config_data))) {
-			pr_err("%s: copy_to_user failed\n", __func__);
+			vl53lb_err(drvdata, "%s: copy_to_user failed\n", __func__);
 			return -EFAULT;
 		}
 		break;
@@ -1785,14 +1858,14 @@ out_xtalk_cali:
 		       VL53LB_DEF__HIP2_ADAPTIVE_BUFFER_SIZE);
 		mutex_unlock(&drvdata->lock);
 		if (copy_to_user(argp, adaptive_buf, sizeof(adaptive_buf))) {
-			pr_err("%s: copy_to_user failed\n", __func__);
+			vl53lb_err(drvdata, "%s: copy_to_user failed\n", __func__);
 			return -EFAULT;
 		}
 		break;
 	}
 	case IOCTL_GET_TEST_VERSION: {
 		if (copy_to_user(argp, &drvdata->test_version, sizeof(drvdata->test_version))) {
-			pr_err("%s: copy_to_user failed\n", __func__);
+			vl53lb_err(drvdata, "%s: copy_to_user failed\n", __func__);
 			return -EFAULT;
 		}
 		break;
@@ -1853,7 +1926,7 @@ static ssize_t vl53lb_read_raw_data(struct file *file, char __user *buf, size_t 
 		mutex_unlock(&drvdata->lock);
 
 		if (copy_to_user(buf + size, &sample, sizeof(sample))) {
-			pr_err("%s: copy_to_user failed\n", __func__);
+			vl53lb_err(drvdata, "%s: copy_to_user failed\n", __func__);
 			return size ? size : -EFAULT;
 		}
 		size += sizeof(sample);
@@ -1946,37 +2019,38 @@ static int vl53lb_data_process(struct vl53lb_drvdata *drvdata)
 
 	status = VL53LB_CheckForDataReady(&drvdata->dev, &is_ready);
 	if (status) {
-		vl53lb_pr_err(NULL, __func__, "VL53LB_CheckForDataReady", status);
+		vl53lb_log_api_error(drvdata, __func__, "VL53LB_CheckForDataReady", status);
 		return (int)status;
 	}
 	if (!is_ready) {
-		pr_debug("%s: data not ready yet\n", __func__);
+		vl53lb_dbg(drvdata, "%s: data not ready yet\n", __func__);
 		return 0;
 	}
 	status = VL53LB_CheckError(&drvdata->dev, &error);
 	if (status) {
-		vl53lb_pr_err(NULL, __func__, "VL53LB_CheckError", status);
+		vl53lb_log_api_error(drvdata, __func__, "VL53LB_CheckError", status);
 		return (int)status;
 	}
 	if (error) {
 		if (error == VL53LB_ERROR_RESTART_RANGE) {
 			status = vl53lb_stop(drvdata);
 			if (status)
-				pr_warn("%s: vl53lb_stop failed. %d\n", __func__, status);
+				vl53lb_warn(drvdata, "%s: vl53lb_stop failed. %d\n", __func__,
+					    status);
 			status = vl53lb_reset(drvdata);
 			if (status != 0)
 				return status;
 			vl53lb_start(drvdata);
-		} else {
-			pr_warn("%s: mcu shows error=%d. drop data\n", __func__, error);
-		}
+		} else
+			vl53lb_warn(drvdata, "%s: mcu shows error=%d. drop data\n", __func__,
+				    error);
 		return 0;
 	}
 
 	ktime_get_real_ts64(&ts);
 	status = VL53LB_GetResult(&drvdata->dev);
 	if (status) {
-		vl53lb_pr_err(NULL, __func__, "VL53LB_GetResult", status);
+		vl53lb_log_api_error(drvdata, __func__, "VL53LB_GetResult", status);
 		return (int)status;
 	}
 	pdata->time_stamp_us = (u64)ts.tv_sec * USEC_PER_SEC + (ts.tv_nsec / NSEC_PER_USEC);
@@ -2009,25 +2083,25 @@ static int vl53lb_data_process(struct vl53lb_drvdata *drvdata)
 	complete(&drvdata->completion);
 	vl53lb_on_newdata_event(drvdata);
 #ifdef MOT_DRV_TOF
-	pr_info("%s: [%llu, %4u, %6u, %4u, %4u, %6u, %4u, %6u, %6u, %u]\n", __func__,
-		 pdata->time_stamp_us, pdata->stream_count, pdata->ambient_rate_mcps_per_spad,
-		 pdata->rtn_rate_fractional_bits, pdata->spad_count, pdata->dmax,
-		 pdata->xtalk_change, pdata->xtalk_value, pdata->xtalk_monitor,
-		 (unsigned int)drvdata->dev.print_raw_data_count);
+	vl53lb_info(drvdata, "%s: [%llu, %4u, %6u, %4u, %4u, %6u, %4u, %6u, %6u, %u]\n", __func__,
+		   pdata->time_stamp_us, pdata->stream_count, pdata->ambient_rate_mcps_per_spad,
+		   pdata->rtn_rate_fractional_bits, pdata->spad_count, pdata->dmax,
+		   pdata->xtalk_change, pdata->xtalk_value, pdata->xtalk_monitor,
+		   (unsigned int)drvdata->dev.print_raw_data_count);
 	drvdata->dev.print_raw_data_count++;
 #else
-	pr_debug("%s: [%llu, %4u, %6u, %4u, %4u, %6u, %4u, %6u, %6u]\n", __func__,
-		 pdata->time_stamp_us, pdata->stream_count, pdata->ambient_rate_mcps_per_spad,
-		 pdata->rtn_rate_fractional_bits, pdata->spad_count, pdata->dmax,
-		 pdata->xtalk_change, pdata->xtalk_value, pdata->xtalk_monitor);
+	vl53lb_dbg(drvdata, "%s: [%llu, %4u, %6u, %4u, %4u, %6u, %4u, %6u, %6u]\n", __func__,
+		   pdata->time_stamp_us, pdata->stream_count, pdata->ambient_rate_mcps_per_spad,
+		   pdata->rtn_rate_fractional_bits, pdata->spad_count, pdata->dmax,
+		   pdata->xtalk_change, pdata->xtalk_value, pdata->xtalk_monitor);
 #endif //MOT_DRV_TOF
 	for (i = 0; i < pdata->num_obj; i++) {
-		pr_info("%s: [%4u, %4u, %4u, %4u, %4u, %4u, %6u, %6u, %6u]\n", __func__,
-			 pdata->num_obj, pdata->target[i].range_status,
-			 pdata->target[i].distance_mm, pdata->target[i].range_mm_min,
-			 pdata->target[i].range_mm_max, pdata->target[i].range_sigma_mm,
-			 pdata->target[i].signal_rate_mcps_per_spad, pdata->target[i].range_snr,
-			 pdata->target[i].reflectance_pc);
+		vl53lb_info(drvdata, "%s: [%4u, %4u, %4u, %4u, %4u, %4u, %6u, %6u, %6u]\n", __func__,
+			   pdata->num_obj, pdata->target[i].range_status,
+			   pdata->target[i].distance_mm, pdata->target[i].range_mm_min,
+			   pdata->target[i].range_mm_max, pdata->target[i].range_sigma_mm,
+			   pdata->target[i].signal_rate_mcps_per_spad, pdata->target[i].range_snr,
+			   pdata->target[i].reflectance_pc);
 	}
 	vl53lb_insert_flush_events(drvdata);
 	return 0;
@@ -2047,6 +2121,10 @@ static void vl53lb_work_handler(struct work_struct *work)
 	u32 polling_time = 0;
 
 	mutex_lock(&drvdata->lock);
+	if (drvdata->shutting_down) {
+		mutex_unlock(&drvdata->lock);
+		return;
+	}
 	if (drvdata->sensor_state == RANGING_STATE) {
 		vl53lb_data_process(drvdata);
 		polling_time = drvdata->polling_time;
@@ -2076,6 +2154,32 @@ static irqreturn_t vl53lb_intr_handler(int irq, void *dev_id)
 }
 
 /**
+ * vl53lb_quiesce() - Stop ranging and cancel pending work.
+ * @drvdata: Driver private data.
+ *
+ * Stops ranging if active and cancels any pending delayed work. This is typically
+ * called during suspend or before driver removal to ensure the sensor is in a quiescent state.
+ *
+ * Returns: 0 on success, negative errno on failure.
+ */
+static int vl53lb_quiesce(struct vl53lb_drvdata *drvdata)
+{
+	int ret = 0;
+	enum vl53lb_state sensor_state;
+
+	mutex_lock(&drvdata->lock);
+	sensor_state = drvdata->sensor_state;
+	if (sensor_state == RANGING_STATE)
+		ret = vl53lb_stop(drvdata);
+	mutex_unlock(&drvdata->lock);
+	cancel_delayed_work_sync(&drvdata->dwork);
+	if (ret)
+		vl53lb_warn(drvdata, "%s: vl53lb_stop failed: %d\n", __func__, ret);
+	complete_all(&drvdata->completion);
+	return ret;
+}
+
+/**
  * vl53lb_parse_dt() - Parse device tree properties and request GPIOs/IRQ.
  * @dev:     Device node.
  * @drvdata: Driver private data to be filled.
@@ -2093,8 +2197,10 @@ static int vl53lb_parse_dt(struct device *dev, struct vl53lb_drvdata *drvdata)
 	if (of_find_property(dev->of_node, "dev_num", NULL)) {
 		of_property_read_s32(dev->of_node, "dev_num", &drvdata->dev_num);
 		dev_info(dev, "dev_num = %d\n", drvdata->dev_num);
+		snprintf(drvdata->devname, sizeof(drvdata->devname), "vl53lb%d", drvdata->dev_num);
 	} else {
 		drvdata->dev_num = -1;
+		strscpy(drvdata->devname, "vl53lb", sizeof(drvdata->devname));
 	}
 
 #ifdef MOT_DRV_TOF
@@ -2177,10 +2283,11 @@ static int vl53lb_detect(struct vl53lb_drvdata *drvdata)
 	}
 	ret = vl53lb_read32(&drvdata->dev.core_dev, GO2HOST_STATUS__DEVICE_ID, &sensor_id);
 	if (ret || sensor_id != VL53LB_DEVICE_ID) {
-		pr_err("%s: Error to read sensor id 0x%x, ret=%d\n", __func__, sensor_id, ret);
+		vl53lb_err(drvdata, "%s: failed to read sensor id 0x%x, ret=%d\n", __func__,
+			   sensor_id, ret);
 		ret = -ENODEV;
 	} else {
-		pr_info("%s: sensor id : 0x%x\n", __func__, sensor_id);
+		vl53lb_info(drvdata, "%s: sensor id : 0x%x\n", __func__, sensor_id);
 	}
 	return ret;
 }
@@ -2201,10 +2308,14 @@ static int vl53lb_register_device(struct vl53lb_drvdata *drvdata)
 	/* register input device */
 	drvdata->input = devm_input_allocate_device(&drvdata->client->dev);
 	if (!drvdata->input) {
-		pr_err("%s: Failed to allocate input device\n", __func__);
+		vl53lb_err(drvdata, "%s: Failed to allocate input device\n", __func__);
 		return -ENOMEM;
 	}
-	drvdata->input->name = "VL53LB dTOF sensor";
+	if (drvdata->dev_num >= 0)
+		drvdata->input->name = devm_kasprintf(&drvdata->client->dev, GFP_KERNEL,
+						      "%s dTOF sensor", drvdata->devname);
+	else
+		drvdata->input->name = "VL53LB dTOF sensor";
 	set_bit(EV_ABS, drvdata->input->evbit);
 	input_set_abs_params(drvdata->input, ABS_TIMESTAMP_SEC, 0, 0x7fffffff, 0, 0);
 	input_set_abs_params(drvdata->input, ABS_TIMESTAMP_USEC, 0, 0x7fffffff, 0, 0);
@@ -2226,22 +2337,17 @@ static int vl53lb_register_device(struct vl53lb_drvdata *drvdata)
 	input_set_drvdata(drvdata->input, drvdata);
 	ret = input_register_device(drvdata->input);
 	if (ret) {
-		pr_err("%s: Failed to register input device\n", __func__);
+		vl53lb_err(drvdata, "%s: Failed to register input device\n", __func__);
 		return ret;
 	}
 
 	/* register misc device */
 	drvdata->misc.minor = MISC_DYNAMIC_MINOR;
 	drvdata->misc.fops = &vl53lb_fops;
-	if (drvdata->dev_num >= 0) {
-		snprintf(drvdata->devname, sizeof(drvdata->devname), "vl53lb%d", drvdata->dev_num);
-		drvdata->misc.name = drvdata->devname;
-	} else {
-		drvdata->misc.name = "vl53lb";
-	}
+	drvdata->misc.name = drvdata->devname;
 	ret = misc_register(&drvdata->misc);
 	if (ret) {
-		pr_err("%s: Error for misc_register %d\n", __func__, ret);
+		vl53lb_err(drvdata, "%s: Error for misc_register %d\n", __func__, ret);
 		return ret;
 	}
 
@@ -2293,17 +2399,17 @@ static int vl53lb_i2c_probe(struct i2c_client *client)
 	}
 	status = VL53LB_GetUID(&drvdata->dev, &drvdata->sensor_uid);
 	if (status) {
-		vl53lb_pr_err(&client->dev, __func__, "VL53LB_GetUID", status);
+		vl53lb_log_api_error(drvdata, __func__, "VL53LB_GetUID", status);
 		return -EIO;
 	}
 	status = VL53LB_GetTestVersion(&drvdata->dev, &drvdata->test_version);
 	if (status) {
-		vl53lb_pr_err(&client->dev, __func__, "VL53LB_GetTestVersion", status);
+		vl53lb_log_api_error(drvdata, __func__, "VL53LB_GetTestVersion", status);
 		return -EIO;
 	}
 	status = VL53LB_ReadNVMCali(&drvdata->dev);
 	if (status) {
-		vl53lb_pr_err(&client->dev, __func__, "VL53LB_ReadNVMCali", status);
+		vl53lb_log_api_error(drvdata, __func__, "VL53LB_ReadNVMCali", status);
 		return -EIO;
 	}
 	drvdata->range_mode = VL53LB_RANGING_MODE_CONTINUOUS;
@@ -2324,10 +2430,12 @@ static int vl53lb_i2c_probe(struct i2c_client *client)
 	pm_runtime_set_autosuspend_delay(&client->dev, VL53LB_AUTOSUSPEND_MS);
 	pm_runtime_use_autosuspend(&client->dev);
 	pm_runtime_enable(&client->dev);
+	pm_runtime_get_noresume(&client->dev);
 
 	ret = vl53lb_register_device(drvdata);
 	if (ret) {
 		dev_err(&client->dev, "register device failed: %d\n", ret);
+		pm_runtime_put_noidle(&client->dev);
 		pm_runtime_disable(&client->dev);
 		return ret;
 	}
@@ -2354,23 +2462,18 @@ static void vl53lb_i2c_remove(struct i2c_client *client)
 #endif
 {
 	struct vl53lb_drvdata *drvdata;
-	enum vl53lb_state sensor_state;
-	int ret;
 
 	drvdata = i2c_get_clientdata(client);
 	if (!drvdata) {
-		pr_err("%s: can't remove %p\n", __func__, client);
+		dev_err(&client->dev, "%s: can't remove %p\n", __func__, client);
 	} else {
 		mutex_lock(&drvdata->lock);
-		sensor_state = drvdata->sensor_state;
-		ret = vl53lb_stop(drvdata);
+		drvdata->shutting_down = true;
 		mutex_unlock(&drvdata->lock);
-		if (ret)
-			dev_warn(&client->dev, "%s: vl53lb_stop failed: %d\n", __func__, ret);
-		if (sensor_state == RANGING_STATE)
-			cancel_delayed_work_sync(&drvdata->dwork);
-		misc_deregister(&drvdata->misc);
+		pm_runtime_get_noresume(&client->dev);
 		pm_runtime_disable(&client->dev);
+		vl53lb_quiesce(drvdata);
+		misc_deregister(&drvdata->misc);
 		if (drvdata->gpio_xshut)
 			gpiod_set_value_cansleep(drvdata->gpio_xshut, 0);
 		mutex_lock(&drvdata->lock);
@@ -2400,18 +2503,18 @@ static int vl53lb_runtime_resume(struct device *dev)
 	int ret = 0;
 	VL53LB_Error status = VL53LB_ERR_NONE;
 	struct vl53lb_drvdata *drvdata = dev_get_drvdata(dev);
-	struct vl53lb_range_config range_config = { 0 };
-	enum vl53lb_state sensor_state;
+
+	if (!drvdata) {
+		dev_err(dev, "%s: drvdata is NULL\n", __func__);
+		return -ENODEV;
+	}
 
 	dev_info(dev, "vl53lb runtime resume\n");
 	mutex_lock(&drvdata->lock);
-
-	sensor_state = drvdata->sensor_state;
-	range_config.range_mode = drvdata->range_mode;
-	range_config.distance_mode = drvdata->distance_mode;
-	range_config.integration_time_us = drvdata->range_timing.integration_time_us;
-	range_config.range_rate_hz = (uint16_t)drvdata->range_timing.range_rate_hz;
-
+	if (drvdata->shutting_down) {
+		mutex_unlock(&drvdata->lock);
+		return -ESHUTDOWN;
+	}
 	switch (drvdata->suspend_power) {
 	case ULP_MODE:
 		gpiod_set_value_cansleep(drvdata->gpio_xshut, 1);
@@ -2420,86 +2523,19 @@ static int vl53lb_runtime_resume(struct device *dev)
 #else
 		usleep_range(500, 600);
 #endif
+		if (drvdata->sensor_state != PROBE_STATE)
+			drvdata->resume_reinit = true;
 		dev_info(dev, "%s: ==> exit ulp mode\n", __func__);
-		if (sensor_state != PROBE_STATE) {
-			status = VL53LB_SensorInit(&drvdata->dev);
-			if (status) {
-				vl53lb_pr_err(dev, __func__, "VL53LB_SensorInit", status);
-				ret = -EIO;
-				break;
-			}
-			dev_info(dev, "%s: VL53LB_SensorInit(%u)\n", __func__,
-				 drvdata->dev.init_param.start_stop_use_gpio_not_reg);
-			status = VL53LB_SetRangeConfig(&drvdata->dev, &range_config);
-			if (status) {
-				vl53lb_pr_err(dev, __func__, "VL53LB_SetRangeConfig", status);
-				ret = -EIO;
-				break;
-			}
-			dev_info(dev, "%s: VL53LB_SetRangeConfig(%u, %u, %u, %u)\n", __func__,
-				 (unsigned int)range_config.range_mode,
-				 (unsigned int)range_config.distance_mode,
-				 (unsigned int)range_config.range_rate_hz,
-				 range_config.integration_time_us);
-			status = VL53LB_SetDetectionThresholds(&drvdata->dev, &drvdata->threshold);
-			if (status) {
-				vl53lb_pr_err(dev, __func__, "VL53LB_SetDetectionThresholds",
-					      status);
-				ret = -EIO;
-				break;
-			}
-			dev_info(dev, "%s: Thresholds(%u, %u, %u, %u, %u, %u, %u, %u, %u, %u)\n",
-				 __func__, drvdata->threshold.notification_mode,
-				 drvdata->threshold.threshold_distance_mode,
-				 drvdata->threshold.threshold_distance_select,
-				 drvdata->threshold.threshold_pk_rate_mode,
-				 drvdata->threshold.threshold_distance_lower,
-				 drvdata->threshold.threshold_distance_upper,
-				 drvdata->threshold.threshold_pk_rate_lower,
-				 drvdata->threshold.threshold_pk_rate_upper,
-				 drvdata->threshold.threshold_snr_confidence_threshold,
-				 drvdata->threshold.threshold_no_distance);
-		}
 		break;
 	case RETENTION_MODE:
 		status = VL53LB_ExitRetention(&drvdata->dev);
 		if (status) {
-			vl53lb_pr_err(dev, __func__, "VL53LB_ExitRetention", status);
+			vl53lb_log_api_error(drvdata, __func__, "VL53LB_ExitRetention", status);
 			ret = -EIO;
 			break;
 		}
 		dev_info(dev, "%s: ==> exit retention mode, ranging mode=%d\n", __func__,
 			 drvdata->dev.range_config.range_mode);
-
-		if (sensor_state != PROBE_STATE && sensor_state != INIT_STATE) {
-			status = VL53LB_SetRangeConfig(&drvdata->dev, &range_config);
-			if (status) {
-				vl53lb_pr_err(dev, __func__, "VL53LB_SetRangeConfig", status);
-				ret = -EIO;
-				break;
-			}
-			dev_info(dev, "%s: VL53LB_SetRangeConfig(%u, %u, %u, %u)\n", __func__,
-				 (unsigned int)range_config.range_mode,
-				 (unsigned int)range_config.distance_mode,
-				 (unsigned int)range_config.range_rate_hz,
-				 range_config.integration_time_us);
-			status = VL53LB_SetDetectionThresholds(&drvdata->dev, &drvdata->threshold);
-			if (status) {
-				vl53lb_pr_err(dev, __func__, "VL53LB_SetDetectionThresholds",
-					      status);
-				ret = -EIO;
-				break;
-			}
-			dev_info(dev, "%s: Thresholds(%u, %u, %u, %u, %u, %u, %u, %u)\n", __func__,
-				 drvdata->threshold.notification_mode,
-				 drvdata->threshold.threshold_distance_mode,
-				 drvdata->threshold.threshold_pk_rate_mode,
-				 drvdata->threshold.threshold_distance_lower,
-				 drvdata->threshold.threshold_distance_upper,
-				 drvdata->threshold.threshold_pk_rate_lower,
-				 drvdata->threshold.threshold_pk_rate_upper,
-				 drvdata->threshold.threshold_snr_confidence_threshold);
-		}
 		break;
 	default:
 		break;
@@ -2523,8 +2559,17 @@ static int vl53lb_runtime_suspend(struct device *dev)
 	VL53LB_Error status = VL53LB_ERR_NONE;
 	struct vl53lb_drvdata *drvdata = dev_get_drvdata(dev);
 
+	if (!drvdata) {
+		dev_err(dev, "%s: drvdata is NULL\n", __func__);
+		return -ENODEV;
+	}
+
 	dev_info(dev, "vl53lb runtime suspend\n");
 	mutex_lock(&drvdata->lock);
+	if (drvdata->shutting_down) {
+		mutex_unlock(&drvdata->lock);
+		return -ESHUTDOWN;
+	}
 	switch (drvdata->suspend_power) {
 	case ULP_MODE:
 		if (drvdata->sensor_state != RANGING_STATE) {
@@ -2540,17 +2585,20 @@ static int vl53lb_runtime_suspend(struct device *dev)
 		break;
 	case RETENTION_MODE:
 		if (drvdata->sensor_state != RANGING_STATE) {
-			if (drvdata->sensor_state == PROBE_STATE) {
+			if (drvdata->sensor_state == PROBE_STATE || drvdata->resume_reinit) {
 				status = VL53LB_SensorInit(&drvdata->dev);
 				if (status) {
-					vl53lb_pr_err(dev, __func__, "VL53LB_SensorInit", status);
+					vl53lb_log_api_error(drvdata, __func__, "VL53LB_SensorInit",
+							     status);
 					mutex_unlock(&drvdata->lock);
 					return -EIO;
 				}
+				drvdata->resume_reinit = false;
 			}
 			status = VL53LB_EnterRetention(&drvdata->dev);
 			if (status) {
-				vl53lb_pr_err(dev, __func__, "VL53LB_EnterRetention", status);
+				vl53lb_log_api_error(drvdata, __func__, "VL53LB_EnterRetention",
+						     status);
 				ret = -EIO;
 			} else
 				dev_info(dev, "%s: ==> enter retention mode, ranging mode=%d\n",
@@ -2569,6 +2617,33 @@ static int vl53lb_runtime_suspend(struct device *dev)
 
 static const struct dev_pm_ops vl53lb_pm_ops = { SET_RUNTIME_PM_OPS(vl53lb_runtime_suspend,
 								    vl53lb_runtime_resume, NULL) };
+
+/**
+ * vl53lb_shutdown() - I2C shutdown callback for VL53LB driver.
+ * @client: I2C client.
+ *
+ * Stops ranging, cancels any pending work, and powers down the sensor via XSHUT GPIO.
+ * This function is called during driver removal or system shutdown to ensure the sensor
+ * is in a safe state.
+ */
+static void vl53lb_shutdown(struct i2c_client *client)
+{
+	struct vl53lb_drvdata *drvdata = i2c_get_clientdata(client);
+
+	if (!drvdata) {
+		dev_err(&client->dev, "%s: drvdata is NULL\n", __func__);
+		return;
+	}
+
+	mutex_lock(&drvdata->lock);
+	drvdata->shutting_down = true;
+	mutex_unlock(&drvdata->lock);
+	pm_runtime_get_noresume(&client->dev);
+	pm_runtime_disable(&client->dev);
+	vl53lb_quiesce(drvdata);
+	if (drvdata->gpio_xshut)
+		gpiod_set_value_cansleep(drvdata->gpio_xshut, 0);
+}
 
 static const struct of_device_id vl53lb_dt_ids[] = {
 	{ .compatible = "st,vl53lb" },
@@ -2596,6 +2671,7 @@ static struct i2c_driver vl53lb_i2c_driver = {
 		},
 	.probe = vl53lb_i2c_probe,
 	.remove = vl53lb_i2c_remove,
+	.shutdown = vl53lb_shutdown,
 	.id_table = vl53lb_i2c_id,
 };
 

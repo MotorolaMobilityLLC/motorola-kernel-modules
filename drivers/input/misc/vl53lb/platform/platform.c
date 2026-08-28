@@ -204,11 +204,15 @@ uint8_t vl53lb_wait8_for_bitmask(vl53lb_configuration_t *p_dev, uint16_t address
 	return VL53LB_ERROR_TIMEOUT;
 }
 
-void vl53lb_print_raw_data(const uint8_t *pbuffer, uint32_t buffer_size)
+void vl53lb_print_raw_data(vl53lb_configuration_t *p_dev, const uint8_t *pbuffer,
+			   uint32_t buffer_size)
 {
-	if (!pbuffer || !buffer_size)
+	char prefix[64];
+	struct i2c_client *client = p_dev->iodata.client;
+
+	if (!pbuffer || !buffer_size || !client)
 		return;
 
-	print_hex_dump(KERN_INFO, "vl53lb raw: ", DUMP_PREFIX_OFFSET, 16, 1, pbuffer, buffer_size,
-		       false);
+	snprintf(prefix, sizeof(prefix), "vl53lb %s: raw ", dev_name(&client->dev));
+	print_hex_dump(KERN_INFO, prefix, DUMP_PREFIX_OFFSET, 16, 1, pbuffer, buffer_size, false);
 }

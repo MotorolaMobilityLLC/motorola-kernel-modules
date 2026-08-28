@@ -150,7 +150,8 @@ uint8_t vl53lb_wait8_for(vl53lb_configuration_t *p_dev, uint16_t address, uint8_
 uint8_t vl53lb_wait8_for_bitmask(vl53lb_configuration_t *p_dev, uint16_t address, uint8_t value,
 				 uint8_t mask);
 
-void vl53lb_print_raw_data(const uint8_t *pbuffer, uint32_t buffer_size);
+void vl53lb_print_raw_data(vl53lb_configuration_t *p_dev, const uint8_t *pbuffer,
+			   uint32_t buffer_size);
 
 /** @} VL53LB_Platform_group */
 

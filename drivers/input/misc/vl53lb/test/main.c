@@ -315,7 +315,7 @@ static int parse_options(int argc, char **argv, cmd_options_t *opt, vl53lb_ctx_t
 	opt->aim_dist[0] = '\0';
 #endif //MOT_DRV_TOF
 	ctx->range_rate_hz = 30;
-	ctx->integration_time_us = 28800;
+	ctx->integration_time_us = 28300;
 	ctx->max_loop = 100;
 	ctx->distance_mode = 0;
 	ctx->cal_mode = 0x7;

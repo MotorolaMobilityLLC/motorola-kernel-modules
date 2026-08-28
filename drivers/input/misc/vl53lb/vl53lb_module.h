@@ -78,7 +78,9 @@ enum vl53lb_suspend_power {
  * @flush_count:   Number of flush-complete events reported so far.
  * @suspend_power: Power mode selected for runtime suspend transitions.
  * @sensor_state:  Current internal sensor state tracked by the driver.
+ * @resume_reinit: Flag indicating whether the sensor needs re-initialization after resume.
  * @debug:         Debug flag to dump raw data.
+ * @shutting_down: Flag indicating whether the driver is in the process of shutting down.
  */
 struct vl53lb_drvdata {
 	struct i2c_client *client;
@@ -106,6 +108,8 @@ struct vl53lb_drvdata {
 	u32 flush_count;
 	enum vl53lb_suspend_power suspend_power;
 	u32 sensor_state;
+	bool resume_reinit;
+	bool shutting_down;
 	u8 debug;
 };
 

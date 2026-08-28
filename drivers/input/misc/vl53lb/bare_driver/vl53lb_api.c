@@ -589,7 +589,7 @@ VL53LB_Error VL53LB_GetResult(struct VL53LB_Dev *dev)
 	if (raw_size > sizeof(dev->raw_data))
 		return VL53LB_ERROR(VL53LB_ERROR_INVALID_ARGUMENT);
 	if (dev->is_print_raw_data)
-		vl53lb_print_raw_data((uint8_t *)&dev->raw_data, raw_size);
+		vl53lb_print_raw_data(&dev->core_dev, (uint8_t *)&dev->raw_data, raw_size);
 
 	ret = vl53lb_host_algo_processing(&dev->hap_dev, &dev->results, (uint8_t *)&dev->raw_data,
 					  raw_size);
