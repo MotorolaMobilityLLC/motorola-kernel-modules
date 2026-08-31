@@ -60,6 +60,7 @@ do {										\
 #define UX_ENABLE_IRQWTH			(1 << 11)
 #define UX_ENABLE_PERCPU_RWSEM			(1 << 12)
 #define UX_ENABLE_BEST_BTHD			(1 << 13)
+#define UX_ENABLE_VERITY_KWORKER		(1 << 14)
 
 /* define for UX thread type, keep same as the define in java file */
 #define UX_TYPE_PERF_DAEMON			(1 << 0)
@@ -90,6 +91,7 @@ do {										\
 #define UX_TYPE_FG_UI				(1 << 25)
 #define UX_TYPE_SPECIFIC_ANIMATOR	(1 << 26)
 #define UX_TYPE_FG_UI_CHECKED		(1 << 27)
+#define UX_TYPE_IOBOOST			(1 << 28)
 
 /* define for UX scene type, keep same as the define in java file */
 #define UX_SCENE_LAUNCH				(1 << 0)
@@ -140,6 +142,9 @@ struct moto_task_struct {
 	char				cgr_type;
 	u8				inherit_prio;
 	int				ux_type;
+
+	/* Verity enqueue context while queueing a worker. */
+	u32				ioboost_context;
 
 	u64				inherit_start;
 	u64				boost_kernel_start;

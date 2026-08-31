@@ -30,6 +30,7 @@
 #include <trace/hooks/dtask.h>
 #include <kernel/sched/sched.h>
 #include <linux/interrupt.h>
+#include <linux/jiffies.h>
 
 #include "msched_common.h"
 #include "locking/locking_main.h"
@@ -38,6 +39,7 @@
 #if IS_ENABLED(CONFIG_MOTO_ENABLE_MDPF)
 #include "msched_uclamp.h"
 #endif
+#include "ioboost/ioboost_trace.h"
 #include "msched_trace.h"
 #include <linux/percpu-defs.h>
 #include <linux/preempt.h>
@@ -227,16 +229,20 @@ int task_get_mvp_prio(struct task_struct *p, bool with_inherit)
 
 	if (p->prio < 100)
 		return UX_PRIO_OTHER;			/* Allow RT threads to be treated as important UX tasks to enable binder priority inheritance*/
+	if (ux_type & UX_TYPE_IOBOOST)
+		return UX_PRIO_SYSTEM;
 
 	/* Based on the assumption that these kworkers awakened by IRQs have short lifecycles, boost to TOPAPP. Long-running tasks may lead to insufficient UI thread resources. */
 	if (in_interrupt()) {
-		if (is_enabled(UX_ENABLE_IRQWTH)) {
-			int irq_prio = get_irq_kworker_prio(p);
-			if (irq_prio != UX_PRIO_INVALID) {
-				prio = irq_prio;
-				if(trace_sched_wake_by_irq_kth_enabled())
-					trace_sched_wake_by_irq_kth(p, prio);
-				goto out;
+		if (!is_enabled(UX_ENABLE_VERITY_KWORKER)) {
+			if (is_enabled(UX_ENABLE_IRQWTH)) {
+				int irq_prio = get_irq_kworker_prio(p);
+				if (irq_prio != UX_PRIO_INVALID) {
+					prio = irq_prio;
+					if(trace_sched_wake_by_irq_kth_enabled())
+						trace_sched_wake_by_irq_kth(p, prio);
+					goto out;
+				}
 			}
 		}
 	} else {
@@ -450,6 +456,11 @@ void queue_ux_task(struct rq *rq, struct task_struct *task, int enqueue) {
 	if (!task) {
 		return;
 	}
+	if (!enqueue && task_has_ux_type(task, UX_TYPE_IOBOOST)) {
+		task_clr_ux_type(task, UX_TYPE_IOBOOST);
+		trace_msched_boost_verity_kworker(task, MOTO_IOBOOST_NONE, false);
+	}
+
 	if (is_enabled(UX_ENABLE_LOCK) && !enqueue){
 		struct moto_task_struct *mts = get_moto_task_struct(task);
 		if (IS_ERR_OR_NULL(mts))

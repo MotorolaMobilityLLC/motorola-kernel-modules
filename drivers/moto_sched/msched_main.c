@@ -27,6 +27,7 @@
 #include "msched_common.h"
 #include "msched_specific_task_boost.h"
 #include "mdpf/mdpf_sysfs.h"
+#include "ioboost/ioboost.h"
 
 #if IS_ENABLED(CONFIG_MOTO_LOCKING_2)
 #include "msched_oemdata.h"
@@ -67,6 +68,11 @@ static int __init moto_sched_init(void)
 	locking_opt_init();
 
 	moto_boost_init();
+
+	/* IO boost is optional: never fail moto_sched if a verity symbol is absent. */
+	ret = moto_ioboost_init();
+	if (ret)
+		pr_info("ioboost unavailable: %d\n", ret);
 
 	pr_info("moto_sched_init succeed!\n");
 	return 0;
