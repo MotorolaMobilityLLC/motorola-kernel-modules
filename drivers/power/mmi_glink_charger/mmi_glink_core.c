@@ -885,15 +885,14 @@ static void mmi_update_charger_status(struct mmi_glink_chip *chip)
 		}
 	}
 
-	if (!charger_info->chrg_present) {
-		status->pres_chrg_step = STEP_NONE;
-	} else if (batt_info->batt_status == POWER_SUPPLY_STATUS_FULL) {
-		status->pres_chrg_step = STEP_FULL;
-	} else if (status->charging_limit_modes == CHARGING_LIMIT_RUN ||
+	if (status->charging_limit_modes == CHARGING_LIMIT_RUN ||
 			status->pres_temp_zone == ZONE_HOT ||
 			status->pres_temp_zone == ZONE_COLD) {
 		status->pres_chrg_step = STEP_STOP;
-
+	} else if (!charger_info->chrg_present) {
+		status->pres_chrg_step = STEP_NONE;
+	} else if (batt_info->batt_status == POWER_SUPPLY_STATUS_FULL) {
+		status->pres_chrg_step = STEP_FULL;
 	} else if (chip->demo_mode) { /* Demo Mode */
 		status->pres_chrg_step = STEP_DEMO;
 		voltage_full = ((status->demo_chrg_suspend == false) &&
