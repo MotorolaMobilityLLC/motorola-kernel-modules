@@ -1217,7 +1217,11 @@ void zram_error_count_store(struct zram *zram, int type)
 	pr_info("zram error count: %llu %llu\n",
 			(u64)atomic64_read(&zram->stats.error_count[0]),
 			(u64)atomic64_read(&zram->stats.error_count[1]));
+#ifdef CONFIG_MOTO_SWAP_USERDEBUG
 	BUG_ON(force_upload_mode());
+#else
+	WARN_ON(force_upload_mode());
+#endif
 }
 
 ssize_t zram_error_count_show(struct zram *zram, char *buf, ssize_t size)

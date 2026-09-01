@@ -53,6 +53,10 @@ ifneq ($(filter m y,$(CONFIG_ZRAM_EXT)),)
 EXTRA_CFLAGS += -DCONFIG_ZRAM_EXT
 endif
 
+ifneq ($(filter y,$(CONFIG_MOTO_SWAP_USERDEBUG)),)
+EXTRA_CFLAGS += -DCONFIG_MOTO_SWAP_USERDEBUG
+endif
+
 ifeq ($(call is-greater-or-equal,6,6),1)
 moto_swap5-objs += $(ZRAM_SRC)/madvise.o
 endif
