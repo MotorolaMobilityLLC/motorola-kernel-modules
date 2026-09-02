@@ -174,7 +174,7 @@ static bool glink_usb_check_usb_info(struct usb_glink_dev *chip, struct usb_info
 	return true;
 }
 
-#define VBUS_MIN_MV			4000
+#define VBUS_MIN_UV			3600000
 static void glink_usb_work(struct work_struct *work)
 {
 	int rc;
@@ -186,6 +186,7 @@ static void glink_usb_work(struct work_struct *work)
 	struct usb_info usb_info = {0};
 	static bool lpd_ulog_triggered = false;
 	static bool otg_ulog_triggered = false;
+	static bool recovery_triggered = false;
 	struct usb_glink_dev *chip = container_of(work,
 			struct usb_glink_dev, usb_work.work);
 
@@ -280,7 +281,7 @@ static void glink_usb_work(struct work_struct *work)
 				usb_info.otg_st);
 	}
 
-	if (usb_info.otg_st && usb_info.vbus_st < VBUS_MIN_MV) {
+	if (usb_info.otg_st && usb_info.vbus_st < VBUS_MIN_UV) {
 		if (!otg_ulog_triggered && !lpd_ulog_triggered)
 			bm_ulog_enable_log(true, ULOG_DURATION_MS);
 		otg_ulog_triggered = true;
@@ -420,8 +421,33 @@ static void glink_usb_work(struct work_struct *work)
 		}
 	}
 
+	if (!usb_info.cc_st && chip->reset_type != TYPEC_RESET_ROLE_DISABLE && (
+		(usb_info.partner_type == TYPEC_PARTNER_SNK_TYPEC_RP_HIGH_3A &&
+		usb_info.vbus_st < VBUS_MIN_UV) ||
+		(usb_info.partner_type == TYPEC_PARTNER_NONE &&
+		usb_info.vbus_st > VBUS_MIN_UV))) {
+		if (recovery_triggered) {
+			reset_type = TYPEC_RESET_ROLE_TRY_SNK;
+			rc = qti_charger_set_property(OEM_PROP_TYPEC_RESET,
+					&reset_type,
+					sizeof(reset_type));
+			if (rc < 0) {
+				mmi_err(chip->mmi_chip, "Failed to send TYPEC_RESET_ROLE_TRY_SNK, rc=%d\n", rc);
+			} else {
+				chip->reset_type = reset_type;
+				recovery_triggered = false;
+				mmi_info(chip->mmi_chip, "Firmware recovery triggered: sent TYPEC_RESET_ROLE_TRY_SNK successfully\n");
+			}
+		} else {
+			recovery_triggered = true;
+			mmi_info(chip->mmi_chip, "Firmware recovery condition met, scheduling next work run to confirm\n");
+		}
+	} else {
+		recovery_triggered = false;
+	}
+
 schedule:
-	if (otg_boost_limited || usb_info.otg_st ||
+	if (otg_boost_limited || usb_info.otg_st || recovery_triggered ||
 		((chip->num_src_thermal_levels > 0) && !src_current) ||
 		((chip->num_snk_thermal_levels > 0) && !snk_current)) {
 		schedule_delayed_work(&chip->usb_work, msecs_to_jiffies(5000));
