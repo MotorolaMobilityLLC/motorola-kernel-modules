@@ -848,9 +848,10 @@ static ssize_t fac_cal_store(struct device *dev, struct device_attribute *attr, 
 
 	AWLOGE(p_sar->dev, "%d aw965xx_fac_cal_store\n", p_sar->dts_info.sar_num);
 	if ( !strncmp(buf, "1", 1)) {
+		aw_sar_i2c_read(p_sar->i2c, REG_SCANCTRL0, &temp);
 		temp = temp | 0x0000FF00;
 		ret = aw_sar_i2c_write(p_sar->i2c, REG_SCANCTRL0, temp);
-		AWLOGE(p_sar->dev, "set reg 0x%x val 0xff00\n", REG_SCANCTRL0);
+		AWLOGE(p_sar->dev, "set reg 0x%x val 0x%x\n", REG_SCANCTRL0, temp);
 	}
 
 	return count;
