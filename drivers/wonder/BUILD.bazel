@@ -4,22 +4,37 @@
 
 load("//soc-repo:kleaf-scripts/moto/moto_modules_define.bzl", "moto_ddk_module")
 load("//build/kernel/kleaf:kernel.bzl", "ddk_headers")
+load("//soc-repo:moto_product.bzl", "build_target")
 
 exports_files(["Kconfig"])
+
+# Mapping of SoC/build targets to their respective kernel versions.
+# Art platform (e.g., SM8975) uses 6.18.
+_TARGET_KERNEL_VERSION_MAP = {
+    "canoe": "6.12",
+    "art": "6.18",
+}
+
+# Determine the kernel version based on build_target
+kernel_version = _TARGET_KERNEL_VERSION_MAP.get(build_target, "6.12")
+
+WONDER_SRC = "wonder_1.6.5" if kernel_version == "6.18" else "wonder_1.6.1"
+
+WONDER_SRCS = [
+    WONDER_SRC + "/band_config.c",
+    WONDER_SRC + "/mac80211.c",
+    WONDER_SRC + "/mac80211_txs.c",
+    WONDER_SRC + "/main.c",
+    WONDER_SRC + "/nl80211_ven_cmd.c",
+    WONDER_SRC + "/ssr.c",
+    WONDER_SRC + "/wondertap.c",
+]
 
 moto_ddk_module(
     name = "wonder",
     srcs = glob([
         "**/*.h",
-    ]) + [
-        "band_config.c",
-        "mac80211.c",
-        "mac80211_txs.c",
-        "main.c",
-        "nl80211_ven_cmd.c",
-        "ssr.c",
-        "wondertap.c",
-    ],
+    ]) + WONDER_SRCS,
     deps_ext = [
         "//soc-repo:net/wireless/cfg80211",
         "//soc-repo:net/mac80211/mac80211",
@@ -28,7 +43,7 @@ moto_ddk_module(
     conditional_srcs = {
         "CONFIG_DEBUG_FS": {
             True: [
-                "debugfs.c",
+                WONDER_SRC + "/debugfs.c",
             ],
         },
     },
@@ -37,16 +52,16 @@ moto_ddk_module(
 ddk_headers(
     name = "wonder_headers",
     hdrs = glob([
-        "include/**/*.h",
+        "wonder_1.6.5/include/**/*.h",
+        "wonder_1.6.1/include/**/*.h",
     ]) + [
         "Makefile.include",
     ],
     includes = [
-        "include",
+        WONDER_SRC + "/include",
     ],
     visibility = [
         # keep sorted
         "//visibility:public"
     ],
 )
-

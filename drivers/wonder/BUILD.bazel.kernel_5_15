@@ -16,7 +16,7 @@ filegroup(
 filegroup(
     name = "wonder_headers",
     srcs = glob([
-        "include/**/*.h",
+        "wonder_1.6.1/include/**/*.h",
     ]) + [
         "Makefile.include",
     ],
@@ -30,8 +30,8 @@ filegroup(
 kernel_module(
     name = "wonder",
     srcs = glob([
-        "**/*.c",
-        "**/*.h",
+        "wonder_1.6.1/**/*.c",
+        "wonder_1.6.1/**/*.h",
     ]) + [
         "//private/google-modules/soc/gs:gs_soc_headers",
     ],

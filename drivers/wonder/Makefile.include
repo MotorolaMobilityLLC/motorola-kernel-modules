@@ -3,6 +3,29 @@
 # This file should be included by external modules that need to link to this
 # project.
 
-KCFLAGS += -I$(ROOT_DIR)/motorola/kernel/modules/drivers/wonder/include
+# Prevent macro redefinition collisions with other module Makefiles
+ifndef is-greater-or-equal
+define is-greater-or-equal
+$(strip \
+        $(shell \
+                if [ $(VERSION) -gt $(1) ]; then \
+                        echo 1; \
+                elif [ $(VERSION) -eq $(1) ] && [ $(PATCHLEVEL) -ge $(2) ]; then \
+                        echo 1; \
+                else \
+                        echo 0; \
+                fi \
+        ) \
+)
+endef
+endif
+
+ifeq ($(call is-greater-or-equal,6,18),1)
+WONDER_INC_SRC := wonder_1.6.5
+else
+WONDER_INC_SRC := wonder_1.6.1
+endif
+
+KCFLAGS += -I$(ROOT_DIR)/motorola/kernel/modules/drivers/wonder/$(WONDER_INC_SRC)/include
 
 EXTRA_SYMBOLS += $(COMMON_OUT_DIR)/motorola/kernel/modules/drivers/wonder/wonder_Module.symvers

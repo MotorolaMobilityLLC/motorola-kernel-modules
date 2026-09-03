@@ -1,0 +1,45 @@
+ifeq ($(ANDROID_BUILD_TOP),)
+ANDROID_BUILD_TOP := $(srctree)/..
+endif
+
+define is-greater-or-equal
+$(strip \
+        $(shell \
+                if [ $(VERSION) -gt $(1) ]; then \
+                        echo 1; \
+                elif [ $(VERSION) -eq $(1) ] && [ $(PATCHLEVEL) -ge $(2) ]; then \
+                        echo 1; \
+                else \
+                        echo 0; \
+                fi \
+        ) \
+)
+endef
+
+ifeq ($(call is-greater-or-equal,6,18),1)
+WONDER_SRC := wonder_1.6.5
+else
+WONDER_SRC := wonder_1.6.1
+endif
+
+$(warning wonder - src folder = $(WONDER_SRC))
+
+EXTRA_CFLAGS += -Wall
+EXTRA_CFLAGS += -I$(ANDROID_BUILD_TOP)/motorola/kernel/modules/include
+EXTRA_CFLAGS += -I$(src)/$(WONDER_SRC)
+EXTRA_CFLAGS += -I$(src)/$(WONDER_SRC)/include
+
+wonder-objs := \
+    $(WONDER_SRC)/main.o \
+    $(WONDER_SRC)/mac80211.o \
+    $(WONDER_SRC)/band_config.o \
+    $(WONDER_SRC)/nl80211_ven_cmd.o \
+    $(WONDER_SRC)/wondertap.o \
+    $(WONDER_SRC)/ssr.o \
+    $(WONDER_SRC)/mac80211_txs.o
+
+ifeq ($(CONFIG_DEBUG_FS),y)
+wonder-objs += $(WONDER_SRC)/debugfs.o
+endif
+
+obj-m += wonder.o
