@@ -2644,6 +2644,15 @@ static int goodix_ts_probe(struct platform_device *pdev)
 		goto err_out;
 	}
 
+	/* Pinctrl handle is optional. */
+	ret = goodix_ts_pinctrl_init(core_data);
+	if (!ret && core_data->pinctrl) {
+		ret = pinctrl_select_state(core_data->pinctrl,
+					 core_data->pin_sta_active);
+		if (ret < 0)
+			ts_err("Failed to select active pinstate, r:%d", ret);
+	}
+
 	ret = goodix_ts_power_init(core_data);
 	if (ret) {
 		ts_err("failed init power");
@@ -2661,15 +2670,6 @@ static int goodix_ts_probe(struct platform_device *pdev)
 	if (ret) {
 		ts_err("goodix device confirm failed");
 		goto err_out;
-	}
-
-	/* Pinctrl handle is optional. */
-	ret = goodix_ts_pinctrl_init(core_data);
-	if (!ret && core_data->pinctrl) {
-		ret = pinctrl_select_state(core_data->pinctrl,
-					 core_data->pin_sta_active);
-		if (ret < 0)
-			ts_err("Failed to select active pinstate, r:%d", ret);
 	}
 
 	/* get stylus clock*/
