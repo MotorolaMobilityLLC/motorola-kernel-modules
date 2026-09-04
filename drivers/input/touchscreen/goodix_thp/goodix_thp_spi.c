@@ -1357,12 +1357,15 @@ static const struct of_device_id spi_matchs[] = {
         {.compatible = "goodix_thp",},
         {},
 };
+MODULE_DEVICE_TABLE(of, spi_matchs);
 #endif
 
 static const struct spi_device_id spi_id_table[] = {
         {GOODIX_THP_DRIVER_NAME, 0},
+        {"goodix_thp", 0},
         {},
 };
+MODULE_DEVICE_TABLE(spi, spi_id_table);
 
 static int goodix_spi_resume(struct device *dev)
 {
