@@ -112,6 +112,13 @@ struct zram_table_entry {
 	};
 #endif
 	struct lockdep_map dep_map;
+#ifdef CONFIG_QPACE_INTEGRITY_DEBUG
+	/*
+	 * crc for page level verification
+	 * only for compressed page(read_compressed_page)
+	 */
+	u32 crc;
+#endif
 };
 
 #ifdef CONFIG_ZRAM_EXT
@@ -152,6 +159,19 @@ struct zram_stats {
 #endif
 };
 
+#if IS_ENABLED(CONFIG_QTI_PAGE_COMPRESSION_ENGINE)
+#ifdef CONFIG_ZRAM_MULTI_COMP
+#define ZRAM_PRIMARY_COMP	0U
+#define ZRAM_FALLBACK_COMP	1U
+#define ZRAM_SECONDARY_COMP	2U
+#define ZRAM_MAX_COMPS	4U
+#else
+#define ZRAM_PRIMARY_COMP	0U
+#define ZRAM_FALLBACK_COMP      1U
+#define ZRAM_SECONDARY_COMP	1U
+#define ZRAM_MAX_COMPS	2U
+#endif
+#else /* !CONFIG_QTI_PAGE_COMPRESSION_ENGINE */
 #ifdef CONFIG_ZRAM_MULTI_COMP
 #define ZRAM_PRIMARY_COMP	0U
 #define ZRAM_SECONDARY_COMP	1U
@@ -161,6 +181,7 @@ struct zram_stats {
 #define ZRAM_SECONDARY_COMP	0U
 #define ZRAM_MAX_COMPS	1U
 #endif
+#endif /* CONFIG_QTI_PAGE_COMPRESSION_ENGINE */
 
 struct zram {
 	struct zram_table_entry *table;
@@ -187,6 +208,9 @@ struct zram {
 	 * zram is claimed so open request will be failed
 	 */
 	bool claim; /* Protected by disk->open_mutex */
+#if IS_ENABLED(CONFIG_QTI_PAGE_COMPRESSION_ENGINE)
+	bool qpace; /* Indicate if zram device is using qpace HW engine */
+#endif
 #ifdef CONFIG_ZRAM_WRITEBACK
 #ifdef CONFIG_ZRAM_EXT
 	struct block_device *backing_dev;

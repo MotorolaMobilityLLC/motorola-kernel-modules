@@ -1,3 +1,4 @@
+load("@bazel_skylib//rules:copy_file.bzl", "copy_file")
 load("//soc-repo:kleaf-scripts/moto/moto_modules_define.bzl", "moto_ddk_module")
 load("//soc-repo:moto_product.bzl", "build_target", "build_variant")
 
@@ -8,12 +9,50 @@ _TARGET_KERNEL_VERSION_MAP = {
     "canoe": "6.12",
 }
 
+# Mapping of SoC/build targets to QPaCE support
+_TARGET_SUPPORT_QPACE = {
+    "art": True,
+    "canoe": False,
+}
+
 def define_modules():
     deps_list = [
         "//soc-repo:mm/zsmalloc",
     ]
 
     cflags = ["-Wframe-larger-than=4096"]
+
+    # Only add QPaCE driver dependency and its C flags if CONFIG_QTI_PAGE_COMPRESSION_ENGINE is supported/enabled.
+    config_qti_page_compression_engine = _TARGET_SUPPORT_QPACE.get(build_target, False)
+    if config_qti_page_compression_engine:
+        deps_list.append("//soc-repo:drivers/soc/qcom/qpace/qpace_drv")
+        cflags.append("-DCONFIG_QTI_PAGE_COMPRESSION_ENGINE")
+
+    # Generate copy_file targets for 6.18
+    for f in [
+        "backend_qpace.c",
+        "backend_qpace.h",
+        "qpace_zcomp_src.h",
+        "qpace_zram_src.h",
+    ]:
+        copy_file(
+            name = "copy_6_18_" + f.replace(".", "_"),
+            src = "//soc-repo:drivers/block/zram/" + f,
+            out = "zram-6.18/" + f,
+        )
+
+    # Generate copy_file targets for 6.12
+    for f in [
+        "backend_qpace.c",
+        "backend_qpace.h",
+        "qpace_zcomp_src.h",
+        "qpace_zram_src.h",
+    ]:
+        copy_file(
+            name = "copy_6_12_" + f.replace(".", "_"),
+            src = "//soc-repo:drivers/block/zram/" + f,
+            out = "zram-6.12/" + f,
+        )
 
     # Determine the kernel version based on build_target
     kernel_version = _TARGET_KERNEL_VERSION_MAP.get(build_target, "6.12")
@@ -49,6 +88,19 @@ def define_modules():
                 "-DCONFIG_ZRAM_BACKEND_LZ4",
                 "-DCONFIG_ZRAM_BACKEND_LZO",
             ],
+            includes = [
+                "zram-6.18",
+            ],
+            conditional_srcs = {
+                "CONFIG_QTI_PAGE_COMPRESSION_ENGINE": {
+                    True: [
+                        "zram-6.18/backend_qpace.c",
+                        "zram-6.18/backend_qpace.h",
+                        "zram-6.18/qpace_zcomp_src.h",
+                        "zram-6.18/qpace_zram_src.h",
+                    ],
+                },
+            },
             deps_ext = deps_list,
         )
     else:
@@ -81,5 +133,18 @@ def define_modules():
                 "-DCONFIG_VENDOR_ZRAM_WRITEBACK",
                 "-DCONFIG_ZRAM_EXT",
             ],
+            includes = [
+                "zram-6.12",
+            ],
+            conditional_srcs = {
+                "CONFIG_QTI_PAGE_COMPRESSION_ENGINE": {
+                    True: [
+                        "zram-6.12/backend_qpace.c",
+                        "zram-6.12/backend_qpace.h",
+                        "zram-6.12/qpace_zcomp_src.h",
+                        "zram-6.12/qpace_zram_src.h",
+                    ],
+                },
+            },
             deps_ext = deps_list,
         )

@@ -27,6 +27,9 @@
 #if IS_ENABLED(CONFIG_ZRAM_BACKEND_842)
 #include "backend_842.h"
 #endif
+#if IS_ENABLED(CONFIG_QTI_PAGE_COMPRESSION_ENGINE)
+#include "qpace_zcomp_src.h"
+#endif
 
 static const struct zcomp_ops *backends[] = {
 #if IS_ENABLED(CONFIG_ZRAM_BACKEND_LZO)
@@ -102,6 +105,10 @@ static const struct zcomp_ops *lookup_backend_ops(const char *comp)
 			break;
 		i++;
 	}
+#if IS_ENABLED(CONFIG_QTI_PAGE_COMPRESSION_ENGINE)
+	if (!backends[i])
+		return lookup_qpace_backend_ops(comp);
+#endif
 	return backends[i];
 }
 
@@ -123,7 +130,9 @@ ssize_t zcomp_available_show(const char *comp, char *buf, ssize_t at)
 			at += sysfs_emit_at(buf, at, "%s ", backends[i]->name);
 		}
 	}
-
+#if IS_ENABLED(CONFIG_QTI_PAGE_COMPRESSION_ENGINE)
+	qpace_available_show(comp, buf, &at);
+#endif
 	at += sysfs_emit_at(buf, at, "\n");
 	return at;
 }

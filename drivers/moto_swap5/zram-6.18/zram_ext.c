@@ -22,6 +22,9 @@
 #include <trace/hooks/mm.h>
 #include "zram_ext.h"
 #include "zram_drv_internal.h"
+#if IS_ENABLED(CONFIG_QTI_PAGE_COMPRESSION_ENGINE)
+#include "qpace.h"
+#endif
 #include <linux/seq_file.h>
 
 #ifdef CONFIG_ZRAM_EXT
@@ -221,6 +224,16 @@ static int zram_decomp_page(struct zram *zram, struct page **src_page,
 	u32 index, prio;
 	u8 *src, *dst, *addr;
 
+#if IS_ENABLED(CONFIG_QTI_PAGE_COMPRESSION_ENGINE)
+	struct zcomp_params *param = &zram->params[ZRAM_PRIMARY_COMP];
+	struct algorithm *algo = (struct algorithm *)param->drv_data;
+
+	if (zram->qpace && unlikely(!algo)) {
+		pr_err("%s: qpace algorithm data is NULL!\n", __func__);
+		return -EINVAL;
+	}
+#endif
+
 	src = kmap_local_page(src_page[page_idx]);
 	zhdr = (struct zram_wb_header *)(src + offset);
 	index = zhdr->index;
@@ -253,7 +266,28 @@ static int zram_decomp_page(struct zram *zram, struct page **src_page,
 	} else {
 		addr = src + offset + header_sz;
 	}
+
+#if IS_ENABLED(CONFIG_QTI_PAGE_COMPRESSION_ENGINE)
+	if (zram->qpace) {
+		phys_addr_t phys_src, phys_dst;
+
+		phys_dst = page_to_phys(dst_page);
+		if (offset + header_sz + size > PAGE_SIZE) {
+			phys_src = virt_to_phys(zstrm->tmpbuf);
+		} else {
+			phys_src = page_to_phys(src_page[page_idx]) + offset + header_sz;
+		}
+
+		ret = qpace_urgent_decompress(phys_src, phys_dst, size, algo);
+		if (ret > 0)
+			ret = 0;
+	} else {
+		ret = zcomp_decompress(zram->comps[prio], zstrm, addr, size, dst);
+	}
+#else
 	ret = zcomp_decompress(zram->comps[prio], zstrm, addr, size, dst);
+#endif
+
 	kunmap_local(dst);
 	kunmap_local(src);
 	zcomp_stream_put(zstrm);
@@ -1094,7 +1128,7 @@ void zram_request_writeback(struct zram *zram,
 	if (index >= (zram->disksize >> PAGE_SHIFT))
 		return;
 	if (!zram_slot_trylock(zram, index))
-		return;				
+		return;
 	if (!zram_allocated(zram, index) ||
 			zram_test_flag(zram, index, ZRAM_IDLE) ||
 			zram_test_flag(zram, index, ZRAM_WB) ||
@@ -1354,7 +1388,7 @@ int init_zram_ext(struct zram *zram, unsigned long nr_pages, unsigned int size)
 	if (IS_ERR(zram->prefetchd))
 		goto out;
 	zram->wb_limit_enable = true;
-	zram->bd_wb_limit = (10ULL << 30) / PAGE_SIZE; //default writeback limit as 10GB	
+	zram->bd_wb_limit = (10ULL << 30) / PAGE_SIZE; //default writeback limit as 10GB
 	init_zram_madvise(zram);
 	//register_trace_android_vh_smaps_swap_shared(zram_count_shared, zram);
 	//register_trace_android_vh_show_smap_swap_shared(zram_show_shared, zram);
