@@ -268,8 +268,7 @@
 /*
  * auto upgrade
  */
-/*MMI_STOPSHIP <touch>: marsei bringup: temporary change it to make touch work */
-#define FTS_AUTO_UPGRADE_EN                     1
+#define FTS_AUTO_UPGRADE_EN                     0
 
 /*
  * auto upgrade for lcd cfg
@@ -305,8 +304,7 @@
  * You should rename fw to "focaltech_ts_fw_tianma", and push it into
  * etc/firmware or by customers
  */
-/*MMI_STOPSHIP <touch>: marsei bringup: temporary change it to make touch work */
-#define FTS_MODULE_NAME                         "FT3683G_TM"
+#define FTS_MODULE_NAME                         ""
 #define FTS_MODULE2_NAME                        ""
 #define FTS_MODULE3_NAME                        ""
 

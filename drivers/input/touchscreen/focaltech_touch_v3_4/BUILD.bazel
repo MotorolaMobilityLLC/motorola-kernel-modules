@@ -28,6 +28,9 @@ moto_ddk_module(
 	"focaltech_test/focaltech_test_ini.h",
 	"focaltech_test/supported_ic/focaltech_test_ft3683g.c",
     ],
+    hdrs = [
+        "include/firmware/fw_sample.i",
+    ],
     local_defines = [
         "CONFIG_INPUT_TOUCHSCREEN_MMI",
         "CONFIG_ENABLE_GTP_PALM_CANCEL",

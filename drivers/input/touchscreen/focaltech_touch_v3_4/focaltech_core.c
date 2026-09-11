@@ -2836,7 +2836,6 @@ static int fts_ts_probe(struct spi_device *spi)
     struct fts_ts_data *ts_data = NULL;
 
     FTS_INFO("Touch Screen(SPI BUS) driver probe...");
-/*MMI_STOPSHIP <touch>: marsei bringup: temporary change it to make touch work */
     spi->chip_select[0] = 0;
     spi->mode = SPI_MODE_0;
     spi->bits_per_word = 8;

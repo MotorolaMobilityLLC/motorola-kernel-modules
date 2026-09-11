@@ -96,7 +96,7 @@
 #define FTS_FW_BIN_FILEPATH                         "/sdcard/"
 #define FTS_FW_IDE_SIG                              "IDE_"
 #define FTS_FW_IDE_SIG_LEN                          4
-#define MAX_MODULE_VENDOR_NAME_LEN                  16
+#define MAX_MODULE_VENDOR_NAME_LEN                  64
 
 #define FTS_ROMBOOT_CMD_ECC_NEW_LEN                 7
 #define FTS_ECC_FINISH_TIMEOUT                      100

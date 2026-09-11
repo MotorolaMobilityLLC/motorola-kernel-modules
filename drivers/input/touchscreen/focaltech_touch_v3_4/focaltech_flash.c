@@ -46,18 +46,15 @@
 * Global variable or extern global variabls/functions
 *****************************************************************************/
 u8 fw_file[] = {
-/*MMI_STOPSHIP <touch>: marsei bringup: temporary change it to make touch work */
-//#include FTS_UPGRADE_FW_FILE
+#include FTS_UPGRADE_FW_FILE
 };
 
 u8 fw_file2[] = {
-/*MMI_STOPSHIP <touch>: marsei bringup: temporary change it to make touch work */
-//#include FTS_UPGRADE_FW2_FILE
+#include FTS_UPGRADE_FW2_FILE
 };
 
 u8 fw_file3[] = {
-/*MMI_STOPSHIP <touch>: marsei bringup: temporary change it to make touch work */
-//#include FTS_UPGRADE_FW3_FILE
+#include FTS_UPGRADE_FW3_FILE
 };
 
 struct upgrade_module module_list[] = {
@@ -1967,16 +1964,16 @@ int fts_fw_update_vendor_name(const char* name) {
     }
 
     len = strlen(name);
-    if (len > FILE_NAME_LENGTH) {
+    if (len >= MAX_MODULE_VENDOR_NAME_LEN) {
         FTS_ERROR("vendor name is too long");
         return -EINVAL;
     }
     pos = strstr(name, ".bin");
     if (pos == NULL)
-        snprintf(upg->module_info->vendor_name, FILE_NAME_LENGTH, "%s", name);
+        snprintf(upg->module_info->vendor_name, MAX_MODULE_VENDOR_NAME_LEN, "%s", name);
     else {
         len = len - strlen(".bin");
-        snprintf(upg->module_info->vendor_name, len + 1, "%s", name);
+        snprintf(upg->module_info->vendor_name, sizeof(upg->module_info->vendor_name), "%.*s", len, name);
     }
     return 0;
 }
@@ -1991,6 +1988,12 @@ static int fts_get_fw_file_via_request_firmware(struct fts_upgrade *upg)
     if (!upg || !upg->ts_data || !upg->ts_data->dev) {
         FTS_ERROR("upg/ts_data/dev is null");
         return -EINVAL;
+    }
+
+    if (upg->fw_from_request && upg->fw) {
+        vfree(upg->fw);
+        upg->fw = NULL;
+        upg->fw_from_request = 0;
     }
 
     snprintf(fwname, FILE_NAME_LENGTH, "%s%s.bin", \
