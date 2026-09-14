@@ -147,7 +147,7 @@ static inline bool task_in_ux_related_group(struct task_struct *p)
 static inline int task_get_inherit_mvp_prio(struct task_struct *task)
 {
 	if (task_has_rt_policy(task))
-		return UX_PRIO_HIGHEST;
+		return UX_PRIO_ANIMATOR;
 
 	return task_get_mvp_prio(task, true);
 }
@@ -229,8 +229,11 @@ int task_get_mvp_prio(struct task_struct *p, bool with_inherit)
 
 	if (p->prio < 100)
 		return UX_PRIO_OTHER;			/* Allow RT threads to be treated as important UX tasks to enable binder priority inheritance*/
-	if (ux_type & UX_TYPE_IOBOOST)
-		return UX_PRIO_SYSTEM;
+	/* Verity percpu kworkers are critical and lightweight. */
+	if (ux_type & UX_TYPE_IOBOOST) {
+		prio = UX_PRIO_HIGHEST;
+		goto out;
+	}
 
 	/* Based on the assumption that these kworkers awakened by IRQs have short lifecycles, boost to TOPAPP. Long-running tasks may lead to insufficient UI thread resources. */
 	if (in_interrupt()) {
