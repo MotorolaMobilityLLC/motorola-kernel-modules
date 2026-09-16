@@ -1124,6 +1124,20 @@ static int mmi_get_sku_type(struct qti_charger *chg, u8 *sku_type)
 	}
 }
 
+static bool mmi_is_charger_mode(void)
+{
+	char *mode = NULL;
+
+	if (!strncmp(bi_bootmode(), "charger", 7))
+		return true;
+
+	if (mmi_get_bootarg("androidboot.mode=", &mode) ||
+		!mode || strncmp("charger", mode, 7)) {
+		return false;
+	}
+	return true;
+}
+
 static int mmi_get_hw_revision(struct qti_charger *chg, u16 *hw_rev)
 {
 	char *s = NULL;
@@ -1238,6 +1252,14 @@ static int qti_charger_parameters_init(struct qti_charger *chg)
 		}
 	} else {
 		mmi_err(chg, "Fail to get sku type\n");
+	}
+	//set charger mode
+	value = mmi_is_charger_mode();
+	rc = qti_charger_write(chg, OEM_PROP_CHARGER_MODE,
+					&value,
+					sizeof(value));
+	if (rc) {
+		mmi_err(chg, "qti charger set charger mode failed, rc=%d\n", rc);
 	}
 	//set HW revision
 	if ((rc = mmi_get_hw_revision(chg, &hw_rev)) == 0) {

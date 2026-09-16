@@ -122,6 +122,7 @@ enum oem_property_type {
 #ifdef CONFIG_WLC_OVERHEAT_PROTECT
 	OEM_PROP_FORCE_DIS_WLS,
 #endif
+	OEM_PROP_CHARGER_MODE,
 	OEM_PROP_MAX,
 };
 
@@ -136,6 +137,7 @@ enum mmi_charger_sku_type
 	MMI_CHARGER_SKU_NAE,
 	MMI_CHARGER_SKU_SUPERSET,
 };
+
 
 struct qti_charger_notify_data {
 	u32 receiver;
