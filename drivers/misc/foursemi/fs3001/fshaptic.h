@@ -14,10 +14,12 @@
 #include <linux/workqueue.h>
 #include <linux/hrtimer.h>
 #include <linux/mutex.h>
+#include <linux/spinlock.h>
 #include <linux/cdev.h>
 #include <linux/device.h>
 #include <linux/syscalls.h>
 #include <linux/input.h>
+#include <linux/version.h>
 
 #define FS_HAPSTREAM
 #define FS_HAPSTREAM_NAME "tiktap_buf"
@@ -41,8 +43,8 @@
 #define HAPSTREAM_GET_SPEED			_IO(HAPSTREAM_IOCTL_GROUP, 0x10)
 
 //normal macro
-#define FOURSEMI_DRIVER_VERSION		("v.0.84")
-#define FOURSEMI_DEV_NAME		("foursemi_vibrator")
+#define FOURSEMI_DRIVER_VERSION		("205.1.1.0")
+#define FOURSEMI_DEV_NAME			("foursemi_vibrator")
 #define HAP_BRAKE_PATTERN_MAX       4
 #define HAP_WAVEFORM_BUFFER_MAX     8
 #define HAP_PLAY_RATE_US_DEFAULT    5715
@@ -56,6 +58,10 @@
 //#define FS_CHECK_RAM_DATA						//xxxx debug_too much output message
 #define FS_READ_BIN_FLEXBALLY
 #define FS_OSC_COARSE_CALI
+
+#define KERNEL_VERSION_HIGHER(a, b, c) \
+	(KERNEL_VERSION((a), (b), (c)) < LINUX_VERSION_CODE)
+
 
 //enum
 enum foursemi_chip_name 
@@ -187,7 +193,8 @@ struct foursemi
 	struct device *dev;
 	unsigned char name;
 	bool IsUsedIRQ;
-
+	struct mutex reset_mutex;
+	spinlock_t reset_lock;
 	unsigned int fs3001_i2c_addr;
 	int reset_gpio;
 	int irq_gpio;

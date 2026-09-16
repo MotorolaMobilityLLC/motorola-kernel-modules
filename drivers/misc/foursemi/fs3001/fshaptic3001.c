@@ -27,6 +27,7 @@
 #include "fshaptic3001.h"
 #include "fshaptic.h"
 
+#define F0_LIMIT             (150)
 static unsigned char ERROR_CODE = 0xFF;
 static char* FSERROR = "FSERROR";
 static char* FSREAD = "FSREAD";
@@ -123,7 +124,7 @@ struct foursemi *g_foursemi = NULL;
 
 char str[300];
 
-static void fs3001_debug_message(struct fs3001 *fs3001, const char* p_char)
+void fs3001_debug_message(struct fs3001 *fs3001, const char* p_char)
 {
 	if(fs3001->fs3001_debug_enable)
 	{
@@ -328,7 +329,7 @@ unsigned char fs3001_haptic_rtp_get_fifo_afs(struct fs3001 *fs3001)
 	return ret;
 }*/
 
-static unsigned char fs3001_haptic_rtp_get_fifo_afs_0xAF(struct fs3001 *fs3001)
+unsigned char fs3001_haptic_rtp_get_fifo_afs_0xAF(struct fs3001 *fs3001)
 {
 	unsigned char reg_val = 0;
 	
@@ -341,7 +342,7 @@ static unsigned char fs3001_haptic_rtp_get_fifo_afs_0xAF(struct fs3001 *fs3001)
 
 
 //rtp
-static void fs3001_haptic_set_rtp_aei(struct fs3001 *fs3001, bool flag)
+void fs3001_haptic_set_rtp_aei(struct fs3001 *fs3001, bool flag)
 {
 	pr_info("enter flag=%d\n",flag);
 	if (flag) 
@@ -1155,6 +1156,8 @@ static int fs3001_haptic_play_mode(struct fs3001 *fs3001,unsigned char play_mode
 			fs3001_i2c_write_bits_1(fs3001, FS3001_FDETCTRL,1,4,4);
 			// auto_brake = 0
 			fs3001_haptic_auto_brk_enable(fs3001,0);
+			// vbat compensate close
+			fs3001_haptic_ram_vbat_compensate(fs3001, false);
 			break;
 		case FS3001_HAPTIC_RAM_MODE:
 			sprintf(str, "%s, enter ram mode\n", __func__);
@@ -1168,6 +1171,8 @@ static int fs3001_haptic_play_mode(struct fs3001 *fs3001,unsigned char play_mode
 			fs3001_i2c_write_bits_1(fs3001, FS3001_FDETCTRL,1,4,4);
 			// auto_brake = 0
 			fs3001_haptic_auto_brk_enable(fs3001,0);
+			// vbat compensate close
+			fs3001_haptic_ram_vbat_compensate(fs3001, false);
 			break;
 		case FS3001_HAPTIC_RAM_LOOP_MODE:
 			sprintf(str, "%s, enter ram loop mode\n", __func__);
@@ -1181,6 +1186,8 @@ static int fs3001_haptic_play_mode(struct fs3001 *fs3001,unsigned char play_mode
 			fs3001_i2c_write_bits_1(fs3001, FS3001_FDETCTRL,1,4,4);
 			// auto_brake = fs3001->dts_info.fs3001_auto_brake
 			fs3001_haptic_auto_brk_enable(fs3001,fs3001->dts_info.fs3001_auto_brake);
+			// vbat compensate open
+			fs3001_haptic_vbat_mode_config(fs3001,FS3001_HAPTIC_VBAT_COMP_PLAY_AUTO_BRK_DISABLE);
 			break;
 		case FS3001_HAPTIC_RTP_MODE:
 			sprintf(str, "%s, enter rtp mode\n", __func__);
@@ -1194,6 +1201,8 @@ static int fs3001_haptic_play_mode(struct fs3001 *fs3001,unsigned char play_mode
 			fs3001_i2c_write_bits_1(fs3001, FS3001_FDETCTRL,1,4,4);	
 			// auto_brake = 0
 			fs3001_haptic_auto_brk_enable(fs3001,0);
+			// vbat compensate close
+			fs3001_haptic_ram_vbat_compensate(fs3001, false);
 			break;
 		case FS3001_HAPTIC_TRIG_MODE:
 			sprintf(str, "%s, enter trig mode\n", __func__);
@@ -1207,6 +1216,8 @@ static int fs3001_haptic_play_mode(struct fs3001 *fs3001,unsigned char play_mode
 			fs3001_i2c_write_bits_1(fs3001, FS3001_FDETCTRL,1,4,4);
 			// auto_brake = 0
 			fs3001_haptic_auto_brk_enable(fs3001,0);
+			// vbat compensate close
+			fs3001_haptic_ram_vbat_compensate(fs3001, false);
 			break;
 		case FS3001_HAPTIC_CONT_MODE:
 			sprintf(str, "%s, enter cont mode\n", __func__);
@@ -1220,6 +1231,8 @@ static int fs3001_haptic_play_mode(struct fs3001 *fs3001,unsigned char play_mode
 			fs3001_i2c_write_bits_1(fs3001, FS3001_FDETCTRL,1,4,4);	
 			// auto_brake = 0
 			fs3001_haptic_auto_brk_enable(fs3001,0);
+			// vbat compensate close
+			fs3001_haptic_ram_vbat_compensate(fs3001, false);
 	        break;
 		case FS3001_HAPTIC_F0_DETECT_MODE:
 			sprintf(str, "%s, enter F0 detect mode\n", __func__);
@@ -1233,6 +1246,8 @@ static int fs3001_haptic_play_mode(struct fs3001 *fs3001,unsigned char play_mode
 			fs3001_i2c_write_bits_1(fs3001, FS3001_FDETCTRL,1,4,4);
 			// auto_brake = 0
 			fs3001_haptic_auto_brk_enable(fs3001,0);
+			// vbat compensate open
+			fs3001_haptic_vbat_mode_config(fs3001,FS3001_HAPTIC_VBAT_COMP_PLAY_AUTO_BRK_DISABLE);
 			break;
 		case FS3001_HAPTIC_F0_CALI_MODE:
 			sprintf(str, "%s, enter F0 cali mode\n", __func__);
@@ -1246,6 +1261,8 @@ static int fs3001_haptic_play_mode(struct fs3001 *fs3001,unsigned char play_mode
 			fs3001_i2c_write_bits_1(fs3001, FS3001_FDETCTRL,0,4,4);
 			// auto_brake = 0
 			fs3001_haptic_auto_brk_enable(fs3001,0);
+			// vbat compensate open
+			fs3001_haptic_vbat_mode_config(fs3001,FS3001_HAPTIC_VBAT_COMP_PLAY_AUTO_BRK_DISABLE);
 			break;
 		default:
 			pr_err("%s:play mode %d error", FSERROR, play_mode);
@@ -1323,12 +1340,14 @@ static int fs3001_haptic_read_lra_f0(struct fs3001 *fs3001)
 	if (!f0_reg) 
 	{
 		pr_err("%s:didn't get lra f0 because f0_reg value is 0!\n", FSERROR);
-		fs3001->f0 = 0;
+		fs3001->f0 = fs3001->dts_info.fs3001_f0_ref;
 		return -1;
 	} 
 	else 
 	{
 		f0_tmp = FS3001_BASE_FRE * 10 / f0_reg;
+		if (f0_tmp > (fs3001->dts_info.fs3001_f0_ref + F0_LIMIT) || f0_tmp < (fs3001->dts_info.fs3001_f0_ref - F0_LIMIT))
+		    f0_tmp = fs3001->dts_info.fs3001_f0_ref;
 		fs3001->f0 = (unsigned int)f0_tmp;
 		pr_info("lra_f0=%d\n",fs3001->f0);
 	}
@@ -1360,6 +1379,8 @@ static int fs3001_haptic_read_cont_f0(struct fs3001 *fs3001)
 	else 
 	{
 		f0_tmp = FS3001_BASE_FRE * 10 / f0_reg;
+		if (f0_tmp > (fs3001->dts_info.fs3001_f0_ref + F0_LIMIT) || f0_tmp < (fs3001->dts_info.fs3001_f0_ref - F0_LIMIT))
+		    f0_tmp = fs3001->dts_info.fs3001_f0_ref;
 		fs3001->cont_f0 = (unsigned int)f0_tmp;
 		pr_info("cont_f0=%d\n",fs3001->cont_f0);
 	}
@@ -3331,7 +3352,7 @@ static ssize_t fs3001_loop_show(struct device *dev,struct device_attribute *attr
 	unsigned char reg_val = 0;
 	pr_info("enter\n");
 
-	for (i = 0; i < FS3001_SEQUENCER_LOOP_SIZE/2; i++) 
+	for (i = 0; i < FS3001_SEQUENCER_LOOP_SIZE / 2; i++)
 	{
 		fs3001_i2c_read(fs3001, FS3001_WFSLOOP1 + i, &reg_val);
 		fs3001->loop[i*2+0] = (reg_val >> 0) & 0x0F;
@@ -4440,13 +4461,11 @@ static void fs3001_long_vibrate_work_routine(struct work_struct *work)
 		{
 			if (fs3001->activate_mode == FS3001_HAPTIC_ACTIVATE_RAM_MODE) 
 			{
-				fs3001_haptic_ram_vbat_compensate(fs3001, false);//20210716
 				//fs3001_haptic_play_repeat_seq(fs3001, true);
 				fs3001_haptic_play_effect_seq(fs3001, true);
 			}
 			else if (fs3001->activate_mode == FS3001_HAPTIC_ACTIVATE_RAM_LOOP_MODE) 
 			{
-				fs3001_haptic_ram_vbat_compensate(fs3001, true);
 				fs3001_haptic_play_effect_seq(fs3001, true);
 				//fs3001_haptic_play_repeat_seq(fs3001, true);
 				// run ms timer

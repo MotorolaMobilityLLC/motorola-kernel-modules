@@ -37,6 +37,16 @@ static char* FSWRITE = "FSWRITE";
 #define FS_REG_REVID		(0x02)
 #define FS_REG_RESET		(0x10)
 
+
+static bool foursemi_gpio_atomic_set(int gpio)
+{
+#if KERNEL_VERSION_HIGHER(6, 6, 0)
+	struct gpio_desc *desc = gpio_to_desc(gpio);
+	return desc && !gpiod_cansleep(desc);
+#else
+	return !gpio_cansleep(gpio);
+#endif
+}
 #ifdef ENABLE_PIN_CONTROL
 const char * const pctl_names[] = 
 {
@@ -138,6 +148,7 @@ static int foursemi_hw_reset(struct foursemi *foursemi)
 #ifdef ENABLE_PIN_CONTROL
 	int rc  = 0;
 #endif
+	unsigned long flags = 0;
 	pr_info("enter\n");
 
 	if(foursemi == NULL)
@@ -145,26 +156,44 @@ static int foursemi_hw_reset(struct foursemi *foursemi)
 		pr_err("%s:foursemi is NULL\n",FSERROR);
 		return 0;
 	}
+	mutex_lock(&foursemi->reset_mutex);
+
 #ifdef ENABLE_PIN_CONTROL
-	rc = select_pin_ctl(foursemi, "foursemi_reset_active");
-	msleep(5);
-	rc = select_pin_ctl(foursemi, "foursemi_reset_reset");
-	msleep(5);
-	rc = select_pin_ctl(foursemi, "foursemi_reset_active");
+	//rc = foursemi_select_pin_ctl(foursemi, "foursemi_reset_active");
+	//msleep(5);
+	rc = foursemi_select_pin_ctl(foursemi, "foursemi_reset_reset");
+	udelay(100);
+	rc = foursemi_select_pin_ctl(foursemi, "foursemi_reset_active");
+	msleep(8);
 #endif
 	if (foursemi && gpio_is_valid(foursemi->reset_gpio)) 
 	{
-		gpio_set_value_cansleep(foursemi->reset_gpio, 0);
-		usleep_range(1000, 2000);
-		gpio_set_value_cansleep(foursemi->reset_gpio, 1);
-		usleep_range(3500, 4000);
-		pr_info("hw_reset success\n");
-	} 
-	else 
+		if (foursemi_gpio_atomic_set(foursemi->reset_gpio))
+		{
+			spin_lock_irqsave(&foursemi->reset_lock, flags);
+			gpio_set_value(foursemi->reset_gpio, 0);
+			udelay(100);
+			gpio_set_value(foursemi->reset_gpio, 1);
+			spin_unlock_irqrestore(&foursemi->reset_lock, flags);
+			pr_info("set hw reset gpio success\n");
+		}
+		else
+		{
+			gpio_set_value_cansleep(foursemi->reset_gpio, 0);
+			udelay(100);
+			gpio_set_value_cansleep(foursemi->reset_gpio, 1);
+			pr_info("set hw reset gpio done\n");
+		}
+
+		usleep_range(8000, 8500);
+	}
+	else
 	{
-		pr_err("%s:hw_reset fail\n",FSERROR);
+		pr_err("%s: gpio check failed\n", FSERROR);
 	}
 
+
+	mutex_unlock(&foursemi->reset_mutex);
 	return 0;
 }
 
@@ -232,7 +261,8 @@ static int foursemi_parse_chipid(struct foursemi *foursemi)
 			pr_info("try to replace i2c addr [(0x%02X)] to read chip id again\n",foursemi->i2c->addr);
 			ret = foursemi_read_chipid(foursemi, &reg, FS_LAST_TRY);
 			if (ret < 0)
-				break;
+				//break;
+				goto retry;
 		}
 		//rev_id
 		switch (reg) 
@@ -269,6 +299,7 @@ static int foursemi_parse_chipid(struct foursemi *foursemi)
 				pr_info("unsupported device revision (0x%x)\n", reg);
 				break;
 		}
+retry:
 		cnt++;
 
 		usleep_range(2000, 3000);
@@ -314,7 +345,8 @@ static int foursemi_parse_dt(struct device *dev, struct foursemi *foursemi,struc
 	return 0;
 }
 
-static int foursemi_i2c_probe(struct i2c_client *i2c)
+static int
+foursemi_i2c_probe(struct i2c_client *i2c)//, const struct i2c_device_id *id)
 {
 // * struct ff_device - force-feedback part of an input device
 // * @upload: Called to upload an new effect into device
@@ -374,7 +406,7 @@ static int foursemi_i2c_probe(struct i2c_client *i2c)
 	int i;
 #endif
 
-	pr_info("enter\n");
+	pr_info("enter 2\n");
 	if (!i2c_check_functionality(i2c->adapter, I2C_FUNC_I2C)) 
 	{
 		pr_err("%s:check_functionality failed\n",FSERROR);
@@ -393,6 +425,8 @@ static int foursemi_i2c_probe(struct i2c_client *i2c)
 	//save i2c_client,device to foursemi struct
 	foursemi->dev = &i2c->dev;
 	foursemi->i2c = i2c;
+	mutex_init(&foursemi->reset_mutex);
+	spin_lock_init(&foursemi->reset_lock);
 	//save foursemi to i2c->dev->driver_data  (Driver data, set and get with dev_set/get_drvdata)
 	i2c_set_clientdata(i2c, foursemi);
 	//get data from dts
