@@ -813,7 +813,8 @@ static struct binder_thread *pick_best_binderthread(struct binder_proc *proc)
 		struct binder_thread *thread = rb_entry(n, struct binder_thread, rb_node);
 		int score = 0;
 
-		if (!thread || thread->is_dead || !thread->task || !(thread->looper & 0x01)) /*BINDER_LOOPER_STATE_REGISTERED*/
+		// Allow both Binder-pool workers and single entered loopers.
+		if (!thread || thread->is_dead || !thread->task || !(thread->looper & 0x03))
 			continue;
 
 		mvp_prio = task_get_mvp_prio(thread->task, true);
