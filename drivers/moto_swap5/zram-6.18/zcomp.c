@@ -10,7 +10,11 @@
 #include <linux/vmalloc.h>
 #include <linux/sysfs.h>
 
+#include <linux/ktime.h>
 #include "zcomp.h"
+
+#define CREATE_TRACE_POINTS
+#include "zcomp_trace.h"
 
 #include "backend_lzo.h"
 #include "backend_lzorle.h"
@@ -176,7 +180,17 @@ int zcomp_compress(struct zcomp *comp, struct zcomp_strm *zstrm,
 	int ret;
 
 	might_sleep();
-	ret = comp->ops->compress(comp->params, &zstrm->ctx, &req);
+	if (trace_zcomp_compress_latency_enabled()) {
+		u64 start, end;
+
+		start = ktime_get_ns();
+		ret = comp->ops->compress(comp->params, &zstrm->ctx, &req);
+		end = ktime_get_ns();
+		trace_zcomp_compress_latency(comp->ops->name, end - start, req.src_len, req.dst_len, ret);
+	} else {
+		ret = comp->ops->compress(comp->params, &zstrm->ctx, &req);
+	}
+
 	if (!ret)
 		*dst_len = req.dst_len;
 	return ret;
@@ -191,9 +205,20 @@ int zcomp_decompress(struct zcomp *comp, struct zcomp_strm *zstrm,
 		.src_len = src_len,
 		.dst_len = PAGE_SIZE,
 	};
+	int ret;
 
 	might_sleep();
-	return comp->ops->decompress(comp->params, &zstrm->ctx, &req);
+	if (trace_zcomp_decompress_latency_enabled()) {
+		u64 start, end;
+
+		start = ktime_get_ns();
+		ret = comp->ops->decompress(comp->params, &zstrm->ctx, &req);
+		end = ktime_get_ns();
+		trace_zcomp_decompress_latency(comp->ops->name, end - start, req.src_len, PAGE_SIZE, ret);
+	} else {
+		ret = comp->ops->decompress(comp->params, &zstrm->ctx, &req);
+	}
+	return ret;
 }
 
 int zcomp_cpu_up_prepare(unsigned int cpu, struct hlist_node *node)

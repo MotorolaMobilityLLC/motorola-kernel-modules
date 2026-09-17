@@ -279,8 +279,22 @@ static int zram_decomp_page(struct zram *zram, struct page **src_page,
 		}
 
 		ret = qpace_urgent_decompress(phys_src, phys_dst, size, algo);
-		if (ret > 0)
+		if (ret > 0) {
 			ret = 0;
+		} else {
+			/* Robustness intention */
+			pr_warn("QPACE urgent decompress failed (%d)\n", ret);
+			if (param->level == LZ4_ALGORITHM) {
+				struct zcomp_strm *fb_zstrm;
+
+				fb_zstrm = zcomp_stream_get(zram->comps[ZRAM_FALLBACK_COMP]);
+				ret = zcomp_decompress(zram->comps[ZRAM_FALLBACK_COMP], fb_zstrm, addr, size, dst);
+				zcomp_stream_put(fb_zstrm);
+				pr_warn("Fallback to SW Decompress (%d)\n", ret);
+			} else {
+				ret = -EINVAL;
+			}
+		}
 	} else {
 		ret = zcomp_decompress(zram->comps[prio], zstrm, addr, size, dst);
 	}

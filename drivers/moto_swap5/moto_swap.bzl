@@ -63,6 +63,7 @@ def define_modules():
             srcs = [
                 "zram-6.18/zcomp.c",
                 "zram-6.18/zcomp.h",
+                "zram-6.18/zcomp_trace.h",
                 "zram-6.18/zram_drv.c",
                 "zram-6.18/zram_drv.h",
                 "zram-6.18/zram_drv_internal.h",
