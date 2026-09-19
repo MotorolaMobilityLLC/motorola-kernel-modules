@@ -39,17 +39,4 @@ sys_monitor_attr_ro(sleep_state);
 
 int monitor_sleep_init(void);
 void monitor_sleep_exit(void);
-
-int monitor_misc_init(struct kobject *parent_kobj);
-void monitor_misc_exit(struct kobject *parent_kobj);
-
-int wakelock_profile_init(struct kobject *parent_kobj);
-void wakelock_profile_exit(struct kobject *parent_kobj);
-
-int monitor_net_stats_init(struct kobject *parent_kobj);
-void monitor_net_stats_exit(struct kobject *parent_kobj);
-
-int suspend_marker_init(void);
-void suspend_marker_exit(void);
-
 #endif //__MONITOR_H__
