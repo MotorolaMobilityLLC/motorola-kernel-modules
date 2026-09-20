@@ -22,37 +22,37 @@ def define_modules():
 
     cflags = ["-Wframe-larger-than=4096"]
 
+    cond_srcs = {}
+
     # Only add QPaCE driver dependency and its C flags if CONFIG_QTI_PAGE_COMPRESSION_ENGINE is supported/enabled.
     config_qti_page_compression_engine = _TARGET_SUPPORT_QPACE.get(build_target, False)
     if config_qti_page_compression_engine:
         deps_list.append("//soc-repo:drivers/soc/qcom/qpace/qpace_drv")
         cflags.append("-DCONFIG_QTI_PAGE_COMPRESSION_ENGINE")
 
-    # Generate copy_file targets for 6.18
-    for f in [
-        "backend_qpace.c",
-        "backend_qpace.h",
-        "qpace_zcomp_src.h",
-        "qpace_zram_src.h",
-    ]:
-        copy_file(
-            name = "copy_6_18_" + f.replace(".", "_"),
-            src = "//soc-repo:drivers/block/zram/" + f,
-            out = "zram-6.18/" + f,
-        )
+        kernel_version = _TARGET_KERNEL_VERSION_MAP.get(build_target, "6.12")
+        # Generate copy_file targets when QPaCE is supported
+        qpace_files = [
+            "backend_qpace.c",
+            "backend_qpace.h",
+            "qpace_zcomp_src.h",
+            "qpace_zram_src.h",
+        ]
 
-    # Generate copy_file targets for 6.12
-    for f in [
-        "backend_qpace.c",
-        "backend_qpace.h",
-        "qpace_zcomp_src.h",
-        "qpace_zram_src.h",
-    ]:
-        copy_file(
-            name = "copy_6_12_" + f.replace(".", "_"),
-            src = "//soc-repo:drivers/block/zram/" + f,
-            out = "zram-6.12/" + f,
-        )
+        # Generate copy_file targets for the correct kernel version
+        for f in qpace_files:
+            copy_file(
+                name = "copy_{}_".format(kernel_version) + f.replace(".", "_"),
+                src = "//soc-repo:drivers/block/zram/" + f,
+                out = "zram-{}/".format(kernel_version) + f,
+            )
+
+        # Populate cond_srcs for use by either kernel build rule
+        cond_srcs = {
+            "CONFIG_QTI_PAGE_COMPRESSION_ENGINE": {
+                True: ["zram-{}/".format(kernel_version) + f for f in qpace_files],
+            },
+        }
 
     # Determine the kernel version based on build_target
     kernel_version = _TARGET_KERNEL_VERSION_MAP.get(build_target, "6.12")
@@ -92,16 +92,7 @@ def define_modules():
             includes = [
                 "zram-6.18",
             ],
-            conditional_srcs = {
-                "CONFIG_QTI_PAGE_COMPRESSION_ENGINE": {
-                    True: [
-                        "zram-6.18/backend_qpace.c",
-                        "zram-6.18/backend_qpace.h",
-                        "zram-6.18/qpace_zcomp_src.h",
-                        "zram-6.18/qpace_zram_src.h",
-                    ],
-                },
-            },
+            conditional_srcs = cond_srcs,
             deps_ext = deps_list,
         )
     else:
@@ -137,15 +128,6 @@ def define_modules():
             includes = [
                 "zram-6.12",
             ],
-            conditional_srcs = {
-                "CONFIG_QTI_PAGE_COMPRESSION_ENGINE": {
-                    True: [
-                        "zram-6.12/backend_qpace.c",
-                        "zram-6.12/backend_qpace.h",
-                        "zram-6.12/qpace_zcomp_src.h",
-                        "zram-6.12/qpace_zram_src.h",
-                    ],
-                },
-            },
+            conditional_srcs = cond_srcs,
             deps_ext = deps_list,
         )
