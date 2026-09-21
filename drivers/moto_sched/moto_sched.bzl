@@ -37,6 +37,8 @@ def define_modules():
             "msched_oemdata.h",
             "msched_trace.h",
             "msched_trace.c",
+            "msched_fair.c",
+            "msched_fair.h",
 	    "msched_boost.c",
 	    "msched_specific_task_boost.c",
 	    "msched_specific_task_boost.h",

@@ -636,6 +636,71 @@ TRACE_EVENT(msched_resched_task,
 	)
 );
 
+TRACE_EVENT(msched_exclude_ux_vruntime,
+	TP_PROTO(struct task_struct *p, u64 b_vruntime, u64 b_deadline, s64 vlag, u64 avg_vt, u64 vruntime, u64 deadline),
+
+	TP_ARGS(p, b_vruntime, b_deadline, vlag, avg_vt, vruntime, deadline),
+
+	TP_STRUCT__entry(
+		__field(pid_t, pid)
+		__field(pid_t,	tgid)
+		__array(char, comm, TASK_COMM_LEN)
+		__field(u64, b_vruntime)
+		__field(u64, b_deadline)
+		__field(s64, vlag)
+		__field(u64, avg_vt)
+		__field(u64, vruntime)
+		__field(u64, deadline)
+	),
+
+	TP_fast_assign(
+		__entry->pid = p->pid;
+		__entry->tgid = p->tgid;
+		memcpy(__entry->comm, p->comm, TASK_COMM_LEN);
+		__entry->b_vruntime = b_vruntime;
+		__entry->b_deadline = b_deadline;
+		__entry->vlag = vlag;
+		__entry->avg_vt = avg_vt;
+		__entry->vruntime = vruntime;
+		__entry->deadline = deadline;
+	),
+
+	TP_printk("comm=%s pid=%d tgid=%d b_vruntime=%llu b_deadline=%llu vlag=%lld avg_vt=%llu se_vruntime=%llu, se_deadline=%llu",
+		__entry->comm, __entry->pid, __entry->tgid, __entry->b_vruntime, __entry->b_deadline, __entry->vlag, __entry->avg_vt, __entry->vruntime, __entry->deadline)
+);
+
+TRACE_EVENT(msched_vruntime_prot,
+
+        TP_PROTO(struct task_struct *p, u64 prot, u64 vruntime),
+
+        TP_ARGS(p, prot, vruntime),
+
+        TP_STRUCT__entry(
+                __field(pid_t, pid)
+                __field(pid_t, tgid)
+                __field(int,   prio)
+                __array(char,  comm,        TASK_COMM_LEN)
+                __field(u64,   prot)
+				__field(u64,   vruntime)
+        ),
+
+        TP_fast_assign(
+                __entry->pid  = p->pid;
+                __entry->tgid = p->tgid;
+                __entry->prio = p->prio;
+                __entry->prot = prot;
+				__entry->vruntime = vruntime;
+                memcpy(__entry->comm,       p->comm,       TASK_COMM_LEN);
+        ),
+
+        TP_printk("pid=%d tgid=%d prio=%d comm=%s prot=%llu vruntime=%llu",
+                  __entry->pid,
+                  __entry->tgid,
+                  __entry->prio,
+                  __entry->comm,
+                  __entry->prot,
+				  __entry->vruntime)
+);
 #endif /* _TRACE_MSCHED_H */
 
 #undef TRACE_INCLUDE_PATH

@@ -23,6 +23,7 @@
 
 #include "msched_sysfs.h"
 #include "msched_common.h"
+#include "msched_fair.h"
 
 #if IS_ENABLED(CONFIG_MTK_SCHED_VIP_TASK)
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 1, 0)
@@ -85,7 +86,10 @@ static struct msched_ops sched_ops = {
 	#endif
 	.binder_clear_inherited_ux_type = binder_clear_inherited_ux_type,
 	.binder_ux_type_set = binder_ux_type_set,
-	.queue_ux_task = queue_ux_task
+	.queue_ux_task = queue_ux_task,
+	#if IS_ENABLED(CONFIG_UX_VRUNTIME_RESTORE)
+	.exclude_ux_vruntime = msched_exclude_ux_vruntime
+	#endif
 };
 #elif IS_ENABLED(CONFIG_MTK_SCHED_VIP_TASK)
 static struct msched_ops sched_ops = {
@@ -98,7 +102,10 @@ static struct msched_ops sched_ops = {
 	#endif
 	.binder_clear_inherited_ux_type = binder_clear_inherited_ux_type,
 	.binder_ux_type_set = binder_ux_type_set,
-	.queue_ux_task = queue_ux_task
+	.queue_ux_task = queue_ux_task,
+	#if IS_ENABLED(CONFIG_UX_VRUNTIME_RESTORE)
+	.exclude_ux_vruntime = msched_exclude_ux_vruntime
+	#endif
 };
 #endif
 

@@ -28,6 +28,7 @@
 #include "msched_specific_task_boost.h"
 #include "mdpf/mdpf_sysfs.h"
 #include "ioboost/ioboost.h"
+#include "msched_fair.h"
 
 #if IS_ENABLED(CONFIG_MOTO_LOCKING_2)
 #include "msched_oemdata.h"
@@ -64,6 +65,7 @@ static int __init moto_sched_init(void)
 	}
 
 	register_vendor_comm_hooks();
+	register_fair_vendor_hooks();
 	msched_specific_task_boost_init();
 	locking_opt_init();
 

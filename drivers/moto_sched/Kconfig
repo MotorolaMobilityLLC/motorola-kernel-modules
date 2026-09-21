@@ -24,11 +24,21 @@ config MOTO_ENABLE_MDPF
     help
       This feature will allow the scheduler to maintain more detailed
       mvp scheduling of MDPF tasks (uclmap inheritance).
-      
+
 config MOTO_LOCKING_2
     tristate "locking v2"
     default n
     help
       boost rwsem owner for the blocked ux thread.
       this locking v2
+
+config UX_VRUNTIME_RESTORE
+    tristate "Restore vruntime for UX threads"
+    default n
+    help
+      This feature restores the vruntime of important UX (user experience)
+      threads to prevent them from being penalized with high scheduling
+      latency. When an important UX thread is enqueued, its vruntime is
+      adjusted based on the average vruntime of the CFS runqueue, thereby
+      restoring and improving its scheduling responsiveness.
 
