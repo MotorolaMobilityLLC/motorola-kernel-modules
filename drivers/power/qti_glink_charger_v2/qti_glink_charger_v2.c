@@ -1101,7 +1101,7 @@ static int mmi_get_sku_type(struct qti_charger *chg, u8 *sku_type)
 				*sku_type = MMI_CHARGER_SKU_NA;
 			} else if (!strncmp("VZW", androidboot_radio_str, 3)) {
 				*sku_type = MMI_CHARGER_SKU_VZW;
-			} else if (!strncmp("JPN", androidboot_radio_str, 3)) {
+			} else if (!strncmp("JP", androidboot_radio_str, 2)) {
 				*sku_type = MMI_CHARGER_SKU_JPN;
 			} else if (!strncmp("ITA", androidboot_radio_str, 3)) {
 				*sku_type = MMI_CHARGER_SKU_ITA;
