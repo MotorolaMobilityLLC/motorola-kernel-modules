@@ -36,7 +36,7 @@
 
 #define MAX_OTHERS_TOP 10
 
-#define STATE_MAX 60
+#define STATE_MAX 120
 
 struct uid_record {
 	unsigned int uid;

@@ -12,6 +12,7 @@
  */
 #define pr_fmt(fmt) "sys_monitor: " fmt
 #include <linux/kernel.h>
+#include <linux/version.h>
 #include <linux/netdevice.h>
 #include <linux/skbuff.h>
 #include <linux/jhash.h>
@@ -75,7 +76,11 @@ static struct sock *lookup_socket_v4(struct net *net, const struct sk_buff *skb,
 			sport = th->source;
 			dport = th->dest;
 			// Lookup established TCP socket (fully sufficient for mobile client traffic)
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 18, 0)
+			sk = __inet_lookup_established(net, saddr, sport, daddr, ntohs(dport), indev->ifindex, 0);
+#else
 			sk = __inet_lookup_established(net, &tcp_hashinfo, saddr, sport, daddr, ntohs(dport), indev->ifindex, 0);
+#endif
 		}
 	} else if (iph->protocol == IPPROTO_UDP) {
 		struct udphdr _hdr;
@@ -107,7 +112,11 @@ static struct sock *lookup_socket_v6(struct net *net, const struct sk_buff *skb,
 			sport = th->source;
 			dport = th->dest;
 			// Lookup established IPv6 TCP socket
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 18, 0)
+			sk = __inet6_lookup_established(net, saddr, sport, daddr, ntohs(dport), indev->ifindex, 0);
+#else
 			sk = __inet6_lookup_established(net, &tcp_hashinfo, saddr, sport, daddr, ntohs(dport), indev->ifindex, 0);
+#endif
 		}
 	} else if (proto == IPPROTO_UDP) {
 		struct udphdr _hdr;
