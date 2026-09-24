@@ -17,6 +17,9 @@
 #include <linux/sched/rt.h>
 #include <linux/version.h>
 #include <linux/gfp.h>
+#include <linux/cgroup.h>
+#include <linux/jiffies.h>
+#include <trace/hooks/cgroup.h>
 #include <trace/hooks/iommu.h>
 #include <trace/hooks/vmscan.h>
 #include "../moto_sched/msched_common.h"
@@ -35,6 +38,14 @@ static int ramsize_GB;
 static int max_ra_pages = -1;
 module_param(max_ra_pages, int, S_IRUGO | S_IWUSR);
 MODULE_PARM_DESC(max_ra_pages, "Max read ahead pages");
+
+#define LAUNCHER_TOP_BYPASS_MS 600
+
+#define MMAP_FAULT_BYPASS_RT			BIT(0)
+#define MMAP_FAULT_BYPASS_MVP_TOPAPP		BIT(1)
+#define MMAP_FAULT_BYPASS_LAUNCHER_WINDOW	BIT(2)
+
+static unsigned long launcher_top_bypass_deadline;
 
 static inline bool task_in_top_app_group(struct task_struct *p)
 {
@@ -180,17 +191,62 @@ static void adjust_alloc_flags(void *ignore,
 }
 
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 6, 0))
+static void moto_rvh_cpu_cgroup_attach(void *unused,
+					struct cgroup_taskset *tset)
+{
+	struct task_struct *task;
+	struct cgroup_subsys_state *css;
+	pid_t launcher_tgid = READ_ONCE(global_launcher_tgid);
+
+	(void)unused;
+	if (launcher_tgid <= 0)
+		return;
+
+	cgroup_taskset_for_each(task, css, tset) {
+		if (task->tgid != launcher_tgid)
+			continue;
+
+		if (css->id != CGROUP_TOP_APP)
+			return;
+
+		WRITE_ONCE(launcher_top_bypass_deadline,
+			   jiffies + msecs_to_jiffies(LAUNCHER_TOP_BYPASS_MS));
+		return;
+	}
+}
+
+static bool launcher_top_bypass_active(void)
+{
+	unsigned long deadline = READ_ONCE(launcher_top_bypass_deadline);
+
+	return deadline && time_before(jiffies, deadline);
+}
+
 static void throttle_direct_reclaim_bypass(void *ignore, bool *bypass)
 {
 	int prio = 0;
+	unsigned int reason = 0;
 
 	if (safe_get_mvp_prio) {
 		prio = safe_get_mvp_prio(current, true);
 	}
 
-	if (rt_task(current) || prio >= UX_PRIO_TOPAPP) {
+	if (rt_task(current))
+		reason |= MMAP_FAULT_BYPASS_RT;
+	if (prio >= UX_PRIO_TOPAPP)
+		reason |= MMAP_FAULT_BYPASS_MVP_TOPAPP;
+	/*
+ 	 * The launcher only triggers the launch bypass window. The window is
+ 	 * intentionally shared by whichever task is currently in the top-app
+ 	 * group, so the app being launched can benefit after it replaces the
+ 	 * launcher as top-app.
+ 	*/
+	if (launcher_top_bypass_active() && task_in_top_app_group(current))
+		reason |= MMAP_FAULT_BYPASS_LAUNCHER_WINDOW;
+
+	if (reason) {
 		*bypass = true;
-		trace_mmap_fault_throttle_bypass(current, *bypass);
+		trace_mmap_fault_throttle_bypass(current, *bypass, reason);
 	}
 }
 #endif
@@ -226,8 +282,11 @@ static int __nocfi __init moto_mmap_fault_init(void)
 #endif
 	if (ret != 0)
 		return -ENXIO;
-	else
-		return 0;
+#if (LINUX_VERSION_CODE >= KERNEL_VERSION(6, 6, 0))
+	/* Restricted vendor hooks (RVH) cannot be unregistered. */
+	register_trace_android_rvh_cpu_cgroup_attach(moto_rvh_cpu_cgroup_attach, NULL);
+#endif
+	return 0;
 }
 static void __nocfi __exit moto_mmap_fault_exit(void)
 {

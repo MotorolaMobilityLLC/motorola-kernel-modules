@@ -20,23 +20,26 @@
 #endif
 
 TRACE_EVENT(mmap_fault_throttle_bypass,
-	TP_PROTO(struct task_struct *p, bool bypass),
+	TP_PROTO(struct task_struct *p, bool bypass, unsigned int reason),
 
-	TP_ARGS(p, bypass),
+	TP_ARGS(p, bypass, reason),
 
 	TP_STRUCT__entry(
 		__field(pid_t, pid)
 		__array(char, comm, TASK_COMM_LEN)
 		__field(bool, bypass)
+		__field(unsigned int, reason)
 	),
 
 	TP_fast_assign(
 		__entry->pid = p->pid;
 		memcpy(__entry->comm, p->comm, TASK_COMM_LEN);
 		__entry->bypass = bypass;
+		__entry->reason = reason;
 	),
 
-	TP_printk("pid=%d comm=%s bypass=%d", __entry->pid, __entry->comm, __entry->bypass)
+	TP_printk("pid=%d comm=%s bypass=%d reason=0x%x", __entry->pid,
+		__entry->comm, __entry->bypass, __entry->reason)
 );
 
 DECLARE_EVENT_CLASS(mm_page_cache_readahead,
