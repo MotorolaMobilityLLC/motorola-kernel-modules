@@ -2139,7 +2139,7 @@ static int __comp_algorithm_store(struct zram *zram, u32 prio, const char *buf)
 		return -EINVAL;
 	}
 
-#if IS_ENABLED(CONFIG_QTI_PAGE_COMPRESSION_ENGINE)
+#if IS_ENABLED(CONFIG_ENABLE_QPACE)
 	if ((strncmp("qpace-", compressor, 6) == 0) &&
 		(prio != ZRAM_PRIMARY_COMP)) {
 			pr_err("Cannot set Qpace algorithm for ZRAM device.\n");
@@ -2571,7 +2571,7 @@ static int read_incompressible_page(struct zram *zram, struct page *page,
 	return 0;
 }
 
-#if IS_ENABLED(CONFIG_QTI_PAGE_COMPRESSION_ENGINE)
+#if IS_ENABLED(CONFIG_ENABLE_QPACE)
 static int write_incompressible_page(struct zram *zram, struct page *page, u32 index);
 static int write_same_filled_page(struct zram *zram, unsigned long fill, u32 index);
 static int zram_write_page(struct zram *zram, struct page *page, u32 index);
@@ -2587,7 +2587,7 @@ static int read_compressed_page(struct zram *zram, struct page *page, u32 index)
 	void *src, *dst;
 	int ret, prio;
 
-#if IS_ENABLED(CONFIG_QTI_PAGE_COMPRESSION_ENGINE)
+#if IS_ENABLED(CONFIG_ENABLE_QPACE)
 	if (zram->qpace) {
 		ret = qpace_zram_urgent_decompress_wrapper(zram, page, index);
 		if (ret != -EAGAIN)
@@ -2786,7 +2786,7 @@ static int zram_write_page(struct zram *zram, struct page *page, u32 index)
 	unsigned long element;
 	bool same_filled;
 
-#if IS_ENABLED(CONFIG_QTI_PAGE_COMPRESSION_ENGINE)
+#if IS_ENABLED(CONFIG_ENABLE_QPACE)
 	/* Choose fallback setting if this is qpace zram device. */
 	comp_idx = zram->qpace ? ZRAM_FALLBACK_COMP : ZRAM_PRIMARY_COMP;
 #endif
@@ -2835,7 +2835,9 @@ static int zram_write_page(struct zram *zram, struct page *page, u32 index)
 	slot_free(zram, index);
 	set_slot_handle(zram, index, handle);
 	set_slot_size(zram, index, comp_len);
+#if IS_ENABLED(CONFIG_ENABLE_QPACE)
 	set_slot_comp_priority(zram, index, comp_idx);
+#endif
 	slot_unlock(zram, index);
 
 	/* Update stats */
@@ -3345,7 +3347,7 @@ static void zram_submit_bio(struct bio *bio)
 		zram_bio_read(zram, bio);
 		break;
 	case REQ_OP_WRITE:
-#if IS_ENABLED(CONFIG_QTI_PAGE_COMPRESSION_ENGINE)
+#if IS_ENABLED(CONFIG_ENABLE_QPACE)
 		if (zram->qpace)
 			qpace_zram_submit_bio(zram, bio);
 		else
@@ -3401,7 +3403,7 @@ static void zram_destroy_comps(struct zram *zram)
 		zram->comps[prio] = NULL;
 		if (!comp)
 			continue;
-#if IS_ENABLED(CONFIG_QTI_PAGE_COMPRESSION_ENGINE)
+#if IS_ENABLED(CONFIG_ENABLE_QPACE)
 		if (zram->qpace)
 			qpace_zram_destroy(zram);
 #endif
@@ -3476,7 +3478,7 @@ static ssize_t disksize_store(struct device *dev, struct device_attribute *attr,
 			err = PTR_ERR(comp);
 			goto out_free_comps;
 		}
-#if IS_ENABLED(CONFIG_QTI_PAGE_COMPRESSION_ENGINE)
+#if IS_ENABLED(CONFIG_ENABLE_QPACE)
 		if (is_valid_qpace_algorithm(comp->ops->name)) {
 			err = qpace_zram_init(zram);
 			if (err) {
@@ -3625,7 +3627,7 @@ static struct attribute *zram_disk_attrs[] = {
 	&dev_attr_mem_used_max.attr,
 	&dev_attr_idle.attr,
 	&dev_attr_comp_algorithm.attr,
-#if IS_ENABLED(CONFIG_QTI_PAGE_COMPRESSION_ENGINE)
+#if IS_ENABLED(CONFIG_ENABLE_QPACE)
 	&dev_attr_sw_fallback.attr,
 #endif
 #ifdef CONFIG_ZRAM_WRITEBACK

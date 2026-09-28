@@ -22,7 +22,7 @@
 #include <trace/hooks/mm.h>
 #include "zram_ext.h"
 #include "zram_drv_internal.h"
-#if IS_ENABLED(CONFIG_QTI_PAGE_COMPRESSION_ENGINE)
+#if IS_ENABLED(CONFIG_ENABLE_QPACE)
 #include "qpace.h"
 #endif
 #include <linux/seq_file.h>
@@ -224,7 +224,7 @@ static int zram_decomp_page(struct zram *zram, struct page **src_page,
 	u32 index, prio;
 	u8 *src, *dst, *addr;
 
-#if IS_ENABLED(CONFIG_QTI_PAGE_COMPRESSION_ENGINE)
+#if IS_ENABLED(CONFIG_ENABLE_QPACE)
 	struct zcomp_params *param = &zram->params[ZRAM_PRIMARY_COMP];
 	struct algorithm *algo = (struct algorithm *)param->drv_data;
 
@@ -267,7 +267,7 @@ static int zram_decomp_page(struct zram *zram, struct page **src_page,
 		addr = src + offset + header_sz;
 	}
 
-#if IS_ENABLED(CONFIG_QTI_PAGE_COMPRESSION_ENGINE)
+#if IS_ENABLED(CONFIG_ENABLE_QPACE)
 	if (zram->qpace) {
 		phys_addr_t phys_src, phys_dst;
 

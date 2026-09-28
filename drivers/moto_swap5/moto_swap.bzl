@@ -11,7 +11,7 @@ _TARGET_KERNEL_VERSION_MAP = {
 
 # Mapping of SoC/build targets to QPaCE support
 _TARGET_SUPPORT_QPACE = {
-    "art": True,
+    "art": False,
     "canoe": False,
 }
 
@@ -24,11 +24,11 @@ def define_modules():
 
     cond_srcs = {}
 
-    # Only add QPaCE driver dependency and its C flags if CONFIG_QTI_PAGE_COMPRESSION_ENGINE is supported/enabled.
+    # Only add QPaCE driver dependency and its C flags if CONFIG_ENABLE_QPACE is supported/enabled.
     config_qti_page_compression_engine = _TARGET_SUPPORT_QPACE.get(build_target, False)
     if config_qti_page_compression_engine:
         deps_list.append("//soc-repo:drivers/soc/qcom/qpace/qpace_drv")
-        cflags.append("-DCONFIG_QTI_PAGE_COMPRESSION_ENGINE")
+        cflags.append("-DCONFIG_ENABLE_QPACE")
 
         kernel_version = _TARGET_KERNEL_VERSION_MAP.get(build_target, "6.12")
         # Generate copy_file targets when QPaCE is supported

@@ -159,7 +159,7 @@ struct zram_stats {
 #endif
 };
 
-#if IS_ENABLED(CONFIG_QTI_PAGE_COMPRESSION_ENGINE)
+#if IS_ENABLED(CONFIG_ENABLE_QPACE)
 #ifdef CONFIG_ZRAM_MULTI_COMP
 #define ZRAM_PRIMARY_COMP	0U
 #define ZRAM_FALLBACK_COMP	1U
@@ -171,7 +171,7 @@ struct zram_stats {
 #define ZRAM_SECONDARY_COMP	1U
 #define ZRAM_MAX_COMPS	2U
 #endif
-#else /* !CONFIG_QTI_PAGE_COMPRESSION_ENGINE */
+#else /* !CONFIG_ENABLE_QPACE */
 #ifdef CONFIG_ZRAM_MULTI_COMP
 #define ZRAM_PRIMARY_COMP	0U
 #define ZRAM_SECONDARY_COMP	1U
@@ -181,7 +181,7 @@ struct zram_stats {
 #define ZRAM_SECONDARY_COMP	0U
 #define ZRAM_MAX_COMPS	1U
 #endif
-#endif /* CONFIG_QTI_PAGE_COMPRESSION_ENGINE */
+#endif /* CONFIG_ENABLE_QPACE */
 
 struct zram {
 	struct zram_table_entry *table;
@@ -208,7 +208,7 @@ struct zram {
 	 * zram is claimed so open request will be failed
 	 */
 	bool claim; /* Protected by disk->open_mutex */
-#if IS_ENABLED(CONFIG_QTI_PAGE_COMPRESSION_ENGINE)
+#if IS_ENABLED(CONFIG_ENABLE_QPACE)
 	bool qpace; /* Indicate if zram device is using qpace HW engine */
 #endif
 #ifdef CONFIG_ZRAM_WRITEBACK
