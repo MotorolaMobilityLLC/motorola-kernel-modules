@@ -158,7 +158,7 @@ static int madvise_walk_vmas(struct zram *zram, struct mm_struct *mm,
 			tmp = end;
 
 		/* Here vma->vm_start <= start < tmp <= (end|vma->vm_end). */
-		error = zram_madvise(zram, vma, list, start, end);
+		error = zram_madvise(zram, vma, list, start, tmp);
 		prev = vma;
 		if (error)
 			return error;
