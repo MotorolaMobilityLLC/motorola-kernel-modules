@@ -30,6 +30,15 @@ uint32_t vl53lb_hip_maths_div_32d32_32(
 	uint32_t  req_up_shift,
 	uint32_t  max_value);
 
+uint32_t vl53lb_hip_maths_effective_bins_per_pclk(
+	uint32_t histo_bin_width);
+
+uint32_t vl53lb_hip_maths_vcsel_shot_avg_applied(
+	uint32_t tactive,
+	uint32_t histo_bin_width,
+	uint32_t tblank,
+	uint32_t tdither_max);
+
 uint32_t vl53lb_hip_maths_amb_events_per_bin_scaler(
 	uint32_t    vcsel_shot_avg_applied,
 	uint32_t    ranging_window_mult,

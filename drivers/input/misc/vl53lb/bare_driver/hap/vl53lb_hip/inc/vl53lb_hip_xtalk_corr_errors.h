@@ -21,7 +21,7 @@ extern "C" {
 #endif
 
 #define VL53LB_HIP_XTALK_CORR_NO_ERROR \
-	((uint32_t) VL53LB_HAP_NO_ERR)
+	((int32_t) VL53LB_HAP_NO_ERR)
 
 #define VL53LB_HIP_XTALK_CORR_FUNC_ID__INVALID \
 	((uint8_t) 0U)

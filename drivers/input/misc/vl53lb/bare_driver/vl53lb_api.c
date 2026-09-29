@@ -20,15 +20,15 @@
 
 #define VL53LB_CAL_MAX_SAMPLES 102
 
-/**
- * @brief Pre-defined configuration profile for continuous LONG distance
- *        mode at 30 Hz with ~28 ms integration time.
+/*
+ * Pre-defined configuration profile for continuous LONG distance
+ * mode at 30 Hz with ~28 ms integration time.
  *
  * This array contains a binary configuration block that is mapped
  * by the host algorithm processing layer and then written to the
- * device via @ref vl53lb_load_config().
+ * device using vl53lb_load_config().
  */
-static uint8_t VL53LB_CFG_RNG_CONT_LONG_30HZ_28MS_DATA[] = {
+static const uint8_t VL53LB_CFG_RNG_CONT_LONG_30HZ_28MS_DATA[] = {
 	0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
 	0x00, 0x3F, 0x03, 0xFF, 0x01, 0x03, 0x00, 0x0F, 0x00, 0x00, 0x06, 0x01, 0x02, 0x58, 0x00,
 	0x03, 0x00, 0x03, 0x01, 0x03, 0x01, 0x7F, 0x05, 0x00, 0x00, 0x1F, 0x7F, 0x1F, 0x00, 0x07,
@@ -44,11 +44,11 @@ static uint8_t VL53LB_CFG_RNG_CONT_LONG_30HZ_28MS_DATA[] = {
 	0x00, 0x1E, 0x8C, 0x6E, 0x00, 0x00, 0x00, 0x01, 0x1F, 0x0A, 0x00, 0x7D, 0x00
 };
 
-/**
- * @brief Pre-defined configuration profile for continuous SHORT distance
- *        mode at 30 Hz with ~28 ms integration time.
+/*
+ * Pre-defined configuration profile for continuous SHORT distance
+ * mode at 30 Hz with ~28 ms integration time.
  */
-static uint8_t VL53LB_CFG_RNG_CONT_SHORT_30HZ_28MS_DATA[] = {
+static const uint8_t VL53LB_CFG_RNG_CONT_SHORT_30HZ_28MS_DATA[] = {
 	0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
 	0x00, 0x3F, 0x03, 0xFF, 0x01, 0x03, 0x00, 0x0F, 0x00, 0x00, 0x2A, 0x00, 0x02, 0x58, 0x00,
 	0x03, 0x00, 0x03, 0x01, 0x03, 0x01, 0x7F, 0x05, 0x00, 0x00, 0x1F, 0x7F, 0x1F, 0x00, 0x07,
@@ -64,11 +64,11 @@ static uint8_t VL53LB_CFG_RNG_CONT_SHORT_30HZ_28MS_DATA[] = {
 	0x00, 0x1E, 0x8C, 0x6E, 0x00, 0x00, 0x00, 0x01, 0x1F, 0x0A, 0x00, 0xFA, 0x00
 };
 
-/**
- * @brief Pre-defined configuration profile for continuous MEDIUM distance
- *        mode at 30 Hz with ~28 ms integration time.
+/*
+ * Pre-defined configuration profile for continuous MEDIUM distance
+ * mode at 30 Hz with ~28 ms integration time.
  */
-static uint8_t VL53LB_CFG_RNG_CONT_MEDIUM_30HZ_28MS_DATA[] = {
+static const uint8_t VL53LB_CFG_RNG_CONT_MEDIUM_30HZ_28MS_DATA[] = {
 	0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
 	0x00, 0x3F, 0x03, 0xFF, 0x01, 0x03, 0x00, 0x0F, 0x00, 0x00, 0x13, 0x00, 0x02, 0x58, 0x00,
 	0x03, 0x00, 0x03, 0x01, 0x03, 0x01, 0x7F, 0x05, 0x00, 0x00, 0x1F, 0x7F, 0x1F, 0x00, 0x07,
@@ -84,11 +84,11 @@ static uint8_t VL53LB_CFG_RNG_CONT_MEDIUM_30HZ_28MS_DATA[] = {
 	0x00, 0x1E, 0x8C, 0x6E, 0x00, 0x00, 0x00, 0x01, 0x1F, 0x0A, 0x00, 0x7D, 0x00
 };
 
-/**
- * @brief Pre-defined calibration configration for LONG distance
- *        mode at 30 Hz with ~28 ms integration time.
+/*
+ * Pre-defined calibration configuration for LONG distance
+ * mode at 30 Hz with ~28 ms integration time.
  */
-static uint8_t VL53LB_CFG_CAL_XTALK_LONG_30HZ_28MS_DATA[] = {
+static const uint8_t VL53LB_CFG_CAL_XTALK_LONG_30HZ_28MS_DATA[] = {
 	0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
 	0x00, 0x3F, 0x03, 0xFF, 0x01, 0x03, 0x00, 0x0F, 0x00, 0x00, 0x00, 0x01, 0x02, 0x58, 0x00,
 	0x03, 0x00, 0x03, 0x00, 0x03, 0x01, 0x7D, 0x07, 0x00, 0x00, 0x1F, 0x7F, 0x1F, 0x00, 0x00,
@@ -104,11 +104,11 @@ static uint8_t VL53LB_CFG_CAL_XTALK_LONG_30HZ_28MS_DATA[] = {
 	0x00, 0x1E, 0x8C, 0x6E, 0x00, 0x00, 0x00, 0x01, 0x1F, 0x0A, 0x00, 0x7D, 0x00
 };
 
-/**
- * @brief Pre-defined calibration configration for SHORT distance
- *        mode at 30 Hz with ~28 ms integration time.
+/*
+ * Pre-defined calibration configuration for SHORT distance
+ * mode at 30 Hz with ~28 ms integration time.
  */
-static uint8_t VL53LB_CFG_CAL_XTALK_SHORT_30HZ_28MS_DATA[] = {
+static const uint8_t VL53LB_CFG_CAL_XTALK_SHORT_30HZ_28MS_DATA[] = {
 	0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
 	0x00, 0x3F, 0x03, 0xFF, 0x01, 0x03, 0x00, 0x0F, 0x00, 0x00, 0x00, 0x00, 0x02, 0x58, 0x00,
 	0x03, 0x00, 0x03, 0x00, 0x03, 0x01, 0x7D, 0x07, 0x00, 0x00, 0x1F, 0x7F, 0x1F, 0x00, 0x00,
@@ -124,11 +124,11 @@ static uint8_t VL53LB_CFG_CAL_XTALK_SHORT_30HZ_28MS_DATA[] = {
 	0x00, 0x1E, 0x8C, 0x6E, 0x00, 0x00, 0x00, 0x01, 0x1F, 0x0A, 0x00, 0xFA, 0x00
 };
 
-/**
- * @brief Pre-defined calibration configration for MEDIUM distance
- *        mode at 30 Hz with ~28 ms integration time.
+/*
+ * Pre-defined calibration configuration for MEDIUM distance
+ * mode at 30 Hz with ~28 ms integration time.
  */
-static uint8_t VL53LB_CFG_CAL_XTALK_MEDIUM_30HZ_28MS_DATA[] = {
+static const uint8_t VL53LB_CFG_CAL_XTALK_MEDIUM_30HZ_28MS_DATA[] = {
 	0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
 	0x00, 0x3F, 0x03, 0xFF, 0x01, 0x03, 0x00, 0x0F, 0x00, 0x00, 0x00, 0x00, 0x02, 0x58, 0x00,
 	0x03, 0x00, 0x03, 0x00, 0x03, 0x01, 0x7D, 0x07, 0x00, 0x00, 0x1F, 0x7F, 0x1F, 0x00, 0x00,
@@ -144,42 +144,38 @@ static uint8_t VL53LB_CFG_CAL_XTALK_MEDIUM_30HZ_28MS_DATA[] = {
 	0x00, 0x1E, 0x8C, 0x6E, 0x00, 0x00, 0x00, 0x01, 0x1F, 0x0A, 0x00, 0x7D, 0x00
 };
 
-/**
- * @brief Base address for patch data.
+/*
+ * Base address for patch data.
  *
  * The corresponding data block is written starting at this address
- * via @ref vl53lb_load_fw_patch().
+ * using vl53lb_load_fw_patch().
  */
 #define VL53LB_PATCH_DATA_ADDR VL53LB_GO1_MERGE_PLLLDO_PATCH_DATA_ADDR
 
-/**
- * @brief patch data block.
- */
+/* patch data block. */
 static uint8_t VL53LB_PATCH_DATA[] = VL53LB_GO1_MERGE_PLLLDO_PATCH_DATA;
 
-/**
- * @brief Base address for patch code.
+/*
+ * Base address for patch code.
  *
  * The corresponding code block is written starting at this address
- * via @ref vl53lb_load_fw_patch().
+ * using vl53lb_load_fw_patch().
  */
 #define VL53LB_PATCH_CODE_ADDR VL53LB_GO1_MERGE_PLLLDO_PATCH_CODE_ADDR
 
-/**
- * @brief GO1 IRC merge algorithm patch code block.
- */
+/* GO1 IRC merge algorithm patch code block. */
 static uint8_t VL53LB_PATCH_CODE[] = VL53LB_GO1_MERGE_PLLLDO_PATCH_CODE;
 
-/**
- * @brief Base address for GO2 bug-fix patch data.
+/*
+ * Base address for GO2 bug-fix patch data.
  *
  * The corresponding data block is written starting at this address
- * via @ref vl53lb_load_fw_patch().
+ * using vl53lb_load_fw_patch().
  */
 #define VL53LB_GO2_BUG_FIXES_PATCH_DATA_ADDR 0x0060
 
-/**
- * @brief GO2 bug-fix patch data block.
+/*
+ * GO2 bug-fix patch data block.
  *
  * This table contains patch data that fixes known issues in
  * autonomous ranging mode.
@@ -191,17 +187,16 @@ static uint8_t VL53LB_GO2_BUG_FIXES_PATCH_DATA[] = { 0x01, 0x07, 0x06, 0x00, 0x0
 						     0x01, 0x9B, 0x00, 0x04, 0x00 };
 
 /**
- * @brief Encode an 8-bit error with source line information.
+ * vl53lb_error_encode() - encode an 8-bit error with source line information
+ * @err:  8-bit error code
+ * @line: source line number
  *
  * Error format:
- * - bit31      : 0
- * - bit30..16  : error information, currently 8-bit error code stored in bit23..16
- * - bit15..0   : source line number
+ * - bit31: 0
+ * - bit30..16: error information, currently the 8-bit error code in bit23..16
+ * - bit15..0: source line number
  *
- * @param err   8-bit error code.
- * @param line  Source line number.
- *
- * @return Encoded VL53LB_Error value.
+ * Return: Encoded VL53LB_Error value.
  */
 static inline VL53LB_Error vl53lb_error_encode(uint8_t err, uint16_t line)
 {
@@ -211,11 +206,10 @@ static inline VL53LB_Error vl53lb_error_encode(uint8_t err, uint16_t line)
 #define VL53LB_ERROR(err) vl53lb_error_encode((uint8_t)err, (uint16_t)__LINE__)
 
 /**
- * @brief Swap the byte order of a 32-bit value.
+ * vl53lb_swab32() - swap the byte order of a 32-bit value
+ * @val: 32-bit value to swap
  *
- * @param val  32-bit value to swap.
- *
- * @return  Byte-swapped 32-bit value.
+ * Return: Byte-swapped 32-bit value.
  */
 static inline uint32_t vl53lb_swab32(uint32_t val)
 {
@@ -224,16 +218,17 @@ static inline uint32_t vl53lb_swab32(uint32_t val)
 }
 
 /**
- * @brief Initialize the VL53LB sensor and host algorithm structures.
+ * VL53LB_SensorInit() - initialize the VL53LB sensor and host algorithm state
+ * @dev: pointer to device instance
  *
- * @param dev  Pointer to device instance.
+ * Initializes the low-level core driver, the host algorithm processing
+ * layer, and maps the cached NVM calibration data into the host-side
+ * processing structures.
  *
- * @return
- *  - VL53LB_ERR_NONE on success.
- *  - Encoded low-level/core error returned by @ref VL53LB_ERROR() on device access failure.
- *  - Original HAP/XC1 error code returned as-is on host algorithm failure.
- *
- * Error source can be identified by the top bit of the returned value.
+ * Return:
+ * * %VL53LB_ERR_NONE on success
+ * * Encoded low-level/core error from %VL53LB_ERROR() on device access failure
+ * * Original HAP/XC1 error code on host algorithm failure
  */
 VL53LB_Error VL53LB_SensorInit(struct VL53LB_Dev *dev)
 {
@@ -260,6 +255,9 @@ VL53LB_Error VL53LB_SensorInit(struct VL53LB_Dev *dev)
 	if (ret != VL53LB_HAP_NO_ERR)
 		return ret;
 
+	dev->hap_dev.tap_algo_dev.pop_results_dev.clip_negative_flag =
+		VL53LB_POPULATE_RESULTS_ENABLE_CLIP_NEGATIVE;
+
 	/* Reset range config. */
 	dev->range_config.range_mode = VL53LB_RANGING_MODE_INVALID;
 	dev->range_config.distance_mode = VL53LB_DISTANCE_MODE_INVALID;
@@ -269,16 +267,16 @@ VL53LB_Error VL53LB_SensorInit(struct VL53LB_Dev *dev)
 }
 
 /**
- * @brief Start ranging on the VL53LB sensor.
+ * VL53LB_StartRanging() - start ranging on the VL53LB sensor
+ * @dev: pointer to device instance
  *
- * @param dev  Pointer to device instance.
+ * Loads or generates adaptive data for the selected distance mode and then
+ * starts the ranging session on the device.
  *
- * @return
- *  - VL53LB_ERR_NONE on success.
- *  - Encoded low-level/core error returned by @ref VL53LB_ERROR() on device access failure.
- *  - Original HAP/XC1 error code returned as-is on host algorithm failure.
- *
- * Error source can be identified by the top bit of the returned value.
+ * Return:
+ * * %VL53LB_ERR_NONE on success
+ * * Encoded low-level/core error from %VL53LB_ERROR() on device access failure
+ * * Original HAP/XC1 error code on host algorithm failure
  */
 VL53LB_Error VL53LB_StartRanging(struct VL53LB_Dev *dev)
 {
@@ -309,16 +307,16 @@ VL53LB_Error VL53LB_StartRanging(struct VL53LB_Dev *dev)
 }
 
 /**
- * @brief Stop ongoing ranging on the VL53LB sensor.
+ * VL53LB_StopRanging() - stop an active ranging session
+ * @dev: pointer to device instance
  *
- * @param dev  Pointer to device instance.
+ * Stops ranging on the device and stores the adaptive state for the current
+ * distance mode so it can be reused on the next start.
  *
- * @return
- *  - VL53LB_ERR_NONE on success.
- *  - Encoded low-level/core error returned by @ref VL53LB_ERROR() on device access failure.
- *  - Original HAP/XC1 error code returned as-is on host algorithm failure.
- *
- * Error source can be identified by the top bit of the returned value.
+ * Return:
+ * * %VL53LB_ERR_NONE on success
+ * * Encoded low-level/core error from %VL53LB_ERROR() on device access failure
+ * * Original HAP/XC1 error code on host algorithm failure
  */
 VL53LB_Error VL53LB_StopRanging(struct VL53LB_Dev *dev)
 {
@@ -341,18 +339,13 @@ VL53LB_Error VL53LB_StopRanging(struct VL53LB_Dev *dev)
 }
 
 /**
- * @brief Check if new ranging data is ready.
+ * VL53LB_CheckForDataReady() - check whether new ranging data is available
+ * @dev:             pointer to device instance
+ * @p_is_data_ready: output flag set to 1 when data is ready, otherwise 0
  *
- * @param dev             Pointer to device instance.
- * @param p_is_data_ready Pointer to location where the ready flag
- *                        will be stored (1 = ready, 0 = not ready).
- *
- * @return
- *  - VL53LB_ERR_NONE on success.
- *  - Encoded low-level/core error returned by @ref VL53LB_ERROR() on device access failure.
- *  - Original HAP/XC1 error code returned as-is on host algorithm failure.
- *
- * Error source can be identified by the top bit of the returned value.
+ * Return:
+ * * %VL53LB_ERR_NONE on success
+ * * Encoded low-level/core error from %VL53LB_ERROR() on device access failure
  */
 VL53LB_Error VL53LB_CheckForDataReady(struct VL53LB_Dev *dev, uint8_t *p_is_data_ready)
 {
@@ -367,20 +360,16 @@ VL53LB_Error VL53LB_CheckForDataReady(struct VL53LB_Dev *dev, uint8_t *p_is_data
 }
 
 /**
- * @brief Query runtime error status from the VL53LB sensor.
+ * VL53LB_CheckError() - query runtime error status from the sensor
+ * @dev:   pointer to device instance
+ * @error: output error status
  *
- * This function reads the device error registers and maps low-level
- * error information to a simplified driver-level status for callers.
+ * Reads the device error registers and maps low-level error information to a
+ * simplified driver-level status value.
  *
- * @param dev    Pointer to device instance.
- * @param error  Pointer to output error status.
- *
- * @return
- *  - VL53LB_ERR_NONE when the query succeeds.
- *  - Encoded low-level/core error returned by @ref VL53LB_ERROR() on device access failure.
- *  - Original HAP/XC1 error code returned as-is on host algorithm failure.
- *
- * Error source can be identified by the top bit of the returned value.
+ * Return:
+ * * %VL53LB_ERR_NONE when the query succeeds
+ * * Encoded low-level/core error from %VL53LB_ERROR() on device access failure
  */
 VL53LB_Error VL53LB_CheckError(struct VL53LB_Dev *dev, uint8_t *error)
 {
@@ -403,18 +392,19 @@ VL53LB_Error VL53LB_CheckError(struct VL53LB_Dev *dev, uint8_t *error)
 }
 
 /**
- * @brief Configure the ranging mode, distance mode and timing for the
- * VL53LB sensor.
+ * VL53LB_SetRangeConfig() - configure ranging mode, distance mode and timing
+ * @dev:          pointer to device instance
+ * @range_config: requested range configuration
  *
- * @param dev           Pointer to device instance.
- * @param range_config  Pointer to desired range configuration structure.
+ * Loads the required firmware patch when the ranging mode changes, selects
+ * the proper configuration table for the requested distance mode, applies
+ * host-side timing and optional crosstalk compensation, and finally writes
+ * the encoded configuration to the device.
  *
- * @return
- *  - VL53LB_ERR_NONE on success.
- *  - Encoded low-level/core error returned by @ref VL53LB_ERROR() on device access failure.
- *  - Original HAP/XC1 error code returned as-is on host algorithm failure.
- *
- * Error source can be identified by the top bit of the returned value.
+ * Return:
+ * * %VL53LB_ERR_NONE on success
+ * * Encoded low-level/core error from %VL53LB_ERROR() on device access failure
+ * * Original HAP/XC1 error code on host algorithm failure
  */
 VL53LB_Error VL53LB_SetRangeConfig(struct VL53LB_Dev *dev, struct vl53lb_range_config *range_config)
 {
@@ -425,7 +415,7 @@ VL53LB_Error VL53LB_SetRangeConfig(struct VL53LB_Dev *dev, struct vl53lb_range_c
 	if (dev == NULL || range_config == NULL)
 		return VL53LB_ERROR(VL53LB_ERROR_INVALID_ARGUMENT);
 
-	/* Only support Continous and Autonomous mode */
+	/* Only support Continuous and Autonomous mode */
 	if (range_config->range_mode != VL53LB_RANGING_MODE_CONTINUOUS &&
 	    range_config->range_mode != VL53LB_RANGING_MODE_AUTONOMOUS)
 		return VL53LB_ERROR(VL53LB_ERROR_NOT_IMPLEMENTED);
@@ -538,14 +528,11 @@ VL53LB_Error VL53LB_SetRangeConfig(struct VL53LB_Dev *dev, struct vl53lb_range_c
 }
 
 /**
- * @brief Helper to dump raw ranging data into the debug sample ring buffer.
- *
- * @param psample_ring Pointer to the debug sample ring buffer.
- * @param raw_data     Pointer to the raw ranging data packet.
- * @param raw_size     Size of the raw data packet.
- * @param stream_count Current stream count from the ranging metadata.
- *
- * @return void
+ * vl53lb_dump_data_frame() - store one raw frame in the debug sample ring
+ * @psample_ring: debug sample ring buffer
+ * @raw_data:     raw ranging packet
+ * @raw_size:     size of the raw packet
+ * @stream_count: stream count from ranging metadata
  */
 static inline void vl53lb_dump_data_frame(struct vl53lb_debug_sample_ring *psample_ring,
 					  vl53lb_range_packet_t *raw_data, uint16_t raw_size,
@@ -564,16 +551,16 @@ static inline void vl53lb_dump_data_frame(struct vl53lb_debug_sample_ring *psamp
 }
 
 /**
- * @brief Retrieve and process a single ranging result.
+ * VL53LB_GetResult() - retrieve and process one ranging result
+ * @dev: pointer to device instance
  *
- * @param dev  Pointer to device instance.
+ * Reads one raw ranging packet from the device, optionally dumps it for
+ * debugging, and processes it through the host algorithm layer.
  *
- * @return
- *  - VL53LB_ERR_NONE on success.
- *  - Encoded low-level/core error returned by @ref VL53LB_ERROR() on device access failure.
- *  - Original HAP/XC1 error code returned as-is on host algorithm failure.
- *
- * Error source can be identified by the top bit of the returned value.
+ * Return:
+ * * %VL53LB_ERR_NONE on success
+ * * Encoded low-level/core error from %VL53LB_ERROR() on device access failure
+ * * Original HAP/XC1 error code on host algorithm failure
  */
 VL53LB_Error VL53LB_GetResult(struct VL53LB_Dev *dev)
 {
@@ -600,17 +587,13 @@ VL53LB_Error VL53LB_GetResult(struct VL53LB_Dev *dev)
 }
 
 /**
- * @brief Configure detection thresholds for the VL53LB sensor.
+ * VL53LB_SetDetectionThresholds() - configure detection thresholds
+ * @dev:          pointer to device instance
+ * @p_thresholds: threshold configuration to apply
  *
- * @param dev          Pointer to device instance.
- * @param p_thresholds Pointer to threshold configuration structure.
- *
- * @return
- *  - VL53LB_ERR_NONE on success.
- *  - Encoded low-level/core error returned by @ref VL53LB_ERROR() on device access failure.
- *  - Original HAP/XC1 error code returned as-is on host algorithm failure.
- *
- * Error source can be identified by the top bit of the returned value.
+ * Return:
+ * * %VL53LB_ERR_NONE on success
+ * * Encoded low-level/core error from %VL53LB_ERROR() on device access failure
  */
 VL53LB_Error VL53LB_SetDetectionThresholds(struct VL53LB_Dev *dev,
 					   vl53lb_threshold_config_t *p_thresholds)
@@ -639,17 +622,13 @@ VL53LB_Error VL53LB_SetDetectionThresholds(struct VL53LB_Dev *dev,
 }
 
 /**
- * @brief Read detection thresholds from the VL53LB sensor.
+ * VL53LB_GetDetectionThresholds() - read detection thresholds
+ * @dev:          pointer to device instance
+ * @p_thresholds: output structure receiving current thresholds
  *
- * @param dev          Pointer to device instance.
- * @param p_thresholds Pointer to structure where thresholds will be stored.
- *
- * @return
- *  - VL53LB_ERR_NONE on success.
- *  - Encoded low-level/core error returned by @ref VL53LB_ERROR() on device access failure.
- *  - Original HAP/XC1 error code returned as-is on host algorithm failure.
- *
- * Error source can be identified by the top bit of the returned value.
+ * Return:
+ * * %VL53LB_ERR_NONE on success
+ * * Encoded low-level/core error from %VL53LB_ERROR() on device access failure
  */
 VL53LB_Error VL53LB_GetDetectionThresholds(struct VL53LB_Dev *dev,
 					   vl53lb_threshold_config_t *p_thresholds)
@@ -665,16 +644,12 @@ VL53LB_Error VL53LB_GetDetectionThresholds(struct VL53LB_Dev *dev,
 }
 
 /**
- * @brief Read and cache NVM calibration data from the device.
+ * VL53LB_ReadNVMCali() - read and cache NVM calibration data from the device
+ * @dev: pointer to device instance
  *
- * @param dev  Pointer to device instance.
- *
- * @return
- *  - VL53LB_ERR_NONE on success.
- *  - Encoded low-level/core error returned by @ref VL53LB_ERROR() on device access failure.
- *  - Original HAP/XC1 error code returned as-is on host algorithm failure.
- *
- * Error source can be identified by the top bit of the returned value.
+ * Return:
+ * * %VL53LB_ERR_NONE on success
+ * * Encoded low-level/core error from %VL53LB_ERROR() on device access failure
  */
 VL53LB_Error VL53LB_ReadNVMCali(struct VL53LB_Dev *dev)
 {
@@ -691,18 +666,13 @@ VL53LB_Error VL53LB_ReadNVMCali(struct VL53LB_Dev *dev)
 }
 
 /**
- * @brief Get the unique identifier (UID) of the sensor.
+ * VL53LB_GetUID() - read the unique identifier of the sensor
+ * @dev:          pointer to device instance
+ * @p_sensor_uid: output pointer receiving the 64-bit sensor UID
  *
- * @param dev          Pointer to device instance.
- * @param p_sensor_uid Pointer to a 64-bit variable that will receive
- *                          the sensor UID. Must not be NULL.
- *
- * @return
- *  - VL53LB_ERR_NONE on success.
- *  - Encoded low-level/core error returned by @ref VL53LB_ERROR() on device access failure.
- *  - Original HAP/XC1 error code returned as-is on host algorithm failure.
- *
- * Error source can be identified by the top bit of the returned value.
+ * Return:
+ * * %VL53LB_ERR_NONE on success
+ * * Encoded low-level/core error from %VL53LB_ERROR() on device access failure
  */
 VL53LB_Error VL53LB_GetUID(struct VL53LB_Dev *dev, uint64_t *p_sensor_uid)
 {
@@ -717,15 +687,13 @@ VL53LB_Error VL53LB_GetUID(struct VL53LB_Dev *dev, uint64_t *p_sensor_uid)
 }
 
 /**
- * @brief Get the sensor test program FMT version.
+ * VL53LB_GetTestVersion() - read the sensor test program FMT version
+ * @dev:            pointer to device instance
+ * @p_test_version: output pointer receiving the 32-bit test version
  *
- * @param dev            Pointer to device instance.
- * @param p_test_version Pointer to a 32-bit variable that will receive
- *                       the test version. Must not be NULL.
- *
- * @return
- *  - VL53LB_ERR_NONE on success.
- *  - Core error wrapped by @ref core_err() on failure.
+ * Return:
+ * * %VL53LB_ERR_NONE on success
+ * * Encoded low-level/core error from %VL53LB_ERROR() on device access failure
  */
 VL53LB_Error VL53LB_GetTestVersion(struct VL53LB_Dev *dev, uint32_t *p_test_version)
 {
@@ -743,30 +711,21 @@ VL53LB_Error VL53LB_GetTestVersion(struct VL53LB_Dev *dev, uint32_t *p_test_vers
 }
 
 /**
- * @brief  Perform crosstalk calibration for the VL53LB sensor.
+ * VL53LB_CalibrateXtalk() - perform crosstalk calibration
+ * @dev:           pointer to device instance
+ * @distance_mode: distance mode used during calibration
+ * @char_buf:      optional output buffer for full crosstalk characterization data
+ * @buff_size:     size of the char_buf buffer in bytes
  *
- * This function runs the on‑target crosstalk calibration sequence using a
- * flat target placed at a known distance in front of the sensor.
- * The result is used internally by the ranging algorithm to compensate
- * for optical crosstalk.
+ * Runs the on-target crosstalk calibration sequence using a flat target at a
+ * known distance. The resulting rate-and-shape calibration data is stored in
+ * the driver context and can optionally be exported as a full
+ * characterization buffer.
  *
- * @param dev                  Pointer to device instance.
- * @param distance_mode        Distance mode to be used during calibration:
- *                             - VL53LB_DISTANCE_MODE__SHORT
- *                             - VL53LB_DISTANCE_MODE__MEDIUM
- *                             - VL53LB_DISTANCE_MODE__LONG
- * @param char_buf             Pointer to buffer where full crosstalk
- *                             characterization data will be encoded.
- *                             The buffer size must be at least
- *                             VL53LB_DEF__XC1_CHAR_DATA_BUF_SZ bytes.
- *                             If NULL, characterization data encoding is skipped.
- * @param buff_size            Size of the characterization buffer pointed to
- *                             by @p char_buf. Must be at least
- *                             VL53LB_DEF__XC1_CHAR_DATA_BUF_SZ bytes when
- *                             @p char_buf is non-NULL.
- *
- * @return VL53LB_Error        VL53LB_ERROR_NONE on success or an error code
- *                             indicating the failure reason.
+ * Return:
+ * * %VL53LB_ERR_NONE on success
+ * * Encoded low-level/core error from %VL53LB_ERROR() on device access failure
+ * * Original HAP/XC1 error code on host algorithm failure
  */
 VL53LB_Error VL53LB_CalibrateXtalk(struct VL53LB_Dev *dev, uint8_t distance_mode, uint8_t *char_buf,
 				   uint32_t buff_size)
@@ -855,7 +814,7 @@ VL53LB_Error VL53LB_CalibrateXtalk(struct VL53LB_Dev *dev, uint8_t distance_mode
 			goto FAIL_XTALK;
 		}
 
-		/* Process calibration with HAP*/
+		/* Process calibration with HAP */
 		ret = vl53lb_host_algo_processing_calibration(&dev->hap_dev, &dev->cal,
 							      (uint8_t *)&dev->raw_data, raw_size);
 		if (dev->psample_ring)
@@ -909,37 +868,18 @@ FAIL_XTALK:
 }
 
 /**
- * @brief  Decode VL53LB crosstalk data from user buffers into driver state.
+ * VL53LB_DecodeXtalkBuf() - restore crosstalk data from caller-provided buffers
+ * @dev:      pointer to device instance
+ * @cal_buf:  optional buffer containing rate-and-shape crosstalk calibration data
+ * @char_buf: optional buffer containing full crosstalk characterization data
  *
- * This helper function restores the internal crosstalk calibration
- * and characterization data in @p dev->cal.cal_data from optional input
- * buffers provided by the caller.
+ * Decodes the supplied crosstalk buffers into the driver's internal
+ * calibration state so a previously saved calibration can be reused.
  *
- * - If @p cal_buf is not NULL, the function decodes the RATE_AND_SHAPE
- *   crosstalk calibration data from @p cal_buf.
- * - If @p char_buf is not NULL, the function decodes all available
- *   crosstalk characterization data from @p char_buf.
- *
- * This allows an application to reload previously stored calibration
- * data and skip the full crosstalk calibration sequence.
- *
- * @param dev       Pointer to device instance.
- * @param cal_buf   Pointer to buffer containing RATE_AND_SHAPE crosstalk
- *                  calibration data.
- *                  The buffer size must be at least
- *                  VL53LB_DEF__XC1_CAL_DATA_BUF_SZ bytes.
- *                  If NULL, calibration data decoding is skipped.
- * @param char_buf  Pointer to buffer containing full crosstalk
- *                  characterization data.
- *                  The buffer size must be at least
- *                  VL53LB_DEF__XC1_CHAR_DATA_BUF_SZ bytes.
- *                  If NULL, characterization data decoding is skipped.
- *
- * @return VL53LB_Error
- *         - VL53LB_ERR_NONE on success.
- *         - A non-zero error code returned by
- *           vl53lb_xc1_cal_data_decode_buffer() or
- *           vl53lb_xc1_char_data_decode_buffer() if decoding fails.
+ * Return:
+ * * %VL53LB_ERR_NONE on success
+ * * Encoded low-level/core error from %VL53LB_ERROR() for invalid arguments
+ * * A non-zero XC1 error code if buffer decoding fails
  */
 VL53LB_Error VL53LB_DecodeXtalkBuf(struct VL53LB_Dev *dev, uint8_t *cal_buf, uint8_t *char_buf)
 {
@@ -963,23 +903,16 @@ VL53LB_Error VL53LB_DecodeXtalkBuf(struct VL53LB_Dev *dev, uint8_t *cal_buf, uin
 }
 
 /**
- * @brief Put the VL53LB sensor into GO2 retention mode.
+ * VL53LB_EnterRetention() - put the sensor into GO2 retention mode
+ * @dev: pointer to device instance
  *
- * This function switches the device into retention mode through the
- * low-level utility layer. Retention mode preserves part of the device
- * state while reducing power consumption compared with normal active mode.
+ * Switches the device into retention mode through the low-level utility
+ * layer. The cached range mode is invalidated so the required patch can be
+ * re-applied after leaving retention.
  *
- * After entering retention, the cached @ref range_config.range_mode is
- * invalidated so that the patch will be re-applied after exiting retention.
- *
- * @param dev  Pointer to device instance.
- *
- * @return
- *  - VL53LB_ERR_NONE on success.
- *  - Encoded low-level/core error returned by @ref VL53LB_ERROR() on device access failure.
- *  - Original HAP/XC1 error code returned as-is on host algorithm failure.
- *
- * Error source can be identified by the top bit of the returned value.
+ * Return:
+ * * %VL53LB_ERR_NONE on success
+ * * Encoded low-level/core error from %VL53LB_ERROR() on device access failure
  */
 VL53LB_Error VL53LB_EnterRetention(struct VL53LB_Dev *dev)
 {
@@ -997,19 +930,15 @@ VL53LB_Error VL53LB_EnterRetention(struct VL53LB_Dev *dev)
 }
 
 /**
- * @brief Bring the VL53LB sensor out of GO2 retention mode.
+ * VL53LB_ExitRetention() - bring the VL53LB sensor out of GO2 retention mode
+ * @dev: pointer to device instance
  *
  * This function restores device accessibility after retention mode by
  * calling the low-level retention-exit helper.
  *
- * @param dev  Pointer to device instance.
- *
- * @return
- *  - VL53LB_ERR_NONE on success.
- *  - Encoded low-level/core error returned by @ref VL53LB_ERROR() on device access failure.
- *  - Original HAP/XC1 error code returned as-is on host algorithm failure.
- *
- * Error source can be identified by the top bit of the returned value.
+ * Return:
+ * * %VL53LB_ERR_NONE on success
+ * * Encoded low-level/core error from %VL53LB_ERROR() on device access failure
  */
 VL53LB_Error VL53LB_ExitRetention(struct VL53LB_Dev *dev)
 {

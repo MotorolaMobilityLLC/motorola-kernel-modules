@@ -10,8 +10,8 @@
 *
 *******************************************************************************/
 
-#ifndef __VL53LB_CM_STRUCTS_H__
-#define __VL53LB_CM_STRUCTS_H__
+#ifndef VL53LB_CM_STRUCTS_H_
+#define VL53LB_CM_STRUCTS_H_
 
 #ifdef __cplusplus
 extern "C"

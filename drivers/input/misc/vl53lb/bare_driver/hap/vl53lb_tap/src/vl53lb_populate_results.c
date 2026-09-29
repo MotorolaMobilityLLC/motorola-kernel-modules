@@ -22,7 +22,7 @@
 #include "vl53lb_hap_platform_log.h"
 
 static uint32_t vl53lb_pop_results_target_status_filter(
-	uint32_t *status_array,
+	const uint32_t *status_array,
 	uint32_t target_status);
 
 int32_t vl53lb_populate_results_get_version(struct vl53lb_version *pversion)
@@ -89,7 +89,7 @@ int32_t vl53lb_populate_results_set_preset(
 	switch (preset) {
 	case VL53LB_POPULATE_RESULTS_PRESET_ID_0:
 		{
-			int32_t tmp[] = VL53LB_POPULATE_RESULTS_PRESET_0;
+			uint32_t tmp[] = VL53LB_POPULATE_RESULTS_PRESET_0;
 
 			memcpy(palgo->status_array, tmp, sizeof(tmp));
 			palgo->preset = preset;
@@ -97,7 +97,7 @@ int32_t vl53lb_populate_results_set_preset(
 		break;
 	case VL53LB_POPULATE_RESULTS_PRESET_ID_1:
 		{
-			int32_t tmp[] = VL53LB_POPULATE_RESULTS_PRESET_1;
+			uint32_t tmp[] = VL53LB_POPULATE_RESULTS_PRESET_1;
 
 			memcpy(palgo->status_array, tmp, sizeof(tmp));
 			palgo->preset = preset;
@@ -213,12 +213,24 @@ int32_t vl53lb_populate_results(
 		pdevice->results.rtn_channel.effective_spad_count;
 
 	ptarget->max_targets = VL53LB_TARGETS_PER_ZONE;
-
 	ptarget->median_range_src = prtn_targets->median_range_src;
+
+	if (prtn_targets->no_of_targets > prtn_targets->max_targets) {
+		status = vl53lb_hap_error_handler(
+			VL53LB_POPULATE_RESULTS_ID,
+			VL53LB_POPULATE_RESULTS_FUNC_ID__MAIN,
+			VL53LB_POPULATE_RESULTS_NB_TARGET_OUT_OF_RANGE,
+			(uint8_t)prtn_targets->no_of_targets);
+		return status;
+	}
+
+	memset(ptarget->targets, 0, sizeof(ptarget->targets));
 
 	if (prtn_targets->no_of_targets == 0U) {
 		VL53LB_HAP_LOGD("No target detected - returning clean\n");
-		memset(ptarget->targets, 0, sizeof(struct vl53lb_results_target_data));
+		ptarget->no_of_targets = 0U;
+		ptarget->targets[0].target_status =
+			VL53LB_TARGET_STATUS__INVALID_NO_TARGET_ABOVE_SNR_THRESHOLD;
 		return status;
 	}
 
@@ -257,7 +269,7 @@ int32_t vl53lb_populate_results(
 		if (status < VL53LB_POPULATE_RESULTS_NO_ERROR) {
 			VL53LB_HAP_LOGD(
 				"Failed to calculate sigma tgt[%u]\n", t_index);
-			return status;
+			break;
 		}
 
 		if ((ptarget->targets[t_index].median_range_mm < 0) &&
@@ -269,20 +281,12 @@ int32_t vl53lb_populate_results(
 			if (palgo->median_range_mm_max < 0) {
 				palgo->median_range_mm_max =
 					VL53LB_POPULATE_RESULTS_CLIP_RNG_MM;
-				VL53LB_HAP_LOGD(
-					"Clip tgt %u max range to %u mm\n",
-					t_index,
-					VL53LB_POPULATE_RESULTS_CLIP_RNG_MM);
 			}
 
 			if (ptarget->targets[t_index].target_status ==
 					VL53LB_TARGET_STATUS__VALID) {
 				ptarget->targets[t_index].target_status =
 					VL53LB_TARGET_STATUS__VALID_CLIPPED;
-				VL53LB_HAP_LOGD(
-					"Clip tgt %u range to %u mm\n",
-					t_index,
-					VL53LB_POPULATE_RESULTS_CLIP_RNG_MM);
 			}
 			VL53LB_HAP_LOGD(
 				"Clip tgt %u range to %u mm\n",
@@ -303,7 +307,7 @@ int32_t vl53lb_populate_results(
 }
 
 static uint32_t vl53lb_pop_results_target_status_filter(
-	uint32_t *status_array,
+	const uint32_t *status_array,
 	uint32_t target_status)
 {
 	uint32_t filter_target = 1U;

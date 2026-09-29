@@ -85,7 +85,7 @@ int32_t vl53lb_hip_rng_sigma_est_set_config(
 			VL53LB_HIP_ALGO_RANGE_SIGMA_EST_ID,
 			VL53LB_HIP_RNG_SE_FUNC_ID__SET_CONFIG,
 			(uint8_t)VL53LB_HAP_INVALID_DISTANCE_MODE,
-			(uint8_t)1U);
+			(uint8_t)2U);
 		break;
 	}
 
@@ -134,7 +134,7 @@ int32_t vl53lb_hip_rng_sigma_est_main(
 		return status;
 	}
 
-	if (palgo == NULL) {
+	if (pref_tgt == NULL) {
 		status = vl53lb_hap_error_handler(
 			VL53LB_HIP_ALGO_RANGE_SIGMA_EST_ID,
 			VL53LB_HIP_RNG_SE_FUNC_ID__MAIN,
@@ -143,7 +143,44 @@ int32_t vl53lb_hip_rng_sigma_est_main(
 		return status;
 	}
 
+	if (prtn_tgt == NULL) {
+		status = vl53lb_hap_error_handler(
+			VL53LB_HIP_ALGO_RANGE_SIGMA_EST_ID,
+			VL53LB_HIP_RNG_SE_FUNC_ID__MAIN,
+			(uint8_t)VL53LB_HAP_NULL_PTR,
+			(uint8_t)3);
+		return status;
+	}
+
+	if (palgo == NULL) {
+		status = vl53lb_hap_error_handler(
+			VL53LB_HIP_ALGO_RANGE_SIGMA_EST_ID,
+			VL53LB_HIP_RNG_SE_FUNC_ID__MAIN,
+			(uint8_t)VL53LB_HAP_NULL_PTR,
+			(uint8_t)4);
+		return status;
+	}
+
 	pmeta = &(pdevice->results.hist_meta);
+
+	if (pmeta->bin_width_mm == 0U) {
+		status = vl53lb_hap_error_handler(
+			VL53LB_HIP_ALGO_RANGE_SIGMA_EST_ID,
+			VL53LB_HIP_RNG_SE_FUNC_ID__MAIN,
+			(uint8_t)VL53LB_HAP_ERROR_BIN_WIDTH_MM_IS_ZERO,
+			(uint8_t)5U);
+		return status;
+	}
+
+	if ((palgo->cfg.rng_sigma_est_coeff < VL53LB_DEF__RNG_SIGMA_COEFF__MIN) ||
+		(palgo->cfg.rng_sigma_est_coeff > VL53LB_DEF__RNG_SIGMA_COEFF__MAX)) {
+		status = vl53lb_hap_error_handler(
+			VL53LB_HIP_ALGO_RANGE_SIGMA_EST_ID,
+			VL53LB_HIP_RNG_SE_FUNC_ID__MAIN,
+			(uint8_t)VL53LB_HIP_RNG_SE_ERROR_RNG_SIGMA_COEFF_INVALID,
+			(uint8_t)6U);
+		return status;
+	}
 
 	status =
 		vl53lb_hip_rng_se_calc_phase_sigma(
@@ -154,7 +191,7 @@ int32_t vl53lb_hip_rng_sigma_est_main(
 			&(palgo->ffp_tmp),
 			&(palgo->se_int.ref_phase_sigma));
 
-	if (status) {
+	if (status < VL53LB_HAP_NO_ERR) {
 		VL53LB_HAP_LOGD(
 			"ref::calc_phase_sigma failed::%i", status);
 		return status;
@@ -169,7 +206,7 @@ int32_t vl53lb_hip_rng_sigma_est_main(
 			&(palgo->ffp_tmp),
 			&(palgo->se_int.rtn_phase_sigma));
 
-	if (status) {
+	if (status < VL53LB_HAP_NO_ERR) {
 		VL53LB_HAP_LOGD(
 			"rtn::calc_phase_sigma failed::%i", status);
 		return status;
@@ -181,7 +218,7 @@ int32_t vl53lb_hip_rng_sigma_est_main(
 			&(palgo->se_int),
 			&(palgo->ffp_tmp));
 
-	if (status) {
+	if (status < VL53LB_HAP_NO_ERR) {
 		VL53LB_HAP_LOGD(
 			"rng::calc_quadrature_sum failed::%i", status);
 		return status;
@@ -195,7 +232,7 @@ int32_t vl53lb_hip_rng_sigma_est_main(
 			&(palgo->ffp_tmp),
 			&(palgo->se_int));
 
-	if (status) {
+	if (status < VL53LB_HAP_NO_ERR) {
 		VL53LB_HAP_LOGD(
 			"ref::calc_range_mm failed::%i", status);
 		return status;
@@ -211,7 +248,7 @@ int32_t vl53lb_hip_rng_sigma_est_main(
 			&(palgo->ffp_tmp),
 			&(palgo->se_int));
 
-	if (status) {
+	if (status < VL53LB_HAP_NO_ERR) {
 		VL53LB_HAP_LOGD(
 			"rtn::calc_range_mm failed::%i", status);
 		return status;
@@ -227,7 +264,7 @@ int32_t vl53lb_hip_rng_sigma_est_main(
 			&(palgo->ffp_tmp),
 			&(palgo->se_int));
 
-	if (status) {
+	if (status < VL53LB_HAP_NO_ERR) {
 		VL53LB_HAP_LOGD(
 			"rng::calc_range_mm failed::%i", status);
 		return status;

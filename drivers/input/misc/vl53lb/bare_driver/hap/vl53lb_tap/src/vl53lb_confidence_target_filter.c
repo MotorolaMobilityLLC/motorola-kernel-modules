@@ -59,10 +59,10 @@ int32_t vl53lb_confidence_target_filter_set_defaults(
 		return status;
 	}
 
-	palgo->config.min = 0;
-	palgo->config.max = 100;
-	palgo->config.offset = 72;
-	palgo->config.threshold = 100;
+	palgo->config.increment_min = 0U;
+	palgo->config.increment_max = 100U;
+	palgo->config.increment_offset = 72U;
+	palgo->config.base_snr_threshold = 100;
 
 	memset(palgo->threshold_adaptive, 0, sizeof(palgo->threshold_adaptive));
 
@@ -70,7 +70,7 @@ int32_t vl53lb_confidence_target_filter_set_defaults(
 }
 
 int32_t vl53lb_confidence_target_filter_set_config(
-	struct vl53lb_confidence_target_filter_dev  *palgo,
+	struct  vl53lb_confidence_target_filter_dev  *palgo,
 	struct vl53lb_hap_algo_input *pinput)
 {
 	int32_t status = VL53LB_CONFIDENCE_TARGET_FILTER_NO_ERROR;
@@ -81,6 +81,15 @@ int32_t vl53lb_confidence_target_filter_set_config(
 			VL53LB_CONFIDENCE_TARGET_FILTER_FUNC_ID__SET_CONFIG,
 			VL53LB_HAP_NULL_PTR,
 			(uint8_t)0);
+		return status;
+	}
+
+	if (pinput == NULL) {
+		status = vl53lb_hap_error_handler(
+			VL53LB_CONFIDENCE_TARGET_FILTER_ID,
+			VL53LB_CONFIDENCE_TARGET_FILTER_FUNC_ID__SET_CONFIG,
+			VL53LB_HAP_NULL_PTR,
+			(uint8_t)1);
 		return status;
 	}
 
@@ -125,25 +134,25 @@ int32_t vl53lb_confidence_target_filter_set_config(
 }
 
 int32_t vl53lb_confidence_target_filter(
-	struct vl53lb_hap_algo_input			*pdevice,
-	struct vl53lb_confidence_target_filter_dev	*palgo)
+	struct vl53lb_hap_algo_input *pdevice,
+	struct vl53lb_confidence_target_filter_dev *palgo)
 {
 	int32_t status = VL53LB_CONFIDENCE_TARGET_FILTER_NO_ERROR;
 
-	uint32_t ambient_sigma = 0U;
-	int32_t modifier_lhs = 0;
-	int32_t rhs_max = 0;
-	int32_t modifier_rhs = 0;
-	int32_t lhs_idx_start = 0;
-	int32_t lhs_idx_end = 0;
-	int32_t rhs_idx_start = 0;
-	int32_t rhs_idx_end = 0;
-	int32_t idx_lhs = 0U;
-	int32_t idx_rhs = 0U;
-	uint32_t idx_bin = 0U;
-	uint32_t idx_target = 0U;
+	uint32_t ambient_noise_sigma = 0U;
+	uint32_t lhs_threshold_increment = 0U;
+	uint32_t rhs_peak_bin = 0;
+	uint32_t rhs_threshold_increment = 0U;
+	int32_t lhs_window_start_bin = 0;
+	int32_t lhs_window_end_bin = 0;
+	int32_t rhs_window_start_bin = 0;
+	int32_t rhs_window_end_bin = 0;
+	int32_t lhs_bin = 0U;
+	int32_t rhs_bin = 0U;
+	int32_t histogram_bin = 0;
+	uint32_t target_index = 0U;
 
-	struct vl53lb_hap_rng_targets_data *ptarget = NULL;
+	struct vl53lb_hap_rng_targets_data *target_results = NULL;
 
 	if (pdevice == NULL) {
 		status = vl53lb_hap_error_handler(
@@ -163,124 +172,229 @@ int32_t vl53lb_confidence_target_filter(
 		return status;
 	}
 
-	ptarget = &(pdevice->results.rtn_targets);
+	if ((uint32_t)pdevice->results.rtn_targets.no_of_targets >
+		(uint32_t)VL53LB_DEF__MAX_TARGETS_PER_ZONE) {
+		status = vl53lb_hap_error_handler(
+			VL53LB_CONFIDENCE_TARGET_FILTER_ID,
+			VL53LB_CONFIDENCE_TARGET_FILTER_FUNC_ID__MAIN,
+			VL53LB_HAP_INVALID_ALGO_CFG_PARM,
+			(uint8_t)0);
+		return status;
+	}
 
-	for (idx_bin = 0U; idx_bin < VL53LB_DEF__HIP_HIST_MAX_BINS; idx_bin++) {
-		palgo->threshold_adaptive[idx_bin] = palgo->config.threshold;
+	target_results = &(pdevice->results.rtn_targets);
+
+	if (pdevice->results.corr.no_of_bins >
+		(int32_t)VL53LB_DEF__HIP_HIST_MAX_BINS) {
+		status = vl53lb_hap_error_handler(
+			VL53LB_CONFIDENCE_TARGET_FILTER_ID,
+			VL53LB_CONFIDENCE_TARGET_FILTER_FUNC_ID__MAIN,
+			VL53LB_HAP_INVALID_ALGO_CFG_PARM,
+			(uint8_t)1);
+		return status;
+	}
+
+	if (pdevice->results.corr.no_of_bins <= 0) {
+		status = vl53lb_hap_error_handler(
+			VL53LB_CONFIDENCE_TARGET_FILTER_ID,
+			VL53LB_CONFIDENCE_TARGET_FILTER_FUNC_ID__MAIN,
+			VL53LB_HAP_INVALID_ALGO_CFG_PARM,
+			(uint8_t)2);
+		return status;
+	}
+
+	for (histogram_bin = 0; histogram_bin < pdevice->results.corr.no_of_bins; histogram_bin++) {
+		palgo->threshold_adaptive[histogram_bin] = palgo->config.base_snr_threshold;
 		VL53LB_HAP_LOGD(
 			"Set default adaptive threshold at idx %d to %d\n",
-			idx_bin, palgo->threshold_adaptive[idx_bin]);
+			histogram_bin, palgo->threshold_adaptive[histogram_bin]);
 	}
 
 	palgo->temp_ffp1.u32_value = pdevice->results.corr.amb;
 	palgo->temp_ffp1.frac_bits = 0U;
 	vl53lb_maths_ffp_sqrt_u32(&(palgo->temp_ffp1), &(palgo->temp_ffp2));
 
-	ambient_sigma = palgo->temp_ffp2.u32_value;
+	ambient_noise_sigma = palgo->temp_ffp2.u32_value;
 
-	if (ambient_sigma < 1U) {
-		ambient_sigma = 1U;
+	if (ambient_noise_sigma < 1U) {
+		ambient_noise_sigma = 1U;
 	}
 
-	modifier_lhs =
+	if ((palgo->anchor_rules.lhs >= 0) &&
+		(palgo->anchor_rules.lhs < pdevice->results.corr.no_of_bins)) {
+		if (pdevice->results.corr.data[palgo->anchor_rules.lhs] <
+				pdevice->results.corr.amb) {
+			lhs_threshold_increment = 0U;
+			VL53LB_HAP_LOGD("Modifier LHS is negative, set to 0\n");
+		}
+		else {
 
-		(int32_t) pdevice->results.corr.data[palgo->anchor_rules.lhs] -
+			lhs_threshold_increment =
 
-		(int32_t) pdevice->results.corr.amb;
-	if ((modifier_lhs < palgo->config.min) || (modifier_lhs < 0)) {
-		modifier_lhs = 0;
-		VL53LB_HAP_LOGD("Modifier LHS is negative, set to 0\n");
-	} else {
+					pdevice->results.corr.data[palgo->anchor_rules.lhs] -
 
-		modifier_lhs = modifier_lhs << 1U;
+					pdevice->results.corr.amb;
+		}
+		if ((lhs_threshold_increment < palgo->config.increment_min) ||
+			(lhs_threshold_increment == 0)) {
+			if (palgo->config.increment_min > 0U) {
+				lhs_threshold_increment = palgo->config.increment_min;
+			}
+			else {
+				lhs_threshold_increment = 0;
+			}
+			VL53LB_HAP_LOGD("Modifier LHS is negative, set to 0\n");
+		}
+		else {
 
-		modifier_lhs = modifier_lhs << 4U;
+			lhs_threshold_increment = lhs_threshold_increment << 1U;
 
-		modifier_lhs = modifier_lhs / (int32_t)ambient_sigma;
+			lhs_threshold_increment = lhs_threshold_increment << 4U;
 
-		modifier_lhs = modifier_lhs - palgo->config.offset;
+			lhs_threshold_increment = lhs_threshold_increment /
 
-		if (modifier_lhs > palgo->config.max) {
-			modifier_lhs = palgo->config.max;
-			VL53LB_HAP_LOGD(
-				"Modifier LHS is above max, set to max\n");
+				ambient_noise_sigma;
+
+			lhs_threshold_increment = lhs_threshold_increment -
+				palgo->config.increment_offset;
+
+			if (lhs_threshold_increment < palgo->config.increment_min) {
+				lhs_threshold_increment = palgo->config.increment_min;
+			}
+
+			if (lhs_threshold_increment > palgo->config.increment_max) {
+				lhs_threshold_increment = palgo->config.increment_max;
+				VL53LB_HAP_LOGD(
+					"Modifier LHS is above max, set to max\n");
+			}
 		}
 	}
 
-	rhs_max = vl53lb_confidence_target_filter_find_rhs_max(
+	rhs_peak_bin = vl53lb_confidence_target_filter_find_rhs_max(
 		pdevice->results.corr.data, palgo->anchor_rules.rhs,
-		palgo->anchor_rules.search);
+		palgo->anchor_rules.search, pdevice->results.corr.no_of_bins);
 
-	modifier_rhs = (int32_t)pdevice->results.corr.data[rhs_max] -
-
-			(int32_t)pdevice->results.corr.amb;
-	if ((modifier_rhs < palgo->config.min) || (modifier_rhs < 0)) {
-		modifier_rhs = 0;
+	if (pdevice->results.corr.data[rhs_peak_bin] <
+			pdevice->results.corr.amb) {
+		rhs_threshold_increment = 0;
 		VL53LB_HAP_LOGD("Modifier RHS is negative, set to 0\n");
-	} else {
+	}
+	else {
 
-		modifier_rhs = modifier_rhs << 1U;
+		rhs_threshold_increment =
 
-		modifier_rhs = modifier_rhs << 4U;
+			pdevice->results.corr.data[rhs_peak_bin] -
 
-		modifier_rhs = modifier_rhs / (int32_t)ambient_sigma;
+			pdevice->results.corr.amb;
+	}
 
-		modifier_rhs = modifier_rhs - palgo->config.offset;
+	if ((rhs_threshold_increment < palgo->config.increment_min) ||
+		(rhs_threshold_increment == 0)) {
+		if (palgo->config.increment_min > 0U) {
+			rhs_threshold_increment = palgo->config.increment_min;
+		}
+		else {
+			rhs_threshold_increment = 0U;
+			VL53LB_HAP_LOGD("Modifier RHS is negative, set to 0\n");
+		}
+	}
+	else {
 
-		if (modifier_rhs > palgo->config.max) {
-			modifier_rhs = palgo->config.max;
+		rhs_threshold_increment = rhs_threshold_increment << 1U;
+
+		rhs_threshold_increment = rhs_threshold_increment << 4U;
+
+		rhs_threshold_increment = rhs_threshold_increment /
+			ambient_noise_sigma;
+
+		rhs_threshold_increment = rhs_threshold_increment -
+			palgo->config.increment_offset;
+
+		if (rhs_threshold_increment < palgo->config.increment_min) {
+			rhs_threshold_increment = palgo->config.increment_min;
+		}
+
+		if (rhs_threshold_increment > palgo->config.increment_max) {
+			rhs_threshold_increment = palgo->config.increment_max;
 			VL53LB_HAP_LOGD(
 				"Modifier RHS is above max, set to max\n");
 		}
 	}
 
-	lhs_idx_start =
+	lhs_window_start_bin =
 		palgo->anchor_rules.lhs + palgo->anchor_rules.left_start;
-	lhs_idx_end = palgo->anchor_rules.lhs + palgo->anchor_rules.left_end;
-	if (lhs_idx_end > (int32_t)VL53LB_DEF__HIP_HIST_MAX_BINS) {
-		lhs_idx_end = (int32_t)VL53LB_DEF__HIP_HIST_MAX_BINS;
+	lhs_window_end_bin =
+		palgo->anchor_rules.lhs + palgo->anchor_rules.left_end;
+	if (lhs_window_start_bin < 0) {
+		lhs_window_start_bin = 0;
+		VL53LB_HAP_LOGD(
+			"LHS idx start is below 0, set to 0\n");
+	}
+	if (lhs_window_end_bin >  pdevice->results.corr.no_of_bins) {
+		lhs_window_end_bin = pdevice->results.corr.no_of_bins;
 		VL53LB_HAP_LOGD(
 			"LHS idx end is above max bins, set to max bins\n");
 	}
-	for (idx_lhs = lhs_idx_start; idx_lhs < lhs_idx_end; idx_lhs++) {
-		palgo->threshold_adaptive[idx_lhs] = modifier_lhs +
-							palgo->config.threshold;
+
+	for (lhs_bin = lhs_window_start_bin; lhs_bin < lhs_window_end_bin; lhs_bin++) {
+		palgo->threshold_adaptive[lhs_bin] =
+			(int32_t)lhs_threshold_increment +
+				palgo->config.base_snr_threshold;
 		VL53LB_HAP_LOGD(
 			"Set adaptive threshold at idx %d to %d\n",
-			idx_lhs, palgo->threshold_adaptive[idx_lhs]);
+			lhs_bin, palgo->threshold_adaptive[lhs_bin]);
 	}
 
-	rhs_idx_start = rhs_max + palgo->anchor_rules.right_start;
-	rhs_idx_end = rhs_max + palgo->anchor_rules.right_end;
-	if (rhs_idx_end > (int32_t)VL53LB_DEF__HIP_HIST_MAX_BINS) {
-		rhs_idx_end = (int32_t)VL53LB_DEF__HIP_HIST_MAX_BINS;
+	rhs_window_start_bin = (int32_t)rhs_peak_bin + palgo->anchor_rules.right_start;
+	rhs_window_end_bin = (int32_t)rhs_peak_bin + palgo->anchor_rules.right_end;
+	if (rhs_window_start_bin < 0) {
+		rhs_window_start_bin = 0;
+		VL53LB_HAP_LOGD(
+			"RHS idx start is below 0, set to 0\n");
+	}
+	if (rhs_window_end_bin > pdevice->results.corr.no_of_bins) {
+		rhs_window_end_bin = pdevice->results.corr.no_of_bins;
 		VL53LB_HAP_LOGD(
 			"RHS idx end is above max bins, set to max bins\n");
 	}
 
-	for (idx_rhs = rhs_idx_start; idx_rhs < rhs_idx_end; idx_rhs++) {
-		palgo->threshold_adaptive[idx_rhs] = modifier_rhs +
-			palgo->config.threshold;
+	for (rhs_bin = rhs_window_start_bin; rhs_bin < rhs_window_end_bin; rhs_bin++) {
+		palgo->threshold_adaptive[rhs_bin] = (int32_t)rhs_threshold_increment +
+			palgo->config.base_snr_threshold;
 		VL53LB_HAP_LOGD(
 			"Set adaptive threshold at idx %d to %d\n",
-			idx_rhs, palgo->threshold_adaptive[idx_rhs]);
+			rhs_bin, palgo->threshold_adaptive[rhs_bin]);
 	}
 
-	for (idx_target = 0; idx_target < ptarget->no_of_targets; idx_target++) {
-		int32_t bin_idx =
-			ptarget->targets[idx_target].corr.peak_location;
-		int32_t snr_limit = palgo->threshold_adaptive[bin_idx];
+	for (target_index = 0U;
+		target_index < target_results->no_of_targets;
+		target_index++) {
+		int32_t target_peak_bin =
+			target_results->targets[target_index].corr.peak_location;
+		int32_t adaptive_snr_threshold = 0;
 
-		if (ptarget->targets[idx_target].corr.peak_snr <
-							(uint32_t)snr_limit) {
-			ptarget->targets[idx_target].range.target_status =
+		if ((target_peak_bin < 0) ||
+			(target_peak_bin >=
+				pdevice->results.corr.no_of_bins)) {
+			VL53LB_HAP_LOGD(
+				"tgt %d has invalid peak loc %d, skip filtering\n",
+				target_index, target_peak_bin);
+			continue;
+		}
+
+		adaptive_snr_threshold =
+			palgo->threshold_adaptive[target_peak_bin];
+
+		if (target_results->targets[target_index].corr.peak_snr <
+			(uint32_t)adaptive_snr_threshold) {
+			target_results->targets[target_index].range.target_status =
 				VL53LB_TARGET_STATUS__INVALID_SNR_FAIL_GROUND_BOUNCE;
 
 			VL53LB_HAP_LOGD(
 				"tgt %d with peak loc %d peak SNR %u invalid\n",
-				idx_target, bin_idx,
-				ptarget->targets[idx_target].corr.peak_snr,
-				snr_limit);
+				target_index, target_peak_bin,
+				target_results->targets[target_index].corr.peak_snr,
+				adaptive_snr_threshold);
 		}
 	}
 	return status;

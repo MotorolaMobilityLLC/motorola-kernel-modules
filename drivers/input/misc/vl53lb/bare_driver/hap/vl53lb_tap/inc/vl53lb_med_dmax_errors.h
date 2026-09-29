@@ -23,6 +23,9 @@ extern "C" {
 #define VL53LB_MED_DMAX_NO_ERROR \
 	((int32_t) VL53LB_HAP_NO_ERR)
 
+#define VL53LB_MED_DMAX_INVALID_AMB_MODE \
+	((int8_t) -126)
+
 #define VL53LB_MED_DMAX_INVALID_APERTURE_RTN \
 	((int8_t) 127)
 

@@ -10,8 +10,8 @@
 *
 *******************************************************************************/
 
-#ifndef __VL53LB_HIP_XTALK_HIST_STRUCTS_H__
-#define __VL53LB_HIP_XTALK_HIST_STRUCTS_H__
+#ifndef VL53LB_HIP_XTALK_HIST_STRUCTS_H_
+#define VL53LB_HIP_XTALK_HIST_STRUCTS_H_
 
 #include "vl53lb_hap_types.h"
 

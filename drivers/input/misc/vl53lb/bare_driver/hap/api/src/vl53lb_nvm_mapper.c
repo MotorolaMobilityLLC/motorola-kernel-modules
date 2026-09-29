@@ -16,19 +16,22 @@
 #include "vl53lb_hap_platform_log.h"
 
 static inline uint32_t _decode_defect_map(
-	struct vl53lb_hap_calibration_defect_map *pstruct, uint8_t *pbuff);
+	struct vl53lb_hap_calibration_defect_map *pstruct,
+	const uint8_t *pbuff);
 
 static inline uint32_t _decode_calibration_dss(
-	struct vl53lb_hap_calibration_dss *pstruct, uint8_t *pbuff);
+	struct vl53lb_hap_calibration_dss *pstruct,
+	const uint8_t *pbuff);
 
 static inline uint32_t _decode_calibration_offset(
-	struct vl53lb_hap_calibration_offset *pstruct, uint8_t *pbuff);
+	struct vl53lb_hap_calibration_offset *pstruct,
+	const uint8_t *pbuff);
 
 uint32_t vl53lb_decode_nvm_cal(struct vl53lb_hap_device_calibration *pcal,
 			       struct vl53lb_nvm_cal_dev *palgo)
 {
 	uint32_t index = 0U;
-	uint8_t *pbuff = palgo->pbuffer;
+	const uint8_t *pbuff = palgo->pbuffer;
 
 	index += _decode_defect_map(&pcal->cal_defect_map, &pbuff[index]);
 
@@ -40,7 +43,8 @@ uint32_t vl53lb_decode_nvm_cal(struct vl53lb_hap_device_calibration *pcal,
 }
 
 static inline uint32_t _decode_defect_map(
-	struct vl53lb_hap_calibration_defect_map *pstruct, uint8_t *pbuff)
+	struct vl53lb_hap_calibration_defect_map *pstruct,
+	const uint8_t *pbuff)
 {
 	uint32_t buff_count = 0U;
 	uint32_t i = 0U;
@@ -57,7 +61,8 @@ static inline uint32_t _decode_defect_map(
 }
 
 static inline uint32_t _decode_calibration_dss(
-	struct vl53lb_hap_calibration_dss *pstruct, uint8_t *pbuff)
+	struct vl53lb_hap_calibration_dss *pstruct,
+	const uint8_t *pbuff)
 {
 	uint32_t buff_count = 0U;
 
@@ -71,7 +76,8 @@ static inline uint32_t _decode_calibration_dss(
 }
 
 static inline uint32_t _decode_calibration_offset(
-	struct vl53lb_hap_calibration_offset *pstruct, uint8_t *pbuff)
+	struct vl53lb_hap_calibration_offset *pstruct,
+	const uint8_t *pbuff)
 {
 	uint32_t buff_count = 0U;
 	uint32_t i = 0U;

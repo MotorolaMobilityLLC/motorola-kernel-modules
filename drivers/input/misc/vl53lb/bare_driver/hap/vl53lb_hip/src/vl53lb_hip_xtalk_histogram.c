@@ -163,12 +163,22 @@ int32_t vl53lb_hip_xtalk_histogram_main(
 		status = vl53lb_hap_error_handler(
 			VL53LB_HIP_ALGO_XTALK_HISTOGRAM_ID,
 			VL53LB_HIP_XTALK_HIST_FUNC_ID__MAIN,
-			(uint8_t)VL53LB_HAP_INVALID_DEVICE_CFG_PARM,
+			(uint8_t)VL53LB_HAP_INVALID_CAL_SELECT,
 			(uint8_t)6);
 		return status;
 	}
 
 	cal_offset_mm = (int32_t)pcal->median_range_mm[cal_select];
+
+	if ((presults->rng_xtalk.xtalk_rate_fractional_bits < 12U) ||
+		(presults->rng_xtalk.xtalk_rate_fractional_bits > 20U)) {
+		status = vl53lb_hap_error_handler(
+			VL53LB_HIP_ALGO_XTALK_HISTOGRAM_ID,
+			VL53LB_HIP_XTALK_HIST_FUNC_ID__MAIN,
+			(uint8_t)VL53LB_HIP_XTALK_HIST_ERROR_XTALK_FRAC_BITS_INVALID,
+			(uint8_t)8);
+		return status;
+	}
 
 	status =
 		vl53lb_hip_xtalk_histogram_clear(
@@ -185,6 +195,15 @@ int32_t vl53lb_hip_xtalk_histogram_main(
 			(pcfg->hist_pipe_cfg.xtalk_corr_mode.mode_en == 0U)) {
 		VL53LB_HAP_LOGD(
 			"Not return histogram or xtalk corr disabled - clearing xtalk histogram\n");
+		return status;
+	}
+
+	if (pshape->shape_bin_width_mm == 0) {
+		status = vl53lb_hap_error_handler(
+			VL53LB_HIP_ALGO_XTALK_HISTOGRAM_ID,
+			VL53LB_HIP_XTALK_HIST_FUNC_ID__MAIN,
+			(uint8_t)VL53LB_HAP_ERROR_BIN_WIDTH_MM_IS_ZERO,
+			(uint8_t)7);
 		return status;
 	}
 
@@ -221,8 +240,8 @@ int32_t vl53lb_hip_xtalk_histogram_main(
 		if (xtalk_bin_events > VL53LB_DEF__HIP_HIST_BIN_EVENTS__MAX) {
 			xtalk_bin_events = VL53LB_DEF__HIP_HIST_BIN_EVENTS__MAX;
 			VL53LB_HAP_LOGD(
-				"Xtalk bin events clipped at max for bin %d\n",
-				xtalk_bin_events);
+				"Xtalk bin events clipped to max at bin %d\n",
+				i);
 		}
 
 		pxtalk_hist->events.hist__bin_events[i] = xtalk_bin_events;

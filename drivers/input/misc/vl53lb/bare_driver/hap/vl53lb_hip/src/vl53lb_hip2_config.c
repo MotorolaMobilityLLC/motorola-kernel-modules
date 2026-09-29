@@ -13,6 +13,7 @@
 #include "vl53lb_hap_platform_log.h"
 #include "vl53lb_hap_common_defs.h"
 #include "vl53lb_hap_common_luts.h"
+#include "vl53lb_hip_xshape_maps.h"
 #include "vl53lb_hip_corr1_luts.h"
 #include "vl53lb_hip_corr1_maps.h"
 #include "vl53lb_hip_rng_se_maps.h"
@@ -30,6 +31,7 @@ void vl53lb_hip2_set_defaults(
 
 	struct vl53lb_hip2_checker_cfg  *pchecker      = NULL;
 	struct vl53lb_hip2_cfg_data     *phip2_cfg     = &(palgo->cfg);
+	struct vl53lb_hip_xshape_cfg    *pxshape_cfg   = &(palgo->xshape.cfg);
 	struct vl53lb_hip_corr1_cfg     *pcorr_cfg     = &(palgo->corr.cfg);
 	struct vl53lb_hip_xmon_cfg      *pxmon_cfg     = &(palgo->xmon.cfg);
 	struct vl53lb_hip_refl_est_cfg  *prefl_est_cfg = &(palgo->refl_est.cfg);
@@ -60,9 +62,9 @@ void vl53lb_hip2_set_defaults(
 	pchecker->distance_thresh_min       = (-25 * 4);
 	pchecker->distance_thresh_max       = (25 * 4);
 	pchecker->snr_thresh                = 0U;
-	pchecker->reflectance_pc_thresh     = 0U;
 
 	pchecker->rate_mcps_per_spad_thresh = 819U;
+	pchecker->reflectance_pc_thresh     = 0U;
 	pchecker->target_status =
 		VL53LB_TARGET_STATUS__VALID_XTALK;
 
@@ -73,13 +75,16 @@ void vl53lb_hip2_set_defaults(
 	pchecker->distance_thresh_min       = (25 * 4);
 	pchecker->distance_thresh_max       = (1250 * 4);
 	pchecker->snr_thresh                = 0U;
+	pchecker->rate_mcps_per_spad_thresh = 0U;
 
 	pchecker->reflectance_pc_thresh     = 320U;
-	pchecker->rate_mcps_per_spad_thresh = 0U;
 	pchecker->target_status =
 		VL53LB_TARGET_STATUS__VALID_HIGH_REFLECTANCE;
 
 	phip2_cfg->xtalk_cal.monitor_en = 0U;
+
+	pxshape_cfg->leaky_init_scale_factor[0] = 4096U;
+	pxshape_cfg->leaky_init_scale_factor[1] = 4096U;
 
 	pcorr_cfg->corr_rectangular_pulse_en = 0U;
 	pcorr_cfg->corr_shape_peak_location  = 12;

@@ -38,7 +38,7 @@ void vl53lb_td_calc_bin_width_mm(
 	const struct  vl53lb_hap_device_cfg   *pdevice_cfg,
 	struct  vl53lb_td_timing_t      *ptiming);
 
-void vl53lb_td_calc_wrap_distance(
+int32_t vl53lb_td_calc_wrap_distance(
 	const struct  vl53lb_td_cfg_t      *palgo_cfg,
 	const struct  vl53lb_td_timing_t   *ptiming,
 	struct  vl53lb_td_distance_t *pdistance);
@@ -66,7 +66,7 @@ int32_t vl53lb_td_calc_sig_events(
 	struct  vl53lb_td_int_t          *pint,
 	struct  vl53lb_td_events_t       *pevents);
 
-int32_t vl53lb_td_calc_tidther_max(
+int32_t vl53lb_td_calc_tdither_max(
 	const struct  vl53lb_hap_device_cfg   *pdevice_cfg,
 	struct  vl53lb_td_cfg_t         *palgo_cfg,
 	const struct  vl53lb_td_timing_t      *ptiming,

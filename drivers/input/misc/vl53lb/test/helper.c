@@ -515,9 +515,10 @@ int vl53lb_start_ranging(vl53lb_ctx_t *ctx)
 {
 	uint32_t ranging = 1;
 	int rc = ioctl(ctx->fd_dev, IOCTL_RANGING, &ranging);
-	if (rc) {
+	if (rc)
 		DBG_ERR("failed to IOCTL_RANGING start : %s\n", strerror(errno));
-	}
+	else
+		ctx->is_ranging = true;
 	if (ctx->debug == 1) {
 		rc = vl53lb_write_nvm_cal(ctx);
 		if (rc) {
@@ -542,9 +543,10 @@ int vl53lb_stop_ranging(vl53lb_ctx_t *ctx)
 {
 	uint32_t ranging = 0;
 	int rc = ioctl(ctx->fd_dev, IOCTL_RANGING, &ranging);
-	if (rc) {
+	if (rc)
 		DBG_ERR("failed to IOCTL_RANGING stop : %s\n", strerror(errno));
-	}
+	else
+		ctx->is_ranging = false;
 	return rc;
 }
 
@@ -589,6 +591,7 @@ int vl53lb_set_debug(vl53lb_ctx_t *ctx, uint8_t debug)
 		DBG_ERR("failed to write debug file : %s\n", strerror(errno));
 		return rc;
 	}
+	DBG_LOG("set debug=%u successfully\n", debug);
 
 	snprintf(ctx->debug_folder, sizeof(ctx->debug_folder), "debug_%s", time_str);
 	return 0;

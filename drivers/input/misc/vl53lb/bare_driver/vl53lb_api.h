@@ -123,7 +123,6 @@ struct VL53LB_Dev {
 typedef int32_t VL53LB_Error;
 #define VL53LB_ERR_NONE ((VL53LB_Error)0)
 #define VL53LB_LS_ERROR_CONTINUITY_FAIL ((uint8_t)5U)
-#define VL53LB_ERROR_DROP_DATA ((uint8_t)200U)
 #define VL53LB_ERROR_RESTART_RANGE ((uint8_t)201U)
 
 /**

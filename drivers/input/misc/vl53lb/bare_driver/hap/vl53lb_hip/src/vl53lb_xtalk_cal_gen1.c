@@ -14,6 +14,8 @@
 #include "vl53lb_xc1_errors.h"
 #include "vl53lb_maths.h"
 #include "vl53lb_xc1_version.h"
+#include "vl53lb_xc1_checkers.h"
+#include "vl53lb_xc1_config.h"
 #include "vl53lb_xc1_mapper.h"
 #include "vl53lb_xc1_internal.h"
 #include "vl53lb_hap_common_luts.h"
@@ -25,6 +27,7 @@
 int32_t vl53lb_xc1_get_version(
 		struct vl53lb_version *pversion)
 {
+
 	int32_t status = VL53LB_XC1_NO_ERROR;
 
 	if (pversion == NULL) {
@@ -47,6 +50,7 @@ int32_t vl53lb_xc1_get_version(
 int32_t vl53lb_xc1_set_defaults(
 	struct  vl53lb_xc1_algo  *palgo)
 {
+
 	int32_t status = VL53LB_XC1_NO_ERROR;
 
 	if (palgo == NULL) {
@@ -65,9 +69,10 @@ int32_t vl53lb_xc1_set_defaults(
 }
 
 int32_t vl53lb_xc1_set_mode(
-	uint32_t                   xtalk_cal__mode,
+	uint32_t                  xtalk_cal__mode,
 	struct  vl53lb_xc1_algo  *palgo)
 {
+
 	int32_t status = VL53LB_XC1_NO_ERROR;
 
 	if (palgo == NULL) {
@@ -75,7 +80,17 @@ int32_t vl53lb_xc1_set_mode(
 			(uint8_t)VL53LB_XTALK_CAL_GEN1_ID,
 			(uint8_t)VL53LB_XC1_FUNC_ID__SET_MODE,
 			(uint8_t)VL53LB_HAP_NULL_PTR,
-			(uint8_t)0);
+			(uint8_t)1);
+		return status;
+	}
+
+	if ((xtalk_cal__mode != VL53LB_XTALK_CAL_MODE__RATE_ONLY) &&
+		(xtalk_cal__mode != VL53LB_XTALK_CAL_MODE__RATE_AND_SHAPE)) {
+		status = vl53lb_hap_error_handler(
+			(uint8_t)VL53LB_XTALK_CAL_GEN1_ID,
+			(uint8_t)VL53LB_XC1_FUNC_ID__SET_MODE,
+			(uint8_t)VL53LB_HAP_INVALID_ALGO_CFG_PARM,
+			(uint8_t)2U);
 		return status;
 	}
 
@@ -89,6 +104,7 @@ int32_t vl53lb_xc1_set_input(
 	uint16_t                   cal_reflectance_pc,
 	struct  vl53lb_xc1_algo  *palgo)
 {
+
 	int32_t status = VL53LB_XC1_NO_ERROR;
 
 	if (palgo == NULL) {
@@ -96,12 +112,17 @@ int32_t vl53lb_xc1_set_input(
 			(uint8_t)VL53LB_XTALK_CAL_GEN1_ID,
 			(uint8_t)VL53LB_XC1_FUNC_ID__SET_INPUT,
 			(uint8_t)VL53LB_HAP_NULL_PTR,
-			(uint8_t)0);
+			(uint8_t)1);
 		return status;
 	}
 
 	palgo->ip.cal__distance_mm  = (int16_t)cal_distance_mm;
 	palgo->ip.cal__reflectance_pc  = (uint16_t)cal_reflectance_pc;
+
+	status =
+		vl53lb_xc1_check_algo_input(
+			VL53LB_XC1_FUNC_ID__SET_INPUT,
+			&(palgo->ip));
 
 	return status;
 }
@@ -111,6 +132,7 @@ int32_t vl53lb_xc1_set_min_valid_samples(
 	uint32_t                   cfg__min_valid_mon_samples,
 	struct  vl53lb_xc1_algo  *palgo)
 {
+
 	int32_t status = VL53LB_XC1_NO_ERROR;
 
 	if (palgo == NULL) {
@@ -136,6 +158,7 @@ int32_t vl53lb_xc1_set_xtalk_margin(
 	uint32_t                   cfg__rate_min_mcps_per_spad,
 	struct  vl53lb_xc1_algo  *palgo)
 {
+
 	int32_t status = VL53LB_XC1_NO_ERROR;
 
 	if (palgo == NULL) {
@@ -152,6 +175,11 @@ int32_t vl53lb_xc1_set_xtalk_margin(
 	palgo->cfg.cfg__rate_margin_mcps_per_spad = cfg__rate_margin_mcps_per_spad;
 	palgo->cfg.cfg__rate_max_mcps_per_spad    = cfg__rate_max_mcps_per_spad;
 	palgo->cfg.cfg__rate_min_mcps_per_spad    = cfg__rate_min_mcps_per_spad;
+
+	status =
+		vl53lb_xc1_check_algo_config(
+			VL53LB_XC1_FUNC_ID__SET_XTALK_MARGIN,
+			&(palgo->cfg));
 
 	return status;
 }
@@ -177,7 +205,7 @@ int32_t vl53lb_xtalk_cal_gen1_init(
 }
 
 int32_t vl53lb_xtalk_cal_gen1_update(
-	struct  vl53lb_hap_algo_input      *pdevice,
+	struct  vl53lb_hap_algo_input     *pdevice,
 	struct  vl53lb_xc1_algo           *palgo)
 {
 
@@ -186,13 +214,61 @@ int32_t vl53lb_xtalk_cal_gen1_update(
 	struct vl53lb_hap_device_cfg       *pdevice_cfg = NULL;
 	struct vl53lb_hap_device_results   *pdevice_res = NULL;
 
+	if (pdevice == NULL) {
+		status = vl53lb_hap_error_handler(
+			(uint8_t)VL53LB_XTALK_CAL_GEN1_ID,
+			(uint8_t)VL53LB_XC1_FUNC_ID__UPDATE,
+			(uint8_t)VL53LB_HAP_NULL_PTR,
+			(uint8_t)1U);
+		return status;
+	}
+
+	if (palgo == NULL) {
+		status = vl53lb_hap_error_handler(
+			(uint8_t)VL53LB_XTALK_CAL_GEN1_ID,
+			(uint8_t)VL53LB_XC1_FUNC_ID__UPDATE,
+			(uint8_t)VL53LB_HAP_NULL_PTR,
+			(uint8_t)2U);
+		return status;
+	}
+
 	status =
-		vl53lb_xc1_check_input(
-			pdevice,
-			palgo);
+		vl53lb_xc1_check_device_results(
+			VL53LB_XC1_FUNC_ID__UPDATE,
+			&(pdevice->results));
 
 	if (status < VL53LB_XC1_NO_ERROR) {
-		VL53LB_HAP_LOGD("Input check failed\n");
+		VL53LB_HAP_LOGD("Device Results check failed\n");
+		return status;
+	}
+
+	status =
+		vl53lb_xc1_check_device_config(
+			VL53LB_XC1_FUNC_ID__UPDATE,
+			&(pdevice->cfg));
+
+	if (status < VL53LB_XC1_NO_ERROR) {
+		VL53LB_HAP_LOGD("Device Config check failed\n");
+		return status;
+	}
+
+	status =
+		vl53lb_xc1_check_algo_config(
+			VL53LB_XC1_FUNC_ID__UPDATE,
+			&(palgo->cfg));
+
+	if (status < VL53LB_XC1_NO_ERROR) {
+		VL53LB_HAP_LOGD("Algo Config check failed\n");
+		return status;
+	}
+
+	status =
+		vl53lb_xc1_check_algo_input(
+			VL53LB_XC1_FUNC_ID__UPDATE,
+			&(palgo->ip));
+
+	if (status < VL53LB_XC1_NO_ERROR) {
+		VL53LB_HAP_LOGD("Algo Input check failed\n");
 		return status;
 	}
 
@@ -260,7 +336,27 @@ int32_t vl53lb_xtalk_cal_gen1_fini(
 			(uint8_t)VL53LB_XTALK_CAL_GEN1_ID,
 			(uint8_t)VL53LB_XC1_FUNC_ID__FINI,
 			(uint8_t)VL53LB_HAP_NULL_PTR,
-			(uint8_t)1U);
+			(uint8_t)1);
+		return status;
+	}
+
+	status =
+		vl53lb_xc1_check_algo_config(
+			(uint8_t)VL53LB_XC1_FUNC_ID__FINI,
+			&(palgo->cfg));
+
+	if (status < VL53LB_XC1_NO_ERROR) {
+		VL53LB_HAP_LOGD("Algo Config check failed\n");
+		return status;
+	}
+
+	status =
+		vl53lb_xc1_check_algo_timing(
+			(uint8_t)VL53LB_XC1_FUNC_ID__FINI,
+			&(palgo->timing));
+
+	if (status < VL53LB_XC1_NO_ERROR) {
+		VL53LB_HAP_LOGD("Algo Timing check failed\n");
 		return status;
 	}
 
@@ -398,6 +494,16 @@ int32_t vl53lb_xtalk_cal_gen1_monitor_update(
 		return status;
 	}
 
+	status =
+		vl53lb_xc1_check_algo_config(
+			VL53LB_XC1_FUNC_ID__MONITOR_UPDATE,
+			&(palgo->cfg));
+
+	if (status < VL53LB_XC1_NO_ERROR) {
+		VL53LB_HAP_LOGD("Algo Config check failed\n");
+		return status;
+	}
+
 	prng_xtalk = &(pdevice->results.rng_xtalk);
 	pstatus = &(palgo->xm_status);
 
@@ -439,12 +545,21 @@ int32_t vl53lb_xtalk_cal_gen1_monitor_fini(
 	uint32_t valid_sample_count = 0U;
 
 	if (palgo == NULL) {
-		status =
-			vl53lb_hap_error_handler(
-				(uint8_t)VL53LB_XTALK_CAL_GEN1_ID,
-				(uint8_t)VL53LB_XC1_FUNC_ID__MONITOR_FINI,
-				(uint8_t)VL53LB_HAP_NULL_PTR,
-				(uint8_t)1U);
+		status = vl53lb_hap_error_handler(
+			(uint8_t)VL53LB_XTALK_CAL_GEN1_ID,
+			(uint8_t)VL53LB_XC1_FUNC_ID__MONITOR_FINI,
+			(uint8_t)VL53LB_HAP_NULL_PTR,
+			(uint8_t)1U);
+		return status;
+	}
+
+	status =
+		vl53lb_xc1_check_algo_config(
+			VL53LB_XC1_FUNC_ID__MONITOR_FINI,
+			&(palgo->cfg));
+
+	if (status < VL53LB_XC1_NO_ERROR) {
+		VL53LB_HAP_LOGD("Algo Config check failed\n");
 		return status;
 	}
 
@@ -505,9 +620,28 @@ int32_t vl53lb_xtalk_cal_gen1_lut(
 		return status;
 	}
 
+	status =
+		vl53lb_xc1_check_algo_config(
+			VL53LB_XC1_FUNC_ID__LUT,
+			&(palgo->cfg));
+
+	if (status < VL53LB_XC1_NO_ERROR) {
+		VL53LB_HAP_LOGD("Algo Config check failed\n");
+		return status;
+	}
+
 	vl53lb_xc1_calc_rate_cal(palgo);
 
 	if (palgo->cfg.cfg__mode == VL53LB_XTALK_CAL_MODE__RATE_AND_SHAPE) {
+
+		if (palgo->xs_char.shape_bin_width_mm < 1U) {
+			status = vl53lb_hap_error_handler(
+				(uint8_t)VL53LB_XTALK_CAL_GEN1_ID,
+				(uint8_t)VL53LB_XC1_FUNC_ID__LUT,
+				(uint8_t)VL53LB_HAP_NULL_PTR,
+				(uint8_t)2U);
+			return status;
+		}
 
 		status =
 			vl53lb_xc1_shape_encode(

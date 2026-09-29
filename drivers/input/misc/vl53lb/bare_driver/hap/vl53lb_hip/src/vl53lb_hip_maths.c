@@ -56,6 +56,13 @@ uint32_t vl53lb_hip_maths_div_32d32_32(
 	uint32_t  dn_divisor  = 0U;
 	uint32_t  value      = 0U;
 
+	if (req_up_shift >= 32U) {
+		VL53LB_HAP_LOGD(
+			"Invalid requested up shift: %u, returning zero\n",
+			req_up_shift);
+		return 0U;
+	}
+
 	up_shift = vl53lb_maths_leading_zero_count(dividend);
 	if (up_shift > req_up_shift) {
 		up_shift = req_up_shift;
@@ -78,18 +85,45 @@ uint32_t vl53lb_hip_maths_div_32d32_32(
 	return value;
 }
 
+uint32_t vl53lb_hip_maths_effective_bins_per_pclk(
+	uint32_t histo_bin_width)
+{
+
+	uint32_t effective_bins_per_pclk = 8U >> (histo_bin_width & 0x03);
+
+	return effective_bins_per_pclk;
+}
+
+uint32_t vl53lb_hip_maths_vcsel_shot_avg_applied(
+	uint32_t tactive,
+	uint32_t histo_bin_width,
+	uint32_t tblank,
+	uint32_t tdither_max)
+{
+
+	uint32_t tactive_pclks = (tactive + 1U) << (histo_bin_width & 0x03);
+	uint32_t vcsel_shot_avg_applied = 0U;
+
+	vcsel_shot_avg_applied = (tactive_pclks + tblank) << 1U;
+
+	vcsel_shot_avg_applied += tdither_max;
+
+	return vcsel_shot_avg_applied;
+}
+
 uint32_t vl53lb_hip_maths_amb_events_per_bin_scaler(
 	uint32_t    vcsel_shot_avg_applied,
 	uint32_t    ranging_window_mult,
 	uint32_t    effective_bins_per_pclk)
 {
 
-	uint32_t  numerator = 1U << (20U + 1U + ranging_window_mult);
+	uint32_t  numerator = 0U;
 	uint32_t  denominator =
 		vcsel_shot_avg_applied * effective_bins_per_pclk;
 	uint32_t  scaler = 0U;
 
-	if (denominator > 0) {
+	if ((ranging_window_mult < 11U) && (denominator > 0U)) {
+		numerator = 1U << (20U + 1U + ranging_window_mult);
 		scaler = VL53LB_DIV_32D32_32(numerator, denominator);
 		VL53LB_HAP_LOGD("Calculated scaler: %u\n", scaler);
 	}
@@ -133,13 +167,21 @@ uint32_t vl53lb_hip_maths_amb_variance_per_bin(
 
 	uint32_t amb_scaler_sq = 0U;
 	uint32_t amb_variance_per_bin = 0U;
-	uint32_t dn_shift = 24U - frac_bits;
+	uint32_t dn_shift = 0U;
+
+	if (frac_bits > 20U) {
+		VL53LB_HAP_LOGD(
+			"Invalid frac_bits: %u\n", frac_bits);
+		return 0U;
+	}
 
 	amb_scaler_sq =
 		vl53lb_maths_mult_32x32_32(
 			amb_events_per_bin_scaler,
 			amb_events_per_bin_scaler,
 			16U);
+
+	dn_shift = 24U - frac_bits;
 
 	amb_variance_per_bin =
 		vl53lb_maths_mult_32x32_32(
@@ -157,14 +199,17 @@ uint32_t vl53lb_hip_maths_rate_mcps_24bit(
 {
 
 	uint32_t rate_mcps = 0U;
-	uint32_t up_shift = 5U + frac_bits;
+	uint32_t up_shift = 0U;
 
-	rate_mcps =
-		vl53lb_hip_maths_div_32d32_32(
-			events,
-			duration_us,
-			up_shift,
-			VL53LB_DEF__HIP_24B_RATE_MCPS__MAX);
+	if ((frac_bits < 21U) && (duration_us > 0U)) {
+		up_shift = 5U + frac_bits;
+		rate_mcps =
+			vl53lb_hip_maths_div_32d32_32(
+				events,
+				duration_us,
+				up_shift,
+				VL53LB_DEF__HIP_24B_RATE_MCPS__MAX);
+	}
 
 	return rate_mcps;
 }
@@ -176,9 +221,10 @@ uint32_t vl53lb_hip_maths_rate_mcps_30bit(
 {
 
 	uint64_t rate_mcps = 0U;
-	uint32_t up_shift = 5U + frac_bits;
+	uint32_t up_shift = 0U;
 
-	if (duration_us > 0U) {
+	if ((frac_bits < 21U) && (duration_us > 0U)) {
+		up_shift = 5U + frac_bits;
 		rate_mcps = (uint64_t)events << (uint64_t)up_shift;
 		rate_mcps =
 			VL53LB_DIVS_64D64_64(
@@ -228,8 +274,8 @@ uint32_t vl53lb_hip_maths_median_phase(
 	uint32_t                        median_bin)
 {
 
-	uint32_t numerator   = (uint32_t)VL53LB_ABS_VALUE(filta0);
-	uint32_t denominator = (uint32_t)VL53LB_ABS_VALUE(filta1) + numerator;
+	uint32_t numerator   = vl53lb_maths_abs_value(filta0);
+	uint32_t denominator = vl53lb_maths_abs_value(filta1) + numerator;
 	uint32_t phase       = 0U;
 
 	phase =
@@ -273,17 +319,7 @@ int32_t vl53lb_hip_maths_range_mm(
 			(uint32_t)bin_width_mm,
 			17);
 
-	if (range_neg > 0) {
-		range_mm = -(int32_t)range_mag;
-		VL53LB_HAP_LOGD(
-			"Calculated range_mm (pre-offset, pre-gain) = %d\n",
-			range_mm);
-	} else {
-		range_mm = (int32_t)range_mag;
-		VL53LB_HAP_LOGD(
-			"Calculated range_mm (pre-offset, pre-gain) = %d\n",
-			range_mm);
-	}
+	range_mm = (range_neg > 0) ? -(int32_t)range_mag : (int32_t)range_mag;
 
 	if (range_ctrl_offset_corr_en  == 1U) {
 		range_mm += (int32_t)offset_mm;
@@ -291,30 +327,16 @@ int32_t vl53lb_hip_maths_range_mm(
 			"Applied offset correction of %d mm\n", offset_mm);
 	}
 
-	if (range_mm < 0) {
-		range_mag = (uint32_t)(-range_mm);
-		range_neg = 1;
-	} else {
-		range_mag = (uint32_t)range_mm;
-		range_neg = 0;
-	}
+	range_mag = (range_mm < 0) ? (uint32_t)(-range_mm) : (uint32_t)range_mm;
+	range_neg = (range_mm < 0) ? 1U : 0U;
+
 	range_mag =
 		VL53LB_MUL_32X32_32(
 			range_mag,
 			(uint32_t)gain_corr_factor,
 			VL53LB_DEF__HIP_SCALE_FACTOR_FRAC_BITS);
 
-	if (range_neg > 0) {
-		range_mm = -(int32_t)range_mag;
-		VL53LB_HAP_LOGD(
-			"Applied gain correction factor of %u\n",
-			gain_corr_factor);
-	} else {
-		range_mm = (int32_t)range_mag;
-		VL53LB_HAP_LOGD(
-			"Applied gain correction factor of %u\n",
-			gain_corr_factor);
-	}
+	range_mm = (range_neg > 0) ? -(int32_t)range_mag : (int32_t)range_mag;
 
 	if (range_mm > (int32_t)VL53LB_DEF__HIP_RANGE_MM__MAX) {
 		range_mm = (int32_t)VL53LB_DEF__HIP_RANGE_MM__MAX;

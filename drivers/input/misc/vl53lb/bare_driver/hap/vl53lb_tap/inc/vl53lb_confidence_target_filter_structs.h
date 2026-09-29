@@ -39,13 +39,13 @@ struct vl53lb_anchor_rule {
 
 struct vl53lb_confidence_target_filter_config {
 
-	int32_t min;
+	uint32_t increment_min;
 
-	int32_t max;
+	uint32_t increment_max;
 
-	int32_t offset;
+	uint32_t increment_offset;
 
-	int32_t threshold;
+	int32_t base_snr_threshold;
 
 };
 

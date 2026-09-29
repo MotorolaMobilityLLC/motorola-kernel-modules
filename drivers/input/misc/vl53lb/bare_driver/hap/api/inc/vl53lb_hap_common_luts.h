@@ -10,8 +10,8 @@
 *
 *******************************************************************************/
 
-#ifndef __VL53LB_HAP_COMMON_LUTS_H__
-#define __VL53LB_HAP_COMMON_LUTS_H__
+#ifndef VL53LB_HAP_COMMON_LUTS_H_
+#define VL53LB_HAP_COMMON_LUTS_H_
 
 #include "vl53lb_hap_types.h"
 
@@ -88,7 +88,7 @@ extern "C" {
 #define VL53LB_HIST_TYPE__XTALK \
 	((uint8_t) 4U)
 
-#define VL53LB_TARGET_STATUS__INVALID_NO_UPDATE \
+#define VL53LB_TARGET_STATUS__INVALID_NO_TARGET_ABOVE_SNR_THRESHOLD \
 	((uint32_t) 0U)
 
 #define VL53LB_TARGET_STATUS__INVALID_PW_HIST_FAIL \

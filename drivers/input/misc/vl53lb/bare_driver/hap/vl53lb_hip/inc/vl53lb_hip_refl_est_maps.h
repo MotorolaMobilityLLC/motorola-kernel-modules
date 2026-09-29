@@ -10,8 +10,8 @@
 *
 *******************************************************************************/
 
-#ifndef __VL53LB_HIP_REFL_EST_MAPS_H__
-#define __VL53LB_HIP_REFL_EST_MAPS_H__
+#ifndef VL53LB_HIP_REFL_EST_MAPS_H_
+#define VL53LB_HIP_REFL_EST_MAPS_H_
 
 #include "vl53lb_hap_types.h"
 #include "vl53lb_hip_refl_est_structs.h"

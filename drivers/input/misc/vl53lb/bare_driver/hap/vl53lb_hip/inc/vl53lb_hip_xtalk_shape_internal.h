@@ -19,6 +19,11 @@ extern "C" {
 
 #include "vl53lb_hap_types.h"
 #include "vl53lb_hap_common_structs.h"
+#include "vl53lb_hip_xshape_maps.h"
+
+void vl53lb_hip_xtalk_shape_set_lut(
+	struct  vl53lb_hap_hist_pipe_cal_xtalk_shape  *plut,
+	struct  vl53lb_hip_xshape_algo                *palgo);
 
 void vl53lb_hip_xtalk_shape_clear(
 	const uint32_t                        median_bin,

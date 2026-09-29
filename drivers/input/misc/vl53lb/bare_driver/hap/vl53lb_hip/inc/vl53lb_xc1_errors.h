@@ -10,8 +10,8 @@
 *
 *******************************************************************************/
 
-#ifndef __VL53LB_XC1_ERRORS_H__
-#define __VL53LB_XC1_ERRORS_H__
+#ifndef VL53LB_XC1_ERRORS_H_
+#define VL53LB_XC1_ERRORS_H_
 
 #include "vl53lb_hap_common_errors.h"
 #include "vl53lb_hap_types.h"
@@ -63,18 +63,36 @@ extern "C" {
 	((uint8_t) 18U)
 #define VL53LB_XC1_FUNC_ID__CHECK_INPUT \
 	((uint8_t) 19U)
-#define VL53LB_XC1_FUNC_ID__CALC_MONITOR_STATS \
+#define VL53LB_XC1_FUNC_ID__CHECK_DEVICE_CFG \
 	((uint8_t) 20U)
-#define VL53LB_XC1_FUNC_ID__CALC_RANGE_MEANS \
+#define VL53LB_XC1_FUNC_ID__CHECK_DEVICE_INPUT \
 	((uint8_t) 21U)
-#define VL53LB_XC1_FUNC_ID__CALC_HIST_MEANS \
+#define VL53LB_XC1_FUNC_ID__CHECK_ALGO_CFG \
 	((uint8_t) 22U)
-#define VL53LB_XC1_FUNC_ID__CALC_RATE \
+#define VL53LB_XC1_FUNC_ID__CHECK_ALGO_INPUT \
 	((uint8_t) 23U)
+#define VL53LB_XC1_FUNC_ID__CALC_MONITOR_STATS \
+	((uint8_t) 24U)
+#define VL53LB_XC1_FUNC_ID__CALC_RANGE_MEANS \
+	((uint8_t) 25U)
+#define VL53LB_XC1_FUNC_ID__CALC_HIST_MEANS \
+	((uint8_t) 26U)
+#define VL53LB_XC1_FUNC_ID__CALC_RATE \
+	((uint8_t) 27U)
 #define VL53LB_XC1_ERROR_HIST_NO_OF_BINS_IS_ZERO \
 	((uint8_t) 128U)
 #define VL53LB_XC1_ERROR_SHAPE_NO_OF_BINS_IS_ZERO \
 	((uint8_t) 129U)
+#define VL53LB_XC1_CHECK_GROUP_DEVICE_RESULTS_OFF \
+	((uint8_t) 10U)
+#define VL53LB_XC1_CHECK_GROUP_DEVICE_CFG_OFF \
+	((uint8_t) 20U)
+#define VL53LB_XC1_CHECK_GROUP_ALGO_CFG_OFF \
+	((uint8_t) 30U)
+#define VL53LB_XC1_CHECK_GROUP_ALGO_INPUT_OFF \
+	((uint8_t) 40U)
+#define VL53LB_XC1_CHECK_GROUP_ALGO_TIMING_OFF \
+	((uint8_t) 50U)
 
 #ifdef __cplusplus
 }

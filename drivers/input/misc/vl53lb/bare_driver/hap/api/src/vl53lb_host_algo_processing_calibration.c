@@ -295,6 +295,26 @@ int32_t vl53lb_host_algo_processing_calibration_encode(
 		return status;
 	}
 
+	if (pdev->hap_init != 1U) {
+		status = vl53lb_hap_error_handler(
+				(uint8_t)VL53LB_HOST_ALGO_PROCESSING_ID,
+				(uint8_t)VL53LB_HAP_FUNC_ID__CALIBRATION_ENCODE,
+				(uint8_t)VL53LB_HAP_NOT_INITIALISED,
+				(uint8_t)0);
+		vl53lb_hap_error_decode(status);
+		return status;
+	}
+
+	if (pcal->cal_init != 1U) {
+		status = vl53lb_hap_error_handler(
+				(uint8_t)VL53LB_HOST_ALGO_PROCESSING_ID,
+				(uint8_t)VL53LB_HAP_FUNC_ID__CALIBRATION_ENCODE,
+				(uint8_t)VL53LB_HAP_NOT_INITIALISED,
+				(uint8_t)1);
+		vl53lb_hap_error_decode(status);
+		return status;
+	}
+
 	status = vl53lb_hist_pipe_gen2_fini(
 			&pdev->input, &pdev->hip_algo_dev, &pcal->cal_data);
 	if (status < VL53LB_HOST_ALGO_PROCESSING_NO_ERROR) {
@@ -350,6 +370,26 @@ int32_t vl53lb_host_algo_processing_characterization_encode(
 			(uint8_t)VL53LB_HAP_FUNC_ID__CHARACTERIZATION_ENCODE,
 			(uint8_t)VL53LB_HAP_NULL_PTR,
 			(uint8_t)2);
+		vl53lb_hap_error_decode(status);
+		return status;
+	}
+
+	if (pdev->hap_init != 1U) {
+		status = vl53lb_hap_error_handler(
+			(uint8_t)VL53LB_HOST_ALGO_PROCESSING_ID,
+			(uint8_t)VL53LB_HAP_FUNC_ID__CHARACTERIZATION_ENCODE,
+			(uint8_t)VL53LB_HAP_NOT_INITIALISED,
+			(uint8_t)0);
+		vl53lb_hap_error_decode(status);
+		return status;
+	}
+
+	if (pcal->cal_init != 1U) {
+		status = vl53lb_hap_error_handler(
+			(uint8_t)VL53LB_HOST_ALGO_PROCESSING_ID,
+			(uint8_t)VL53LB_HAP_FUNC_ID__CHARACTERIZATION_ENCODE,
+			(uint8_t)VL53LB_HAP_NOT_INITIALISED,
+			(uint8_t)1);
 		vl53lb_hap_error_decode(status);
 		return status;
 	}

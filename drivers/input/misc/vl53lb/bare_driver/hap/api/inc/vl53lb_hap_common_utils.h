@@ -10,8 +10,8 @@
 *
 *******************************************************************************/
 
-#ifndef __VL53LB_HAP_COMMON_UTILS_H__
-#define __VL53LB_HAP_COMMON_UTILS_H__
+#ifndef VL53LB_HAP_COMMON_UTILS_H_
+#define VL53LB_HAP_COMMON_UTILS_H_
 
 #include "vl53lb_hap_types.h"
 

@@ -10,8 +10,8 @@
 *
 *******************************************************************************/
 
-#ifndef __VL53LB_NVM_CALIBRATION_MAPPER_H__
-#define __VL53LB_NVM_CALIBRATION_MAPPER_H__
+#ifndef VL53LB_NVM_CALIBRATION_MAPPER_H_
+#define VL53LB_NVM_CALIBRATION_MAPPER_H_
 
 #ifdef __cplusplus
 extern "C"

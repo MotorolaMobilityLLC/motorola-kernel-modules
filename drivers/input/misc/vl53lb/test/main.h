@@ -70,7 +70,7 @@ typedef struct {
 	bool xtalk_ready;
 	struct vl53lb_xtalk_data xtalk_data;
 	char dev_name[32];
-	char input_name[32];
+	char event_path[128];
 	char sysfs_path[128];
 	char cal_filename[128];
 	char char_filename[128];
@@ -87,6 +87,7 @@ typedef struct {
 	uint32_t suspend_power;
 	struct vl53lb_detection_thd detection_thd;
 	uint8_t debug;
+	bool is_ranging;
 	struct vl53lb_debug_sample raw_data[128];
 } vl53lb_ctx_t;
 

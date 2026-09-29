@@ -19,6 +19,7 @@
 
 #include "vl53lb_hip_maths_defs.h"
 #include "vl53lb_hip_maths.h"
+#include "vl53lb_hip_xmon_defs.h"
 #include "vl53lb_hip_xmon_errors.h"
 #include "vl53lb_hip_xmon_version.h"
 #include "vl53lb_hip_xmon_config.h"
@@ -126,6 +127,16 @@ int32_t vl53lb_hip_xtalk_monitor_start_rng_init(
 		return status;
 	}
 
+	if ((pdevice->cfg.xtalk_rate.mcps_frac_bits < 12U) ||
+		(pdevice->cfg.xtalk_rate.mcps_frac_bits > 20U)) {
+		status = vl53lb_hap_error_handler(
+			VL53LB_HIP_ALGO_XTALK_MONITOR_ID,
+			VL53LB_HIP_XMON_FUNC_ID__START_RNG_INIT,
+			(uint8_t)VL53LB_HAP_INVALID_DEVICE_CAL_PARM,
+			(uint8_t)3);
+		return status;
+	}
+
 	vl53lb_hip_xmon_accum_clear(
 		&(palgo->accum));
 
@@ -144,6 +155,7 @@ int32_t vl53lb_hip_xtalk_monitor_main(
 {
 
 	int32_t  status    = VL53LB_HAP_NO_ERR;
+	int32_t  xmon_location = 0;
 
 	uint32_t  amb_var        = 0U;
 	uint32_t  xtalk_var      = 0U;
@@ -191,12 +203,22 @@ int32_t vl53lb_hip_xtalk_monitor_main(
 	pevents = &(pdevice->results.xmon_events);
 	prates  = &(pdevice->results.rng_xtalk);
 
+	if ((palgo->cfg.xmon_change_max_samples < VL53LB_DEF__HIP_XMON__CHANGE_MAX_SAMPLES__MIN) ||
+		(palgo->cfg.xmon_change_max_samples > VL53LB_DEF__HIP_XMON__CHANGE_MAX_SAMPLES__MAX)) {
+		status = vl53lb_hap_error_handler(
+			VL53LB_HIP_ALGO_XTALK_MONITOR_ID,
+			VL53LB_HIP_XMON_FUNC_ID__MAIN,
+			(uint8_t)VL53LB_HIP_XMON_ERROR_CHANGE_MAX_SAMPLES_INVALID,
+			(uint8_t)4);
+		return status;
+	}
+
 	if (pmeta->bin_duration_us < 1U) {
 		status = vl53lb_hap_error_handler(
 			VL53LB_HIP_ALGO_XTALK_MONITOR_ID,
 			VL53LB_HIP_XMON_FUNC_ID__MAIN,
 			(uint8_t)VL53LB_HAP_ERROR_BIN_DURATION_US_IS_ZERO,
-			(uint8_t)4);
+			(uint8_t)5);
 		return status;
 	}
 
@@ -205,7 +227,17 @@ int32_t vl53lb_hip_xtalk_monitor_main(
 			VL53LB_HIP_ALGO_XTALK_MONITOR_ID,
 			VL53LB_HIP_XMON_FUNC_ID__MAIN,
 			(uint8_t)VL53LB_HAP_ERROR_RTN_EFFECTIVE_SPADS_IS_ZERO,
-			(uint8_t)5);
+			(uint8_t)6);
+		return status;
+	}
+
+	if ((pdevice->cfg.xtalk_rate.mcps_frac_bits < 12U) ||
+		(pdevice->cfg.xtalk_rate.mcps_frac_bits > 20U)) {
+		status = vl53lb_hap_error_handler(
+			VL53LB_HIP_ALGO_XTALK_MONITOR_ID,
+			VL53LB_HIP_XMON_FUNC_ID__MAIN,
+			(uint8_t)VL53LB_HAP_INVALID_DEVICE_CAL_PARM,
+			(uint8_t)7);
 		return status;
 	}
 
@@ -221,11 +253,27 @@ int32_t vl53lb_hip_xtalk_monitor_main(
 		return status;
 	}
 
-	prates->xtalk_monitor_location = pedge->edge_location;
-	prates->xtalk_monitor_location += (int32_t)pcfg->xtalk_adaptive_edge_offset;
+	if ((pedge->edge_location < 0) ||
+		(pedge->edge_location >= (int32_t)VL53LB_DEF__HIP_HIST_MAX_BINS)) {
+		VL53LB_HAP_LOGD(
+			"Xtalk edge location (%d) is invalid\n",
+			pedge->edge_location);
+		return status;
+	}
 
+	xmon_location = pedge->edge_location;
+	xmon_location += (int32_t)pcfg->xtalk_adaptive_edge_offset;
+
+	if ((xmon_location < 0) ||
+		(xmon_location >= (int32_t)VL53LB_DEF__HIP_HIST_MAX_BINS)) {
+		prates->xtalk_monitor_location =
+			(int32_t)VL53LB_DEF__HIP_INVALID_BIN_LOCATION;
+		return status;
+	}
+
+	prates->xtalk_monitor_location = xmon_location;
 	pevents->xtalk_monitor_events =
-		phist->events.hist__bin_events[prates->xtalk_monitor_location];
+		phist->events.hist__bin_events[xmon_location];
 
 	amb_var =
 		vl53lb_hip_maths_amb_variance_per_bin(
@@ -316,12 +364,22 @@ int32_t vl53lb_hip_xtalk_monitor_flag(
 	pstats  = &(pdevice->results.xmon_stats);
 	pxtalk  = &(pdevice->results.rng_xtalk);
 
+	if ((pcfg->xmon_change_max_samples < VL53LB_DEF__HIP_XMON__CHANGE_MAX_SAMPLES__MIN) ||
+		(pcfg->xmon_change_max_samples > VL53LB_DEF__HIP_XMON__CHANGE_MAX_SAMPLES__MAX)) {
+		status = vl53lb_hap_error_handler(
+			VL53LB_HIP_ALGO_XTALK_MONITOR_ID,
+			VL53LB_HIP_XMON_FUNC_ID__FLAG,
+			(uint8_t)VL53LB_HIP_XMON_ERROR_CHANGE_MAX_SAMPLES_INVALID,
+			(uint8_t)3);
+		return status;
+	}
+
 	pxtalk->xtalk_monitor_change_flag = 0U;
 	paccum->xmon_accum_reset = 0U;
 
 	if (pxtalk->xtalk_monitor_status == 0) {
 		VL53LB_HAP_LOGD(
-			"Skipping Xtalk monitor sample in valid. Status: %d, Location: %d, Rate: %d\n",
+			"Skipping Xtalk monitor sample in valid. Status: %d, Location: %d, Rate: %u\n",
 			pxtalk->xtalk_monitor_status,
 			pxtalk->xtalk_monitor_location,
 			pxtalk->xtalk_monitor_mcps_per_spad_scaled);

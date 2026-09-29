@@ -622,10 +622,13 @@ int32_t vl53lb_host_algo_processing_adaptive_encode(
 		return status;
 	}
 
-	vl53lb_hist_pipe_gen2_adaptive_encode_buffer(
-		&pdev->input,
-		pbuff,
-		buff_size);
+	status = vl53lb_hist_pipe_gen2_adaptive_encode_buffer(&pdev->input,
+							      pbuff,
+							      buff_size);
+	if (status < VL53LB_HOST_ALGO_PROCESSING_NO_ERROR) {
+		VL53LB_HAP_LOGD("Adaptive encode failed: %d\n", status);
+		vl53lb_hap_error_decode(status);
+	}
 
 	return status;
 }
@@ -656,10 +659,13 @@ int32_t vl53lb_host_algo_processing_adaptive_decode(
 		return status;
 	}
 
-	vl53lb_hist_pipe_gen2_adaptive_decode_buffer(
-		pbuff,
-		buff_size,
-		&pdev->input);
+	status = vl53lb_hist_pipe_gen2_adaptive_decode_buffer(pbuff,
+							      buff_size,
+							      &pdev->input);
+	if (status < VL53LB_HOST_ALGO_PROCESSING_NO_ERROR) {
+		VL53LB_HAP_LOGD("Adaptive decode failed: %d\n", status);
+		vl53lb_hap_error_decode(status);
+	}
 
 	return status;
 }
@@ -690,10 +696,13 @@ int32_t vl53lb_host_algo_processing_calibration_adaptive(
 		return status;
 	}
 
-	vl53lb_hist_pipe_gen2_adaptive_init_buffer(
-		&pdev->input,
-		pbuff,
-		buff_size);
+	status = vl53lb_hist_pipe_gen2_adaptive_init_buffer(&pdev->input,
+							    pbuff,
+							    buff_size);
+	if (status < VL53LB_HOST_ALGO_PROCESSING_NO_ERROR) {
+		VL53LB_HAP_LOGD("Adaptive init failed: %d\n", status);
+		vl53lb_hap_error_decode(status);
+	}
 
 	return status;
 }

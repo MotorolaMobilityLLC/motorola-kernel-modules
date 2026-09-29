@@ -13,13 +13,14 @@
 #ifndef __VL53LB_HIP_REFL_EST_VERSION_H__
 #define __VL53LB_HIP_REFL_EST_VERSION_H__
 
+#include "vl53lb_hap_types.h"
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-#define VL53LB_HIP_REFL_EST_DEF__VERSION__MAJOR     ((uint32_t) 0)
+#define VL53LB_HIP_REFL_EST_DEF__VERSION__MAJOR     ((uint32_t) 1)
 #define VL53LB_HIP_REFL_EST_DEF__VERSION__MINOR     ((uint32_t) 0)
-#define VL53LB_HIP_REFL_EST_DEF__VERSION__BUILD     ((uint32_t) 3)
+#define VL53LB_HIP_REFL_EST_DEF__VERSION__BUILD     ((uint32_t) 0)
 #define VL53LB_HIP_REFL_EST_DEF__VERSION__REVISION  ((uint32_t) 0)
 
 #ifdef __cplusplus

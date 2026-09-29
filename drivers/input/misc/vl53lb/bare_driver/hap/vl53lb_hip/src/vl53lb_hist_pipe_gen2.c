@@ -506,7 +506,6 @@ int32_t vl53lb_hist_pipe_gen2_main(
 			&(pdevice->results.ref_hist),
 			palgo,
 			pwork);
-
 	if (status < VL53LB_HIP2_NO_ERROR) {
 		VL53LB_HAP_LOGD(
 			"ref::vl53lb_hist_pipe_gen2_base() failed\n");
@@ -532,6 +531,11 @@ int32_t vl53lb_hist_pipe_gen2_main(
 			&(pdevice->results.rtn_hist),
 			palgo,
 			pwork);
+	if (status < VL53LB_HIP2_NO_ERROR) {
+		VL53LB_HAP_LOGD(
+			"rtn::vl53lb_hist_pipe_gen2_base() failed\n");
+		return status;
+	}
 
 	if (pcal == NULL) {
 		VL53LB_HAP_LOGD(

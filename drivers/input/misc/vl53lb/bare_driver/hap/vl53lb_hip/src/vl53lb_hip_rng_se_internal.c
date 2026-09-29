@@ -30,11 +30,29 @@ int32_t vl53lb_hip_rng_se_calc_phase_sigma(
 
 	int32_t  status = VL53LB_HAP_NO_ERR;
 	int32_t  maths_status = VL53LB_HAP_NO_ERR;
+	uint32_t sig_events_clipped = 0U;
+	uint32_t amb_events_clipped = 0U;
 	uint32_t sum_events = 0U;
 
-	sum_events = sig_events + amb_events;
-	if (sum_events > VL53LB_DEF__RNG_SIGMA_EVENTS__MAX) {
-		sum_events = VL53LB_DEF__RNG_SIGMA_EVENTS__MAX;
+	if (sig_events == 0) {
+		vl53lb_maths_ffp_set_u32(0U, 0U, pop);
+		return status;
+	}
+
+	sig_events_clipped =
+		(sig_events > VL53LB_DEF__RNG_SE_INPUT_EVENTS__MAX) ?
+		VL53LB_DEF__RNG_SE_INPUT_EVENTS__MAX :
+		sig_events;
+	amb_events_clipped =
+		(amb_events > VL53LB_DEF__RNG_SE_INPUT_EVENTS__MAX) ?
+		VL53LB_DEF__RNG_SE_INPUT_EVENTS__MAX :
+		amb_events;
+
+	sum_events = sig_events_clipped + amb_events_clipped;
+	if (sum_events > VL53LB_DEF__RNG_SE_INTERNAL_EVENTS__MAX) {
+		sum_events = VL53LB_DEF__RNG_SE_INTERNAL_EVENTS__MAX;
+		VL53LB_HAP_LOGD(
+			"sum_events clipped to %u", sum_events);
 	}
 
 	vl53lb_maths_ffp_set_u32(
@@ -59,7 +77,7 @@ int32_t vl53lb_hip_rng_se_calc_phase_sigma(
 
 			&(pffp_tmp->tmp2));
 
-	if (maths_status) {
+	if (maths_status != VL53LB_HAP_NO_ERR) {
 		status =
 			vl53lb_hap_error_handler(
 				VL53LB_HIP_ALGO_RANGE_SIGMA_EST_ID,
@@ -73,13 +91,8 @@ int32_t vl53lb_hip_rng_se_calc_phase_sigma(
 		&(pffp_tmp->tmp2),
 		&(pffp_tmp->tmp3));
 
-	if (sig_events == 0) {
-		vl53lb_maths_ffp_set_u32(0U, 0U, pop);
-		return status;
-	}
-
 	vl53lb_maths_ffp_set_u32(
-		sig_events,
+		sig_events_clipped,
 		0U,
 		&(pffp_tmp->tmp0));
 
@@ -89,13 +102,14 @@ int32_t vl53lb_hip_rng_se_calc_phase_sigma(
 			&(pffp_tmp->tmp0),
 			pop);
 
-	if (maths_status) {
+	if (maths_status != VL53LB_HAP_NO_ERR) {
 		status =
 			vl53lb_hap_error_handler(
 				VL53LB_HIP_ALGO_RANGE_SIGMA_EST_ID,
 				(uint8_t)func_id,
 				(uint8_t)maths_status,
 				2U);
+		return status;
 	}
 
 	return status;
@@ -116,7 +130,7 @@ int32_t vl53lb_hip_rng_se_calc_quadrature_sum(
 			&(pint->ref_phase_sigma),
 			&(pffp_tmp->tmp0));
 
-	if (maths_status) {
+	if (maths_status != VL53LB_HAP_NO_ERR) {
 		status =
 			vl53lb_hap_error_handler(
 				VL53LB_HIP_ALGO_RANGE_SIGMA_EST_ID,
@@ -132,7 +146,7 @@ int32_t vl53lb_hip_rng_se_calc_quadrature_sum(
 			&(pint->rtn_phase_sigma),
 			&(pffp_tmp->tmp1));
 
-	if (maths_status) {
+	if (maths_status != VL53LB_HAP_NO_ERR) {
 		status =
 			vl53lb_hap_error_handler(
 				VL53LB_HIP_ALGO_RANGE_SIGMA_EST_ID,
@@ -148,7 +162,7 @@ int32_t vl53lb_hip_rng_se_calc_quadrature_sum(
 			&(pffp_tmp->tmp1),
 			&(pffp_tmp->tmp2));
 
-	if (maths_status) {
+	if (maths_status != VL53LB_HAP_NO_ERR) {
 		status =
 			vl53lb_hap_error_handler(
 				VL53LB_HIP_ALGO_RANGE_SIGMA_EST_ID,
@@ -187,7 +201,7 @@ int32_t vl53lb_hip_rng_se_calc_range_mm(
 			pphase,
 			&(pffp_tmp->tmp1));
 
-	if (maths_status) {
+	if (maths_status != VL53LB_HAP_NO_ERR) {
 		status =
 			vl53lb_hap_error_handler(
 				VL53LB_HIP_ALGO_RANGE_SIGMA_EST_ID,
@@ -201,6 +215,13 @@ int32_t vl53lb_hip_rng_se_calc_range_mm(
 		vl53lb_maths_ffp_get_u32(
 			&(pffp_tmp->tmp1),
 			VL53LB_DEF__RNG_SIGMA_MM__FRAC_BITS);
+
+	if (pop->range_sigma_mm > VL53LB_DEF__RNG_SIGMA_MM__MAX) {
+		pop->range_sigma_mm = VL53LB_DEF__RNG_SIGMA_MM__MAX;
+		VL53LB_HAP_LOGD(
+			"Clipped range_sigma_mm to max of %d mm\n",
+			(int32_t)VL53LB_DEF__RNG_SIGMA_MM__MAX);
+	}
 
 	return status;
 }

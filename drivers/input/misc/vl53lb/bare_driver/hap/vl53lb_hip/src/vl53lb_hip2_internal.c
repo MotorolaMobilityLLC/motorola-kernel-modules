@@ -422,5 +422,10 @@ void vl53lb_hip2_target_status(
 		(void)vl53lb_hip2_target_checker(
 			&(pcfg->data[i]),
 		    &(ptarget->range));
+		if (ptarget->range.target_status == VL53LB_TARGET_STATUS__VALID_PILE_UP) {
+			VL53LB_HAP_LOGD(
+				"Target status set to VALID_PILE_UP, skipping subsequent checkers\n");
+			break;
+		}
 	}
 }

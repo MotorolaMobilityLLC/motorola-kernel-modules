@@ -90,7 +90,7 @@ struct vl53lb_drvdata {
 	struct miscdevice misc;
 	struct input_dev *input;
 	int dev_num;
-	char devname[8];
+	char devname[32];
 	u64 sensor_uid;
 	u32 test_version;
 	u32 polling_time;

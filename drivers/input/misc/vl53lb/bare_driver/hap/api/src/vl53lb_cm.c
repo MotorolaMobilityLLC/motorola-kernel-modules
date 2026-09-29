@@ -15,136 +15,136 @@
 #include "vl53lb_hap_common_utils.h"
 
 static inline uint32_t _decode_mcu(
-	struct vl53lb_hap_mcu_debug *pstruct, uint8_t *pbuff);
+	struct vl53lb_hap_mcu_debug *pstruct, const uint8_t *pbuff);
 
 static inline uint32_t _decode_ana(
-	struct vl53lb_hap_ana_delays *pstruct, uint8_t *pbuff);
+	struct vl53lb_hap_ana_delays *pstruct, const uint8_t *pbuff);
 
 static inline uint32_t _decode_rdout(
-	struct vl53lb_hap_rdout *pstruct, uint8_t *pbuff);
+	struct vl53lb_hap_rdout *pstruct, const uint8_t *pbuff);
 
 static inline uint32_t _decode_phase_cfg(
-	struct vl53lb_hap_phase_cfg *pstruct, uint8_t *pbuff);
+	struct vl53lb_hap_phase_cfg *pstruct, const uint8_t *pbuff);
 
 static inline uint32_t _decode_vcsel_timing(
-	struct vl53lb_hap_vcsel_timing *pstruct, uint8_t *pbuff);
+	struct vl53lb_hap_vcsel_timing *pstruct, const uint8_t *pbuff);
 
 static inline uint32_t _decode_cp_collapse(
-	struct vl53lb_hap_cp_collapse *pstruct, uint8_t *pbuff);
+	struct vl53lb_hap_cp_collapse *pstruct, const uint8_t *pbuff);
 
 static inline uint32_t _decode_sequencing_enables(
-	struct vl53lb_hap_sequencing_enables *pstruct, uint8_t *pbuff);
+	struct vl53lb_hap_sequencing_enables *pstruct, const uint8_t *pbuff);
 
 static inline uint32_t _decode_hist_pipe_cfg(
-	struct vl53lb_hap_hist_pipe_cfg *pstruct, uint8_t *pbuff);
+	struct vl53lb_hap_hist_pipe_cfg *pstruct, const uint8_t *pbuff);
 
 static inline uint32_t _decode_hist_pipe_cal_xtalk_rate(
-	struct vl53lb_hap_hist_pipe_cal_xtalk_rate *pstruct, uint8_t *pbuff);
+	struct vl53lb_hap_hist_pipe_cal_xtalk_rate *pstruct, const uint8_t *pbuff);
 
 static inline uint32_t _decode_hist_pipe_cal_xtalk_shape(
-	struct vl53lb_hap_hist_pipe_cal_xtalk_shape *pstruct, uint8_t *pbuff);
+	struct vl53lb_hap_hist_pipe_cal_xtalk_shape *pstruct, const uint8_t *pbuff);
 
 static inline uint32_t _decode_sequencing_options(
-	struct vl53lb_hap_sequencing_options *pstruct, uint8_t *pbuff);
+	struct vl53lb_hap_sequencing_options *pstruct, const uint8_t *pbuff);
 
 static inline uint32_t _decode_vhv(
-	struct vl53lb_hap_vhv *pstruct, uint8_t *pbuff);
+	struct vl53lb_hap_vhv *pstruct, const uint8_t *pbuff);
 
 static inline uint32_t _decode_ref_threshold(
-	struct vl53lb_hap_ref_threshold *pstruct, uint8_t *pbuff);
+	struct vl53lb_hap_ref_threshold *pstruct, const uint8_t *pbuff);
 
 static inline uint32_t _decode_dss(
-	struct vl53lb_hap_dss *pstruct, uint8_t *pbuff);
+	struct vl53lb_hap_dss *pstruct, const uint8_t *pbuff);
 
 static inline uint32_t _decode_phasecal(
-	struct vl53lb_hap_phasecal *pstruct, uint8_t *pbuff);
+	struct vl53lb_hap_phasecal *pstruct, const uint8_t *pbuff);
 
 static inline uint32_t _decode_notification(
-	struct vl53lb_hap_notification *pstruct, uint8_t *pbuff);
+	struct vl53lb_hap_notification *pstruct, const uint8_t *pbuff);
 
 static inline uint32_t _decode_threshold(
-	struct vl53lb_hap_threshold *pstruct, uint8_t *pbuff);
+	struct vl53lb_hap_threshold *pstruct, const uint8_t *pbuff);
 
 static inline uint32_t _decode_timing(
-	struct vl53lb_hap_timing *pstruct, uint8_t *pbuff);
+	struct vl53lb_hap_timing *pstruct, const uint8_t *pbuff);
 
 static inline uint32_t _decode_ui(
-	struct vl53lb_hap_ui_mode *pstruct, uint8_t *pbuff);
+	struct vl53lb_hap_ui_mode *pstruct, const uint8_t *pbuff);
 
 static inline uint32_t _decode_pll_freq(
-	struct vl53lb_hap_req_pll_freq *pstruct, uint8_t *pbuff);
+	struct vl53lb_hap_req_pll_freq *pstruct, const uint8_t *pbuff);
 
 static inline uint32_t _decode_htol(
-	struct vl53lb_hap_htol *pstruct, uint8_t *pbuff);
+	struct vl53lb_hap_htol *pstruct, const uint8_t *pbuff);
 
 static inline uint32_t _encode_mcu(
-	struct vl53lb_hap_mcu_debug *pstruct, uint8_t *pbuff);
+	const struct vl53lb_hap_mcu_debug *pstruct, uint8_t *pbuff);
 
 static inline uint32_t _encode_ana(
-	struct vl53lb_hap_ana_delays *pstruct, uint8_t *pbuff);
+	const struct vl53lb_hap_ana_delays *pstruct, uint8_t *pbuff);
 
 static inline uint32_t _encode_rdout(
-	struct vl53lb_hap_rdout *pstruct, uint8_t *pbuff);
+	const struct vl53lb_hap_rdout *pstruct, uint8_t *pbuff);
 
 static inline uint32_t _encode_phase_cfg(
-	struct vl53lb_hap_phase_cfg *pstruct, uint8_t *pbuff);
+	const struct vl53lb_hap_phase_cfg *pstruct, uint8_t *pbuff);
 
 static inline uint32_t _encode_vcsel_timing(
-	struct vl53lb_hap_vcsel_timing *pstruct, uint8_t *pbuff);
+	const struct vl53lb_hap_vcsel_timing *pstruct, uint8_t *pbuff);
 
 static inline uint32_t _encode_cp_collapse(
-	struct vl53lb_hap_cp_collapse *pstruct, uint8_t *pbuff);
+	const struct vl53lb_hap_cp_collapse *pstruct, uint8_t *pbuff);
 
 static inline uint32_t _encode_sequencing_enables(
-	struct vl53lb_hap_sequencing_enables *pstruct, uint8_t *pbuff);
+	const struct vl53lb_hap_sequencing_enables *pstruct, uint8_t *pbuff);
 
 static inline uint32_t _encode_hist_pipe_cfg(
-	struct vl53lb_hap_hist_pipe_cfg *pstruct, uint8_t *pbuff);
+	const struct vl53lb_hap_hist_pipe_cfg *pstruct, uint8_t *pbuff);
 
 static inline uint32_t _encode_hist_pipe_cal_xtalk_rate(
-	struct vl53lb_hap_hist_pipe_cal_xtalk_rate *pstruct, uint8_t *pbuff);
+	const struct vl53lb_hap_hist_pipe_cal_xtalk_rate *pstruct, uint8_t *pbuff);
 
 static inline uint32_t _encode_hist_pipe_cal_xtalk_shape(
-	struct vl53lb_hap_hist_pipe_cal_xtalk_shape *pstruct, uint8_t *pbuff);
+	const struct vl53lb_hap_hist_pipe_cal_xtalk_shape *pstruct, uint8_t *pbuff);
 
 static inline uint32_t _encode_sequencing_options(
-	struct vl53lb_hap_sequencing_options *pstruct, uint8_t *pbuff);
+	const struct vl53lb_hap_sequencing_options *pstruct, uint8_t *pbuff);
 
 static inline uint32_t _encode_vhv(
-	struct vl53lb_hap_vhv *pstruct, uint8_t *pbuff);
+	const struct vl53lb_hap_vhv *pstruct, uint8_t *pbuff);
 
 static inline uint32_t _encode_ref_threshold(
-	struct vl53lb_hap_ref_threshold *pstruct, uint8_t *pbuff);
+	const struct vl53lb_hap_ref_threshold *pstruct, uint8_t *pbuff);
 
 static inline uint32_t _encode_dss(
-	struct vl53lb_hap_dss *pstruct, uint8_t *pbuff);
+	const struct vl53lb_hap_dss *pstruct, uint8_t *pbuff);
 
 static inline uint32_t _encode_phasecal(
-	struct vl53lb_hap_phasecal *pstruct, uint8_t *pbuff);
+	const struct vl53lb_hap_phasecal *pstruct, uint8_t *pbuff);
 
 static inline uint32_t _encode_notification(
-	struct vl53lb_hap_notification *pstruct, uint8_t *pbuff);
+	const struct vl53lb_hap_notification *pstruct, uint8_t *pbuff);
 
 static inline uint32_t _encode_threshold(
-	struct vl53lb_hap_threshold *pstruct, uint8_t *pbuff);
+	const struct vl53lb_hap_threshold *pstruct, uint8_t *pbuff);
 
 static inline uint32_t _encode_timing(
-	struct vl53lb_hap_timing *pstruct, uint8_t *pbuff);
+	const struct vl53lb_hap_timing *pstruct, uint8_t *pbuff);
 
 static inline uint32_t _encode_ui(
-	struct vl53lb_hap_ui_mode *pstruct, uint8_t *pbuff);
+	const struct vl53lb_hap_ui_mode *pstruct, uint8_t *pbuff);
 
 static inline uint32_t _encode_pll_freq(
-	struct vl53lb_hap_req_pll_freq *pstruct, uint8_t *pbuff);
+	const struct vl53lb_hap_req_pll_freq *pstruct, uint8_t *pbuff);
 
 static inline uint32_t _encode_htol(
-	struct vl53lb_hap_htol *pstruct, uint8_t *pbuff);
+	const struct vl53lb_hap_htol *pstruct, uint8_t *pbuff);
 
 uint32_t vl53lb_decode_config(
 	struct vl53lb_hap_device_cfg *pcfg, const struct vl53lb_cm_dev *palgo)
 {
 	uint32_t index = 0U;
-	uint8_t *pbuff = palgo->pbuffer;
+	const uint8_t *pbuff = palgo->pbuffer;
 
 	index += _decode_mcu(&pcfg->mcu, &pbuff[index]);
 
@@ -196,7 +196,7 @@ uint32_t vl53lb_decode_config(
 }
 
 uint32_t vl53lb_encode_config(
-	struct vl53lb_hap_device_cfg *pcfg, struct vl53lb_cm_dev *palgo)
+	const struct vl53lb_hap_device_cfg *pcfg, struct vl53lb_cm_dev *palgo)
 {
 	uint32_t index = 0U;
 	uint8_t *pbuff = palgo->pbuffer;
@@ -251,7 +251,7 @@ uint32_t vl53lb_encode_config(
 }
 
 uint32_t vl53lb_encode_xtalk(
-	struct vl53lb_hap_device_cfg *pcfg, struct vl53lb_cm_dev *palgo)
+	const struct vl53lb_hap_device_cfg *pcfg, struct vl53lb_cm_dev *palgo)
 {
 	uint32_t index = 0U;
 	uint8_t *pbuff = palgo->pbuffer;
@@ -268,7 +268,7 @@ uint32_t vl53lb_encode_xtalk(
 uint32_t vl53lb_decode_xtalk(
 	struct vl53lb_hap_device_cfg *pcfg, const struct vl53lb_cm_dev *palgo)
 {
-	uint8_t *pbuff = palgo->pbuffer;
+	const uint8_t *pbuff = palgo->pbuffer;
 	uint32_t index = 0U;
 
 	index += _decode_hist_pipe_cal_xtalk_rate(
@@ -281,10 +281,10 @@ uint32_t vl53lb_decode_xtalk(
 }
 
 static inline uint32_t _decode_mcu(
-	struct vl53lb_hap_mcu_debug *pstruct, uint8_t *pbuff)
+	struct vl53lb_hap_mcu_debug *pstruct, const uint8_t *pbuff)
 {
 	uint32_t buff_count = 0U;
-	uint8_t *p_buff = pbuff;
+	const uint8_t *p_buff = pbuff;
 
 	pstruct->debug_modes.bytes =
 		vl53lb_hap_decode_uint8(&p_buff[buff_count]);
@@ -322,10 +322,10 @@ static inline uint32_t _decode_mcu(
 }
 
 static inline uint32_t _decode_ana(
-	struct vl53lb_hap_ana_delays *pstruct, uint8_t *pbuff)
+	struct vl53lb_hap_ana_delays *pstruct, const uint8_t *pbuff)
 {
 	uint32_t buff_count = 0U;
-	uint8_t *p_buff = pbuff;
+	const uint8_t *p_buff = pbuff;
 
 	pstruct->delays_avdd1v1_por =
 		vl53lb_hap_decode_uint8(&p_buff[buff_count]);
@@ -363,10 +363,10 @@ static inline uint32_t _decode_ana(
 }
 
 static inline uint32_t _decode_rdout(
-	struct vl53lb_hap_rdout *pstruct, uint8_t *pbuff)
+	struct vl53lb_hap_rdout *pstruct, const uint8_t *pbuff)
 {
 	uint32_t buff_count = 0U;
-	uint8_t *p_buff = pbuff;
+	const uint8_t *p_buff = pbuff;
 
 	pstruct->enables.bytes =
 		vl53lb_hap_decode_uint8(&p_buff[buff_count]);
@@ -384,10 +384,10 @@ static inline uint32_t _decode_rdout(
 }
 
 static inline uint32_t _decode_phase_cfg(
-	struct vl53lb_hap_phase_cfg *pstruct, uint8_t *pbuff)
+	struct vl53lb_hap_phase_cfg *pstruct, const uint8_t *pbuff)
 {
 	uint32_t buff_count = 0U;
-	uint8_t *p_buff = pbuff;
+	const uint8_t *p_buff = pbuff;
 
 	pstruct->phase_rotation_increment_period =
 		vl53lb_hap_decode_uint8(&p_buff[buff_count]);
@@ -397,10 +397,10 @@ static inline uint32_t _decode_phase_cfg(
 }
 
 static inline uint32_t _decode_vcsel_timing(
-	struct vl53lb_hap_vcsel_timing *pstruct, uint8_t *pbuff)
+	struct vl53lb_hap_vcsel_timing *pstruct, const uint8_t *pbuff)
 {
 	uint32_t buff_count = 0U;
-	uint8_t *p_buff = pbuff;
+	const uint8_t *p_buff = pbuff;
 
 	pstruct->tactive =
 		vl53lb_hap_decode_uint8(&p_buff[buff_count]);
@@ -446,10 +446,10 @@ static inline uint32_t _decode_vcsel_timing(
 }
 
 static inline uint32_t _decode_cp_collapse(
-	struct vl53lb_hap_cp_collapse *pstruct, uint8_t *pbuff)
+	struct vl53lb_hap_cp_collapse *pstruct, const uint8_t *pbuff)
 {
 	uint32_t buff_count = 0U;
-	uint8_t *p_buff = pbuff;
+	const uint8_t *p_buff = pbuff;
 
 	pstruct->retry =
 		vl53lb_hap_decode_uint8(&p_buff[buff_count]);
@@ -467,10 +467,10 @@ static inline uint32_t _decode_cp_collapse(
 }
 
 static inline uint32_t _decode_sequencing_enables(
-	struct vl53lb_hap_sequencing_enables *pstruct, uint8_t *pbuff)
+	struct vl53lb_hap_sequencing_enables *pstruct, const uint8_t *pbuff)
 {
 	uint32_t buff_count = 0U;
-	uint8_t *p_buff = pbuff;
+	const uint8_t *p_buff = pbuff;
 
 	pstruct->enables.bytes =
 		vl53lb_hap_decode_uint8(&p_buff[buff_count]);
@@ -480,10 +480,10 @@ static inline uint32_t _decode_sequencing_enables(
 }
 
 static inline uint32_t _decode_hist_pipe_cfg(
-	struct vl53lb_hap_hist_pipe_cfg *pstruct, uint8_t *pbuff)
+	struct vl53lb_hap_hist_pipe_cfg *pstruct, const uint8_t *pbuff)
 {
 	uint32_t buff_count = 0U;
-	uint8_t *p_buff = pbuff;
+	const uint8_t *p_buff = pbuff;
 	uint32_t i = 0U;
 
 	pstruct->hist_mode.bytes =
@@ -640,10 +640,10 @@ static inline uint32_t _decode_hist_pipe_cfg(
 }
 
 static inline uint32_t _decode_hist_pipe_cal_xtalk_rate(
-	struct vl53lb_hap_hist_pipe_cal_xtalk_rate *pstruct, uint8_t *pbuff)
+	struct vl53lb_hap_hist_pipe_cal_xtalk_rate *pstruct, const uint8_t *pbuff)
 {
 	uint32_t buff_count = 0U;
-	uint8_t *p_buff = pbuff;
+	const uint8_t *p_buff = pbuff;
 
 	pstruct->mcps_per_spad_max =
 		vl53lb_hap_decode_uint32(&p_buff[buff_count]);
@@ -669,10 +669,10 @@ static inline uint32_t _decode_hist_pipe_cal_xtalk_rate(
 }
 
 static inline uint32_t _decode_hist_pipe_cal_xtalk_shape(
-	struct vl53lb_hap_hist_pipe_cal_xtalk_shape *pstruct, uint8_t *pbuff)
+	struct vl53lb_hap_hist_pipe_cal_xtalk_shape *pstruct, const uint8_t *pbuff)
 {
 	uint32_t buff_count = 0U;
-	uint8_t *p_buff = pbuff;
+	const uint8_t *p_buff = pbuff;
 	uint32_t i = 0U;
 
 	for (i = 0; i < VL53LB_DEF__SHAPE_LUT_SIZE; i++) {
@@ -705,10 +705,10 @@ static inline uint32_t _decode_hist_pipe_cal_xtalk_shape(
 }
 
 static inline uint32_t _decode_sequencing_options(
-	struct vl53lb_hap_sequencing_options *pstruct, uint8_t *pbuff)
+	struct vl53lb_hap_sequencing_options *pstruct, const uint8_t *pbuff)
 {
 	uint32_t buff_count = 0U;
-	uint8_t *p_buff = pbuff;
+	const uint8_t *p_buff = pbuff;
 
 	pstruct->options =
 		vl53lb_hap_decode_uint8(&p_buff[buff_count]);
@@ -718,10 +718,10 @@ static inline uint32_t _decode_sequencing_options(
 }
 
 static inline uint32_t _decode_vhv(
-	struct vl53lb_hap_vhv *pstruct, uint8_t *pbuff)
+	struct vl53lb_hap_vhv *pstruct, const uint8_t *pbuff)
 {
 	uint32_t buff_count = 0U;
-	uint8_t *p_buff = pbuff;
+	const uint8_t *p_buff = pbuff;
 
 	pstruct->temp_gradient =
 		vl53lb_hap_decode_uint8(&p_buff[buff_count]);
@@ -735,10 +735,10 @@ static inline uint32_t _decode_vhv(
 }
 
 static inline uint32_t _decode_ref_threshold(
-	struct vl53lb_hap_ref_threshold *pstruct, uint8_t *pbuff)
+	struct vl53lb_hap_ref_threshold *pstruct, const uint8_t *pbuff)
 {
 	uint32_t buff_count = 0U;
-	uint8_t *p_buff = pbuff;
+	const uint8_t *p_buff = pbuff;
 
 	pstruct->low_rate_thresh_mcps =
 		vl53lb_hap_decode_uint8(&p_buff[buff_count]);
@@ -752,10 +752,10 @@ static inline uint32_t _decode_ref_threshold(
 }
 
 static inline uint32_t _decode_dss(
-	struct vl53lb_hap_dss *pstruct, uint8_t *pbuff)
+	struct vl53lb_hap_dss *pstruct, const uint8_t *pbuff)
 {
 	uint32_t buff_count = 0U;
-	uint8_t *p_buff = pbuff;
+	const uint8_t *p_buff = pbuff;
 	uint32_t i = 0U;
 
 	pstruct->dss_mode =
@@ -810,10 +810,10 @@ static inline uint32_t _decode_dss(
 }
 
 static inline uint32_t _decode_phasecal(
-	struct vl53lb_hap_phasecal *pstruct, uint8_t *pbuff)
+	struct vl53lb_hap_phasecal *pstruct, const uint8_t *pbuff)
 {
 	uint32_t buff_count = 0U;
-	uint8_t *p_buff = pbuff;
+	const uint8_t *p_buff = pbuff;
 
 	pstruct->update_ctrl =
 		vl53lb_hap_decode_uint8(&p_buff[buff_count]);
@@ -827,10 +827,10 @@ static inline uint32_t _decode_phasecal(
 }
 
 static inline uint32_t _decode_notification(
-	struct vl53lb_hap_notification *pstruct, uint8_t *pbuff)
+	struct vl53lb_hap_notification *pstruct, const uint8_t *pbuff)
 {
 	uint32_t buff_count = 0U;
-	uint8_t *p_buff = pbuff;
+	const uint8_t *p_buff = pbuff;
 
 	pstruct->mode =
 		vl53lb_hap_decode_uint8(&p_buff[buff_count]);
@@ -840,10 +840,10 @@ static inline uint32_t _decode_notification(
 }
 
 static inline uint32_t _decode_threshold(
-	struct vl53lb_hap_threshold *pstruct, uint8_t *pbuff)
+	struct vl53lb_hap_threshold *pstruct, const uint8_t *pbuff)
 {
 	uint32_t buff_count = 0U;
-	uint8_t *p_buff = pbuff;
+	const uint8_t *p_buff = pbuff;
 
 	pstruct->mode.bytes =
 		vl53lb_hap_decode_uint8(&p_buff[buff_count]);
@@ -873,10 +873,10 @@ static inline uint32_t _decode_threshold(
 }
 
 static inline uint32_t _decode_timing(
-	struct vl53lb_hap_timing *pstruct, uint8_t *pbuff)
+	struct vl53lb_hap_timing *pstruct, const uint8_t *pbuff)
 {
 	uint32_t buff_count = 0U;
-	uint8_t *p_buff = pbuff;
+	const uint8_t *p_buff = pbuff;
 
 	pstruct->cal_select =
 		vl53lb_hap_decode_uint8(&p_buff[buff_count]);
@@ -898,10 +898,10 @@ static inline uint32_t _decode_timing(
 }
 
 static inline uint32_t _decode_ui(
-	struct vl53lb_hap_ui_mode *pstruct, uint8_t *pbuff)
+	struct vl53lb_hap_ui_mode *pstruct, const uint8_t *pbuff)
 {
 	uint32_t buff_count = 0U;
-	uint8_t *p_buff = pbuff;
+	const uint8_t *p_buff = pbuff;
 
 	pstruct->range_mode =
 		vl53lb_hap_decode_uint8(&p_buff[buff_count]);
@@ -923,10 +923,10 @@ static inline uint32_t _decode_ui(
 }
 
 static inline uint32_t _decode_pll_freq(
-	struct vl53lb_hap_req_pll_freq *pstruct, uint8_t *pbuff)
+	struct vl53lb_hap_req_pll_freq *pstruct, const uint8_t *pbuff)
 {
 	uint32_t buff_count = 0U;
-	uint8_t *p_buff = pbuff;
+	const uint8_t *p_buff = pbuff;
 
 	pstruct->req_pll_freq_mhz =
 		vl53lb_hap_decode_uint16(&p_buff[buff_count]);
@@ -936,10 +936,10 @@ static inline uint32_t _decode_pll_freq(
 }
 
 static inline uint32_t _decode_htol(
-	struct vl53lb_hap_htol *pstruct, uint8_t *pbuff)
+	struct vl53lb_hap_htol *pstruct, const uint8_t *pbuff)
 {
 	uint32_t buff_count = 0U;
-	uint8_t *p_buff = pbuff;
+	const uint8_t *p_buff = pbuff;
 
 	pstruct->htol_config.bytes =
 		vl53lb_hap_decode_uint8(&p_buff[buff_count]);
@@ -949,7 +949,7 @@ static inline uint32_t _decode_htol(
 }
 
 static inline uint32_t _encode_mcu(
-	struct vl53lb_hap_mcu_debug *pstruct, uint8_t *pbuff)
+	const struct vl53lb_hap_mcu_debug *pstruct, uint8_t *pbuff)
 {
 	uint32_t buff_count = 0U;
 	uint8_t *p_buff = pbuff;
@@ -990,7 +990,7 @@ static inline uint32_t _encode_mcu(
 }
 
 static inline uint32_t _encode_ana(
-	struct vl53lb_hap_ana_delays *pstruct, uint8_t *pbuff)
+	const struct vl53lb_hap_ana_delays *pstruct, uint8_t *pbuff)
 {
 	uint32_t buff_count = 0U;
 	uint8_t *p_buff = pbuff;
@@ -1031,7 +1031,7 @@ static inline uint32_t _encode_ana(
 }
 
 static inline uint32_t _encode_rdout(
-	struct vl53lb_hap_rdout *pstruct, uint8_t *pbuff)
+	const struct vl53lb_hap_rdout *pstruct, uint8_t *pbuff)
 {
 	uint32_t buff_count = 0U;
 	uint8_t *p_buff = pbuff;
@@ -1052,7 +1052,7 @@ static inline uint32_t _encode_rdout(
 }
 
 static inline uint32_t _encode_phase_cfg(
-	struct vl53lb_hap_phase_cfg *pstruct, uint8_t *pbuff)
+	const struct vl53lb_hap_phase_cfg *pstruct, uint8_t *pbuff)
 {
 	uint32_t buff_count = 0U;
 	uint8_t *p_buff = pbuff;
@@ -1065,7 +1065,7 @@ static inline uint32_t _encode_phase_cfg(
 }
 
 static inline uint32_t _encode_vcsel_timing(
-	struct vl53lb_hap_vcsel_timing *pstruct, uint8_t *pbuff)
+	const struct vl53lb_hap_vcsel_timing *pstruct, uint8_t *pbuff)
 {
 	uint32_t buff_count = 0U;
 	uint8_t *p_buff = pbuff;
@@ -1114,7 +1114,7 @@ static inline uint32_t _encode_vcsel_timing(
 }
 
 static inline uint32_t _encode_cp_collapse(
-	struct vl53lb_hap_cp_collapse *pstruct, uint8_t *pbuff)
+	const struct vl53lb_hap_cp_collapse *pstruct, uint8_t *pbuff)
 {
 	uint32_t buff_count = 0U;
 	uint8_t *p_buff = pbuff;
@@ -1135,7 +1135,7 @@ static inline uint32_t _encode_cp_collapse(
 }
 
 static inline uint32_t _encode_sequencing_enables(
-	struct vl53lb_hap_sequencing_enables *pstruct, uint8_t *pbuff)
+	const struct vl53lb_hap_sequencing_enables *pstruct, uint8_t *pbuff)
 {
 	uint32_t buff_count = 0U;
 	uint8_t *p_buff = pbuff;
@@ -1148,7 +1148,7 @@ static inline uint32_t _encode_sequencing_enables(
 }
 
 static inline uint32_t _encode_hist_pipe_cfg(
-	struct vl53lb_hap_hist_pipe_cfg *pstruct, uint8_t *pbuff)
+	const struct vl53lb_hap_hist_pipe_cfg *pstruct, uint8_t *pbuff)
 {
 	uint32_t buff_count = 0U;
 	uint8_t *p_buff = pbuff;
@@ -1308,7 +1308,7 @@ static inline uint32_t _encode_hist_pipe_cfg(
 }
 
 static inline uint32_t _encode_hist_pipe_cal_xtalk_rate(
-	struct vl53lb_hap_hist_pipe_cal_xtalk_rate *pstruct, uint8_t *pbuff)
+	const struct vl53lb_hap_hist_pipe_cal_xtalk_rate *pstruct, uint8_t *pbuff)
 {
 	uint32_t buff_count = 0U;
 	uint8_t *p_buff = pbuff;
@@ -1337,7 +1337,7 @@ static inline uint32_t _encode_hist_pipe_cal_xtalk_rate(
 }
 
 static inline uint32_t _encode_hist_pipe_cal_xtalk_shape(
-	struct vl53lb_hap_hist_pipe_cal_xtalk_shape *pstruct, uint8_t *pbuff)
+	const struct vl53lb_hap_hist_pipe_cal_xtalk_shape *pstruct, uint8_t *pbuff)
 {
 	uint32_t buff_count = 0U;
 	uint8_t *p_buff = pbuff;
@@ -1373,7 +1373,7 @@ static inline uint32_t _encode_hist_pipe_cal_xtalk_shape(
 }
 
 static inline uint32_t _encode_sequencing_options(
-	struct vl53lb_hap_sequencing_options *pstruct, uint8_t *pbuff)
+	const struct vl53lb_hap_sequencing_options *pstruct, uint8_t *pbuff)
 {
 	uint32_t buff_count = 0U;
 	uint8_t *p_buff = pbuff;
@@ -1386,7 +1386,7 @@ static inline uint32_t _encode_sequencing_options(
 }
 
 static inline uint32_t _encode_vhv(
-	struct vl53lb_hap_vhv *pstruct, uint8_t *pbuff)
+	const struct vl53lb_hap_vhv *pstruct, uint8_t *pbuff)
 {
 	uint32_t buff_count = 0U;
 	uint8_t *p_buff = pbuff;
@@ -1403,7 +1403,7 @@ static inline uint32_t _encode_vhv(
 }
 
 static inline uint32_t _encode_ref_threshold(
-	struct vl53lb_hap_ref_threshold *pstruct, uint8_t *pbuff)
+	const struct vl53lb_hap_ref_threshold *pstruct, uint8_t *pbuff)
 {
 	uint32_t buff_count = 0U;
 	uint8_t *p_buff = pbuff;
@@ -1420,7 +1420,7 @@ static inline uint32_t _encode_ref_threshold(
 }
 
 static inline uint32_t _encode_dss(
-	struct vl53lb_hap_dss *pstruct, uint8_t *pbuff)
+	const struct vl53lb_hap_dss *pstruct, uint8_t *pbuff)
 {
 	uint32_t buff_count = 0U;
 	uint8_t *p_buff = pbuff;
@@ -1478,7 +1478,7 @@ static inline uint32_t _encode_dss(
 }
 
 static inline uint32_t _encode_phasecal(
-	struct vl53lb_hap_phasecal *pstruct, uint8_t *pbuff)
+	const struct vl53lb_hap_phasecal *pstruct, uint8_t *pbuff)
 {
 	uint32_t buff_count = 0U;
 	uint8_t *p_buff = pbuff;
@@ -1495,7 +1495,7 @@ static inline uint32_t _encode_phasecal(
 }
 
 static inline uint32_t _encode_notification(
-	struct vl53lb_hap_notification *pstruct, uint8_t *pbuff)
+	const struct vl53lb_hap_notification *pstruct, uint8_t *pbuff)
 {
 	uint32_t buff_count = 0U;
 	uint8_t *p_buff = pbuff;
@@ -1508,7 +1508,7 @@ static inline uint32_t _encode_notification(
 }
 
 static inline uint32_t _encode_threshold(
-	struct vl53lb_hap_threshold *pstruct, uint8_t *pbuff)
+	const struct vl53lb_hap_threshold *pstruct, uint8_t *pbuff)
 {
 	uint32_t buff_count = 0U;
 	uint8_t *p_buff = pbuff;
@@ -1541,7 +1541,7 @@ static inline uint32_t _encode_threshold(
 }
 
 static inline uint32_t _encode_timing(
-	struct vl53lb_hap_timing *pstruct, uint8_t *pbuff)
+	const struct vl53lb_hap_timing *pstruct, uint8_t *pbuff)
 {
 	uint32_t buff_count = 0U;
 	uint8_t *p_buff = pbuff;
@@ -1566,7 +1566,7 @@ static inline uint32_t _encode_timing(
 }
 
 static inline uint32_t _encode_ui(
-	struct vl53lb_hap_ui_mode *pstruct, uint8_t *pbuff)
+	const struct vl53lb_hap_ui_mode *pstruct, uint8_t *pbuff)
 {
 	uint32_t buff_count = 0U;
 	uint8_t *p_buff = pbuff;
@@ -1591,7 +1591,7 @@ static inline uint32_t _encode_ui(
 }
 
 static inline uint32_t _encode_pll_freq(
-	struct vl53lb_hap_req_pll_freq *pstruct, uint8_t *pbuff)
+	const struct vl53lb_hap_req_pll_freq *pstruct, uint8_t *pbuff)
 {
 	uint32_t buff_count = 0U;
 	uint8_t *p_buff = pbuff;
@@ -1604,7 +1604,7 @@ static inline uint32_t _encode_pll_freq(
 }
 
 static inline uint32_t _encode_htol(
-	struct vl53lb_hap_htol *pstruct, uint8_t *pbuff)
+	const struct vl53lb_hap_htol *pstruct, uint8_t *pbuff)
 {
 	uint32_t buff_count = 0U;
 	uint8_t *p_buff = pbuff;

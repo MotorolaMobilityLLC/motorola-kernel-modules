@@ -93,10 +93,15 @@ int32_t vl53lb_timing_dither_max(
 		pdevice_cfg,
 		&(palgo->timing));
 
-	vl53lb_td_calc_wrap_distance(
-		&(palgo->cfg),
-		&(palgo->timing),
-		&(palgo->distance));
+	status =
+		vl53lb_td_calc_wrap_distance(
+			&(palgo->cfg),
+			&(palgo->timing),
+			&(palgo->distance));
+	if (status < VL53LB_TD_NO_ERROR) {
+		VL53LB_HAP_LOGD("vl53lb_td_calc_wrap_distance failed\n");
+		return status;
+	}
 
 	vl53lb_td_calc_cal_rate_scaler(
 		&(pdevice_cal->cal_offset),
@@ -140,7 +145,7 @@ int32_t vl53lb_timing_dither_max(
 	}
 
 	status =
-		vl53lb_td_calc_tidther_max(
+		vl53lb_td_calc_tdither_max(
 			pdevice_cfg,
 			&(palgo->cfg),
 			&(palgo->timing),
@@ -150,7 +155,7 @@ int32_t vl53lb_timing_dither_max(
 			&(palgo->op));
 
 	if (status < VL53LB_TD_NO_ERROR) {
-		VL53LB_HAP_LOGD("vl53lb_td_calc_tidther_max failed\n");
+		VL53LB_HAP_LOGD("vl53lb_td_calc_tdither_max failed\n");
 		return status;
 	}
 

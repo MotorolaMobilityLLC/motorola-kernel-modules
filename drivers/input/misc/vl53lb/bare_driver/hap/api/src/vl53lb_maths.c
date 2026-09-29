@@ -17,6 +17,8 @@
 #include "vl53lb_maths_version.h"
 #include "vl53lb_hap_platform_log.h"
 
+#define  VL53LB_MATHS_ABS_INT32_MIN  0x80000000U
+
 int32_t vl53lb_maths_get_version(
 		struct vl53lb_version *pversion)
 {
@@ -48,6 +50,19 @@ uint32_t vl53lb_maths_leading_zero_count(uint32_t u32_value)
 	lzc = (uint32_t)VL53LB_LEADING_ZERO_COUNT(u32_value);
 
 	return lzc;
+}
+
+uint32_t vl53lb_maths_abs_value(int32_t s32_value)
+{
+
+	if (s32_value == VL53LB_INT32_MIN) {
+		VL53LB_HAP_LOGD(
+			"s32_value is VL53LB_INT32_MIN, returning 0x%08x\n",
+			VL53LB_MATHS_ABS_INT32_MIN);
+		return VL53LB_MATHS_ABS_INT32_MIN;
+	}
+
+	return (uint32_t)VL53LB_ABS_VALUE(s32_value);
 }
 
 uint32_t vl53lb_maths_mult_32x32_32(
@@ -302,7 +317,7 @@ int32_t vl53lb_maths_ffp_mult_u32(
 		down_shift = frac_bits64 - 31U;
 	}
 
-	if (down_shift == 32U && frac_bits64 < 32U) {
+	if (frac_bits64 < down_shift) {
 
 		pop->u32_value = VL53LB_UINT32_MAX;
 		pop->frac_bits = 0U;

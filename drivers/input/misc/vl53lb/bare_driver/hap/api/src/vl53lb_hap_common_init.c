@@ -16,6 +16,12 @@
 #include "vl53lb_hap_common_init.h"
 #include "vl53lb_hap_platform_log.h"
 
+#define VL53LB_PLL_FREQ_Q          6U
+#define VL53LB_PLL_FREQ_ROUNDING   (1U << (VL53LB_PLL_FREQ_Q - 1U))
+#define VL53LB_PLL_FREQ_DIV_MHZ    (1U << VL53LB_PLL_FREQ_Q)
+#define VL53LB_MODE_BUCKET_MHZ     250U
+#define VL53LB_MODE_SIZE            5U
+
 int32_t vl53lb_hap_common_get_version(
 		struct vl53lb_version   *pversion)
 {
@@ -350,13 +356,12 @@ uint32_t vl53lb_device_cfg_get_distance_mode(
 	struct  vl53lb_hap_device_cfg  *pcfg)
 {
 
-	uint32_t distance_mode = 0U;
+	uint32_t bin_width    = (uint32_t)pcfg->vcsel_timing.histo_bin_width;
+	uint32_t pll_freq_q6  = (uint32_t)pcfg->pll_freq.req_pll_freq_mhz;
+	uint32_t pll_freq_mhz = 0U;
+	uint32_t idx          = 3U;
 
-	uint32_t bin_width = (uint32_t)pcfg->vcsel_timing.histo_bin_width;
-	uint32_t freq      = (uint32_t)pcfg->pll_freq.req_pll_freq_mhz;
-	uint32_t idx       = 0U;
-
-	static const uint32_t mode_list[5] = {
+	static const uint32_t mode_list[VL53LB_MODE_SIZE] = {
 		VL53LB_DISTANCE_MODE__EXTENDED,
 
 		VL53LB_DISTANCE_MODE__LONG,
@@ -369,13 +374,19 @@ uint32_t vl53lb_device_cfg_get_distance_mode(
 
 	};
 
-	freq >>= bin_width;
-	freq = ((freq + 32U) / 64U);
-	idx = (freq / 250U);
+	pll_freq_q6 >>= bin_width;
+	pll_freq_mhz = ((pll_freq_q6 + VL53LB_PLL_FREQ_ROUNDING) /
+		VL53LB_PLL_FREQ_DIV_MHZ);
+	idx = (pll_freq_mhz / VL53LB_MODE_BUCKET_MHZ);
 
-	distance_mode = mode_list[idx];
+	if (idx >= VL53LB_MODE_SIZE) {
 
-	return distance_mode;
+		VL53LB_HAP_LOGD(
+			"Index out of range, clamping to invalid distance-mode");
+		return VL53LB_DISTANCE_MODE__INVALID;
+	}
+
+	return mode_list[idx];
 }
 
 int32_t vl53lb_device_cfg_init(

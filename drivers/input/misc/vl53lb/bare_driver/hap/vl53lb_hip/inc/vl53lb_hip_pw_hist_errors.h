@@ -10,8 +10,8 @@
 *
 *******************************************************************************/
 
-#ifndef __VL53LB_HIP_PW_HIST_ERRORS_H__
-#define __VL53LB_HIP_PW_HIST_ERRORS_H__
+#ifndef VL53LB_HIP_PW_HIST_ERRORS_H_
+#define VL53LB_HIP_PW_HIST_ERRORS_H_
 
 #include "vl53lb_hap_common_errors.h"
 #include "vl53lb_hap_types.h"
@@ -45,6 +45,9 @@ extern "C" {
 
 #define VL53LB_HIP_PW_HIST_ERROR_END_WINDOW_NOT_GT_SEARCH \
 	((uint8_t) 131U)
+
+#define VL53LB_HIP_PW_HIST_ERROR_FILTER_HALF_WIDTH_INVALID \
+	((uint8_t) 132U)
 
 #ifdef __cplusplus
 }

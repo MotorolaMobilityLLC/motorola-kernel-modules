@@ -22,11 +22,6 @@ extern "C" {
 #include "vl53lb_hap_common_maps.h"
 #include "vl53lb_hip_xtalk_hist_structs.h"
 
-void vl53lb_hip_xtalk_hist_adaptive_rate(
-	struct  vl53lb_hap_hist_pipe_cfg             *pcfg,
-	struct  vl53lb_hap_hist_pipe_cal_xtalk_rate  *pcal,
-	struct  vl53lb_hap_rng_xtalk_data            *prate);
-
 void vl53lb_hip_xtalk_hist_applied_rate(
 	struct  vl53lb_hap_hist_meta_data            *pmeta,
 	struct  vl53lb_hap_hist_channel_data         *pchannel,

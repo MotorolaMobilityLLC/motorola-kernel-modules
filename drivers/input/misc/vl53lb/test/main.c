@@ -17,6 +17,7 @@
 #include <unistd.h>
 #include <sys/stat.h>
 #include <sys/types.h>
+#include <dirent.h>
 
 #include "main.h"
 
@@ -26,7 +27,7 @@
 
 typedef struct {
 	int dev_num;
-	int input_num;
+	bool enable_event;
 	int test_case;
 	bool use_gpio2;
 #ifdef MOT_DRV_TOF
@@ -41,8 +42,8 @@ static vl53lb_ctx_t g_ctx = {
 	.fd_debug = -1,
 	.use_gpio2 = 0,
 	.xtalk_ready = false,
-	.dev_name = "/dev/vl53lb",
-	.input_name = "/dev/input/event",
+	.dev_name = "vl53lb",
+	.event_path = "",
 	.sysfs_path = "",
 	.debug_folder = "",
 };
@@ -53,12 +54,15 @@ static vl53lb_ctx_t g_ctx = {
 
 static int vl53lb_open_device(vl53lb_ctx_t *ctx)
 {
-	ctx->fd_dev = open(ctx->dev_name, O_RDWR);
+	char dev_path[256];
+
+	snprintf(dev_path, sizeof(dev_path), "/dev/%s", ctx->dev_name);
+	ctx->fd_dev = open(dev_path, O_RDWR);
 	if (ctx->fd_dev < 0) {
-		DBG_ERR("failed to open %s\n", ctx->dev_name);
+		DBG_ERR("failed to open %s\n", dev_path);
 		return -1;
 	}
-	DBG_LOG("open %s\n", ctx->dev_name);
+	DBG_LOG("open %s\n", dev_path);
 	return 0;
 }
 
@@ -82,13 +86,13 @@ static int vl53lb_open_input(vl53lb_ctx_t *ctx)
 {
 	char name[256];
 
-	ctx->fd_input = open(ctx->input_name, O_RDONLY);
+	ctx->fd_input = open(ctx->event_path, O_RDONLY);
 	if (ctx->fd_input < 0) {
-		DBG_ERR("failed to open %s\n", ctx->input_name);
+		DBG_ERR("failed to open %s\n", ctx->event_path);
 		return -1;
 	}
 
-	DBG_LOG("open %s\n", ctx->input_name);
+	DBG_LOG("open %s\n", ctx->event_path);
 	if (ioctl(ctx->fd_input, EVIOCGNAME(sizeof(name)), name) == 0) {
 		DBG_LOG("input device name: %s\n", name);
 	}
@@ -101,6 +105,80 @@ static void vl53lb_close_debug(vl53lb_ctx_t *ctx)
 		close(ctx->fd_debug);
 		ctx->fd_debug = -1;
 	}
+}
+
+static int vl53lb_find_input_event_path(vl53lb_ctx_t *ctx)
+{
+	DIR *dir = NULL;
+	DIR *subdir = NULL;
+	struct dirent *entry;
+	struct dirent *subentry;
+	char dev_name_path[256];
+	char dev_name[256];
+	FILE *fp = NULL;
+	int ret = -1;
+
+	dir = opendir("/sys/class/input");
+	if (!dir) {
+		DBG_ERR("failed to open /sys/class/input\n");
+		return -1;
+	}
+
+	while ((entry = readdir(dir)) != NULL) {
+		if (strncmp(entry->d_name, "input", 5) != 0)
+			continue;
+
+		snprintf(dev_name_path, sizeof(dev_name_path), "/sys/class/input/%s/device/name",
+			 entry->d_name);
+		fp = fopen(dev_name_path, "r");
+		if (!fp)
+			continue;
+
+		if (fgets(dev_name, sizeof(dev_name), fp) != NULL) {
+			dev_name[strcspn(dev_name, "\n")] = '\0';
+
+			if (strcmp(dev_name, ctx->dev_name) == 0) {
+				fclose(fp);
+				fp = NULL;
+
+				snprintf(ctx->sysfs_path, sizeof(ctx->sysfs_path),
+					 "/sys/class/input/%s", entry->d_name);
+
+				subdir = opendir(ctx->sysfs_path);
+				if (!subdir) {
+					DBG_ERR("failed to open %s\n", ctx->sysfs_path);
+					ret = -1;
+					goto out;
+				}
+
+				while ((subentry = readdir(subdir)) != NULL) {
+					if (strncmp(subentry->d_name, "event", 5) == 0) {
+						snprintf(ctx->event_path, sizeof(ctx->event_path),
+							 "/dev/input/%s", subentry->d_name);
+						ret = 0;
+						goto out;
+					}
+				}
+				DBG_ERR("matched device \"%s\" but no event node found\n",
+					ctx->dev_name);
+				ret = -1;
+				goto out;
+			}
+		}
+
+		fclose(fp);
+		fp = NULL;
+	}
+
+out:
+	if (fp)
+		fclose(fp);
+	if (subdir)
+		closedir(subdir);
+	if (dir)
+		closedir(dir);
+
+	return ret;
 }
 
 static int vl53lb_open_debug(vl53lb_ctx_t *ctx)
@@ -135,10 +213,8 @@ static void print_usage(const char *prog)
 #ifdef MOT_DRV_TOF
 	DBG_LOG("  -a <dist>               Set the aim distance of the current environment(for onsite testing)\n");
 #endif
-	DBG_LOG("  -d <num>                Select VL53LB device instance (e.g. 0 => "
-		"/dev/vl53lb0)\n");
-	DBG_LOG("  -e <num>                Select input event device (e.g. 0 => "
-		"/dev/input/event0)\n");
+	DBG_LOG("  -d <num>                Select VL53LB device nabme (e.g. 0 => vl53lb0)\n");
+	DBG_LOG("  -e                      Enable input event handling\n");
 	DBG_LOG("  -g <0|1>                Enable use of GPIO2 to start/stop ranging (1 = "
 		"enable)\n");
 	DBG_LOG("\n");
@@ -211,7 +287,6 @@ static void print_usage(const char *prog)
 	DBG_LOG("Dump data:\n");
 	DBG_LOG("  -O                      Set debug=1 and start ranging first and then dump "
 		"data\n");
-	DBG_LOG("  -S <sysfs path>         Specify sysfs path to set debug mode\n");
 	DBG_LOG("  -s <num>                Specify debug mode\n");
 	DBG_LOG("                            num         : debug mode, integer in range [0, 1]\n");
 	DBG_LOG("                              0         : disable debug\n");
@@ -233,7 +308,7 @@ static void print_usage(const char *prog)
 	DBG_LOG("  sudo build/test -R1,0,0,0,10,800,0,0,0,0 Set threshold\n");
 	DBG_LOG("  sudo build/test -O                       Dump data while another application is "
 		"ranging\n");
-	DBG_LOG("  sudo build/test -S\"/sys/...\" -s1 -X      Dump data for calibration\n");
+	DBG_LOG("  sudo build/test -s1 -X                   Dump data for calibration\n");
 	DBG_LOG("\n");
 }
 
@@ -307,7 +382,7 @@ static int parse_options(int argc, char **argv, cmd_options_t *opt, vl53lb_ctx_t
 	int option;
 
 	opt->dev_num = -1;
-	opt->input_num = -1;
+	opt->enable_event = false;
 	opt->test_case = 51;
 	opt->use_gpio2 = false;
 #ifdef MOT_DRV_TOF
@@ -325,9 +400,9 @@ static int parse_options(int argc, char **argv, cmd_options_t *opt, vl53lb_ctx_t
 	strcpy(ctx->adaptive_xtalk_filename, "vl53lb_adaptive_xtalk.json");
 
 #ifdef MOT_DRV_TOF
-	while ((option = getopt(argc, argv, "a:C:c::D::d:e:g:l:L:M:P:R::OS:s:T::t:X::h")) != -1) {
+	while ((option = getopt(argc, argv, "a:C:c::D::d:eg:l:L:M:P:R::Os:T::t:X::h")) != -1) {
 #else
-	while ((option = getopt(argc, argv, "C:c::D::d:e:g:l:L:M:P:R::OS:s:T::t:X::h")) != -1) {
+	while ((option = getopt(argc, argv, "C:c::D::d:eg:l:L:M:P:R::Os:T::t:X::h")) != -1) {
 #endif //MOT_DRV_TOF
 		switch (option) {
 #ifdef MOT_DRV_TOF
@@ -345,7 +420,7 @@ static int parse_options(int argc, char **argv, cmd_options_t *opt, vl53lb_ctx_t
 			int id = atoi(optarg);
 			if (id > 0) {
 				opt->dev_num = id;
-				snprintf(ctx->dev_name, sizeof(ctx->dev_name), "/dev/vl53lb%d", id);
+				snprintf(ctx->dev_name, sizeof(ctx->dev_name), "vl53lb%d", id);
 			}
 			DBG_LOG("device name: %s\n", ctx->dev_name);
 			break;
@@ -357,13 +432,7 @@ static int parse_options(int argc, char **argv, cmd_options_t *opt, vl53lb_ctx_t
 			break;
 		}
 		case 'e': {
-			int id = atoi(optarg);
-			if (id > 0) {
-				opt->input_num = id;
-				snprintf(ctx->input_name, sizeof(ctx->input_name),
-					 "/dev/input/event%d", id);
-			}
-			DBG_LOG("input event: %s\n", ctx->input_name);
+			opt->enable_event = true;
 			break;
 		}
 		case 't': {
@@ -447,16 +516,6 @@ static int parse_options(int argc, char **argv, cmd_options_t *opt, vl53lb_ctx_t
 			}
 			break;
 		}
-		case 'S': {
-			if (optarg) {
-				strcpy(ctx->sysfs_path, optarg);
-				DBG_LOG("input sysfs path: %s\n", ctx->sysfs_path);
-			} else {
-				print_usage(argv[0]);
-				return -1;
-			}
-			break;
-		}
 		case 's': {
 			if (optarg) {
 				ctx->debug = atoi(optarg);
@@ -532,8 +591,11 @@ static void signal_handler(int signum)
 {
 	if (signum == SIGINT) {
 		if (g_ctx.fd_dev >= 0) {
-			uint32_t ranging = 0;
-			ioctl(g_ctx.fd_dev, IOCTL_RANGING, &ranging);
+			if (g_ctx.is_ranging) {
+				uint32_t ranging = 0;
+				ioctl(g_ctx.fd_dev, IOCTL_RANGING, &ranging);
+				g_ctx.is_ranging = false;
+			}
 			vl53lb_reset_config(&g_ctx);
 			close(g_ctx.fd_dev);
 			g_ctx.fd_dev = -1;
@@ -566,7 +628,11 @@ int main(int argc, char **argv)
 	if (rc)
 		goto EXIT;
 
-	if (opt.input_num >= 0) {
+	rc = vl53lb_find_input_event_path(&g_ctx);
+	if (rc)
+		goto EXIT;
+
+	if (opt.enable_event) {
 		rc = vl53lb_open_input(&g_ctx);
 		if (rc)
 			goto EXIT;

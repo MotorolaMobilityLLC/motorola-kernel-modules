@@ -85,7 +85,7 @@ int32_t vl53lb_nvm_calibration_mapper(struct vl53lb_hap_algo_input *pdevice,
 			(uint8_t)VL53LB_NVM_CALIBRATION_MAPPER_ID,
 			(uint8_t)VL53LB_NVM_CAL_FUNC_ID__MAIN,
 			(uint8_t)VL53LB_NVM_CAL_INVALID_DATA_SIZE,
-			(uint8_t)palgo->buffer_size);
+			(uint8_t)0);
 		return status;
 	}
 
@@ -97,7 +97,7 @@ int32_t vl53lb_nvm_calibration_mapper(struct vl53lb_hap_algo_input *pdevice,
 			(uint8_t)VL53LB_NVM_CALIBRATION_MAPPER_ID,
 			(uint8_t)VL53LB_NVM_CAL_FUNC_ID__MAIN,
 			(uint8_t)VL53LB_NVM_CAL_INVALID_DATA_SIZE,
-			(uint8_t)data_size);
+			(uint8_t)1);
 		return status;
 	}
 

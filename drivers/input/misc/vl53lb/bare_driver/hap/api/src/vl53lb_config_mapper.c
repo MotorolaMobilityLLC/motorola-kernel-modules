@@ -82,7 +82,7 @@ int32_t vl53lb_config_mapper(
 			(uint8_t)VL53LB_CONFIG_MAPPER_ID,
 			(uint8_t)VL53LB_CM_FUNC_ID__MAIN,
 			(uint8_t)VL53LB_CM_INVALID_DATA_SIZE,
-			(uint8_t)palgo->buffer_size);
+			(uint8_t)0);
 		return status;
 	}
 
@@ -95,7 +95,7 @@ int32_t vl53lb_config_mapper(
 			(uint8_t)VL53LB_CONFIG_MAPPER_ID,
 			(uint8_t)VL53LB_CM_FUNC_ID__MAIN,
 			(uint8_t)VL53LB_CM_INVALID_DATA_SIZE,
-			(uint8_t)data_size);
+			(uint8_t)1);
 		return status;
 	}
 
@@ -146,7 +146,7 @@ int32_t vl53lb_config_mapper_encode(
 			(uint8_t)VL53LB_CONFIG_MAPPER_ID,
 			(uint8_t)VL53LB_CM_FUNC_ID__ENCODE,
 			(uint8_t)VL53LB_CM_INVALID_DATA_SIZE,
-			(uint8_t)palgo->buffer_size);
+			(uint8_t)0);
 		return status;
 	}
 
@@ -159,7 +159,7 @@ int32_t vl53lb_config_mapper_encode(
 			(uint8_t)VL53LB_CONFIG_MAPPER_ID,
 			(uint8_t)VL53LB_CM_FUNC_ID__ENCODE,
 			(uint8_t)VL53LB_CM_INVALID_DATA_SIZE,
-			(uint8_t)data_size);
+			(uint8_t)1);
 	}
 
 	return status;
@@ -209,7 +209,7 @@ int32_t vl53lb_config_mapper_xtalk_encode(
 			(uint8_t)VL53LB_CONFIG_MAPPER_ID,
 			(uint8_t)VL53LB_CM_FUNC_ID__XTALK_ENCODE,
 			(uint8_t)VL53LB_CM_INVALID_DATA_SIZE,
-			(uint8_t)palgo->buffer_size);
+			(uint8_t)0U);
 		return status;
 	}
 
@@ -222,7 +222,7 @@ int32_t vl53lb_config_mapper_xtalk_encode(
 			(uint8_t)VL53LB_CONFIG_MAPPER_ID,
 			(uint8_t)VL53LB_CM_FUNC_ID__XTALK_ENCODE,
 			(uint8_t)VL53LB_CM_INVALID_DATA_SIZE,
-			(uint8_t)data_size);
+			(uint8_t)1U);
 	}
 
 	return status;
@@ -272,7 +272,7 @@ int32_t vl53lb_config_mapper_xtalk_decode(
 			(uint8_t)VL53LB_CONFIG_MAPPER_ID,
 			(uint8_t)VL53LB_CM_FUNC_ID__XTALK_DECODE,
 			(uint8_t)VL53LB_CM_INVALID_DATA_SIZE,
-			(uint8_t)palgo->buffer_size);
+			(uint8_t)0U);
 		return status;
 	}
 
@@ -285,7 +285,7 @@ int32_t vl53lb_config_mapper_xtalk_decode(
 			(uint8_t)VL53LB_CONFIG_MAPPER_ID,
 			(uint8_t)VL53LB_CM_FUNC_ID__XTALK_DECODE,
 			(uint8_t)VL53LB_CM_INVALID_DATA_SIZE,
-			(uint8_t)data_size);
+			(uint8_t)1U);
 	}
 
 	return status;

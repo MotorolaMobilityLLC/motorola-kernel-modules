@@ -17,6 +17,7 @@
 #include "vl53lb_hap_common_structs.h"
 #include "vl53lb_hap_common_maps.h"
 #include "vl53lb_hip2_maps.h"
+#include "vl53lb_xc1_maps.h"
 
 #ifdef __cplusplus
 extern "C" {

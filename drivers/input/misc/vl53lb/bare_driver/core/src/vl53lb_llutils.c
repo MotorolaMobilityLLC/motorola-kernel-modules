@@ -32,7 +32,9 @@ vl53lb_error_t vl53lb_llutils_enter_host_accessmode(vl53lb_configuration_t *p_de
                 status = vl53lb_write8(p_dev, GO2HOST_MCU__ENABLE, 0x0);
                 if (status == VL53LB_ERROR_NONE) {
                     status = vl53lb_write8(p_dev, GO1DBG__HOST_FULL_ACCESS_CTRL, 0x1);
-                    vl53lb_wait_us(p_dev, 100);
+                    if (status == VL53LB_ERROR_NONE) {
+                        status = vl53lb_wait_us(p_dev, 100);
+                    }
                 }
             }
         }
@@ -71,7 +73,9 @@ vl53lb_error_t vl53lb_llutils_enable_fast_osc(vl53lb_configuration_t *p_dev) {
         status = VL53LB_ERROR_INVALID_ARGUMENT;
     } else {
         status = vl53lb_write8(p_dev, GO1CRM_FAST_OSC_CTRL_0, 0x2);
-        vl53lb_wait_ms(p_dev, 1);
+        if (status == VL53LB_ERROR_NONE) {
+            status = vl53lb_wait_ms(p_dev, 1);
+        }
     }
 
     _LOG_FUNCTION_END(status);
@@ -88,7 +92,9 @@ vl53lb_error_t vl53lb_llutils_disable_fast_osc(vl53lb_configuration_t *p_dev) {
         status = VL53LB_ERROR_INVALID_ARGUMENT;
     } else {
         status = vl53lb_write8(p_dev, GO1CRM_FAST_OSC_CTRL_0, 0x1);
-        vl53lb_wait_ms(p_dev, 1);
+        if (status == VL53LB_ERROR_NONE) {
+            status = vl53lb_wait_ms(p_dev, 1);
+        }
     }
 
     _LOG_FUNCTION_END(status);
@@ -107,7 +113,9 @@ vl53lb_error_t vl53lb_llutils_enter_go2_retention(vl53lb_configuration_t *p_dev)
         status = vl53lb_write8(p_dev, GO2HOST_POWER__MANUAL_RETENTION, 0x01);
         if (status == VL53LB_ERROR_NONE) {
             status = vl53lb_write8(p_dev, GO2HOST_POWER__MANUAL_RETENTION, 0x03);
-            vl53lb_wait_us(p_dev, 50);
+            if (status == VL53LB_ERROR_NONE) {
+                status = vl53lb_wait_ms(p_dev, 1);
+            }
         }
     }
 
@@ -124,14 +132,22 @@ vl53lb_error_t vl53lb_llutils_exit_go2_rentention(vl53lb_configuration_t *p_dev)
     if (p_dev == NULL) {
         status = VL53LB_ERROR_INVALID_ARGUMENT;
     } else {
-        vl53lb_write_gpio(p_dev, 2, 0);
-        vl53lb_wait_us(p_dev, 50);
-        vl53lb_write_gpio(p_dev, 2, 1);
-
-        vl53lb_wait_us(p_dev, 1350);
-        status = vl53lb_wait8_for_bitmask(p_dev, GO2HOST_STATUS__DEVICE_BOOT_STATUS, 0x04, 0x04);
+        status = vl53lb_write_gpio(p_dev, 2, 0);
         if (status == VL53LB_ERROR_NONE) {
-            status = vl53lb_write8(p_dev, GO2HOST_POWER__MANUAL_RETENTION, 0x00);
+            status = vl53lb_wait_us(p_dev, 50);
+        }
+        if (status == VL53LB_ERROR_NONE) {
+            status = vl53lb_write_gpio(p_dev, 2, 1);
+        }
+
+        if (status == VL53LB_ERROR_NONE) {
+            status = vl53lb_wait_us(p_dev, 1350);
+        }
+        if (status == VL53LB_ERROR_NONE) {
+            status = vl53lb_wait8_for_bitmask(p_dev, GO2HOST_STATUS__DEVICE_BOOT_STATUS, 0x04, 0x04);
+            if (status == VL53LB_ERROR_NONE) {
+                status = vl53lb_write8(p_dev, GO2HOST_POWER__MANUAL_RETENTION, 0x00);
+            }
         }
     }
 

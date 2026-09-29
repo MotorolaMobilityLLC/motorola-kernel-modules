@@ -25,7 +25,7 @@ uint32_t vl53lb_xc1_xtalk_rate_char_encode(
 	uint8_t *p_buff = pbuff;
 
 	vl53lb_hap_encode_uint32(
-		&p_buff[buff_count], pstruct->cal_select);
+		&p_buff[buff_count], pstruct->distance_mode);
 	buff_count += 4U;
 
 	vl53lb_hap_encode_uint32(
@@ -58,7 +58,7 @@ uint32_t vl53lb_xc1_xtalk_rate_char_decode(
 	uint32_t buff_count = 0;
 	uint8_t *p_buff = pbuff;
 
-	pstruct->cal_select =
+	pstruct->distance_mode =
 		vl53lb_hap_decode_uint32(&p_buff[buff_count]);
 	buff_count += 4U;
 
@@ -151,7 +151,7 @@ uint32_t vl53lb_xc1_xtalk_mon_char_encode(
 	uint8_t *p_buff = pbuff;
 
 	vl53lb_hap_encode_uint32(
-		&p_buff[buff_count], pstruct->cal_select);
+		&p_buff[buff_count], pstruct->distance_mode);
 	buff_count += 4U;
 
 	vl53lb_hap_encode_uint32(
@@ -192,7 +192,7 @@ uint32_t vl53lb_xc1_xtalk_mon_char_decode(
 	uint32_t buff_count = 0;
 	uint8_t *p_buff = pbuff;
 
-	pstruct->cal_select =
+	pstruct->distance_mode =
 		vl53lb_hap_decode_uint32(&p_buff[buff_count]);
 	buff_count += 4U;
 

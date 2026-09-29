@@ -10,8 +10,8 @@
 *
 *******************************************************************************/
 
-#ifndef __VL53LB_XC1_STRUCTS_H__
-#define __VL53LB_XC1_STRUCTS_H__
+#ifndef VL53LB_XC1_STRUCTS_H_
+#define VL53LB_XC1_STRUCTS_H_
 
 #include "vl53lb_hap_types.h"
 #include "vl53lb_hap_common_defs.h"
@@ -72,7 +72,7 @@ struct vl53lb_xc1_cfg_t {
 
 struct vl53lb_xc1_mon_samples_t {
 
-	uint32_t   cal_select;
+	uint32_t   distance_mode;
 
 	uint32_t   no_of_samples;
 
@@ -91,7 +91,7 @@ struct vl53lb_xc1_timing_t {
 
 	uint32_t   hist_no_of_bins;
 
-	uint32_t   cal_select;
+	uint32_t   distance_mode;
 
 	uint32_t   bin_width_mm;
 
@@ -216,7 +216,7 @@ struct vl53lb_xc1_rate_events_t {
 
 struct vl53lb_xc1_rate_char_t {
 
-	uint32_t   cal_select;
+	uint32_t   distance_mode;
 
 	uint32_t   xtalk_rate_mcps;
 
@@ -231,7 +231,7 @@ struct vl53lb_xc1_rate_char_t {
 
 struct vl53lb_xc1_mon_char_t {
 
-	uint32_t   cal_select;
+	uint32_t   distance_mode;
 
 	uint32_t   no_of_samples;
 

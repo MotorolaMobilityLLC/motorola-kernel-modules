@@ -19,6 +19,7 @@
 
 #include "vl53lb_hip_maths_defs.h"
 #include "vl53lb_hip_maths.h"
+#include "vl53lb_hip_refl_est_defs.h"
 #include "vl53lb_hip_refl_est_errors.h"
 #include "vl53lb_hip_refl_est_internal.h"
 
@@ -63,6 +64,20 @@ void vl53lb_hip_refl_est_temperature_comp(
 
 		rate_temperature_scaler += rate_temperature_mult;
 
+		if (rate_temperature_scaler < VL53LB_DEF__REFL_EST_SCALE_FACTOR__MIN) {
+			rate_temperature_scaler = VL53LB_DEF__REFL_EST_SCALE_FACTOR__MIN;
+			VL53LB_HAP_LOGD(
+				"rate_temperature_scaler clipped to %d",
+				rate_temperature_scaler);
+		}
+
+		if (rate_temperature_scaler > VL53LB_DEF__REFL_EST_SCALE_FACTOR__MAX) {
+			rate_temperature_scaler = VL53LB_DEF__REFL_EST_SCALE_FACTOR__MAX;
+			VL53LB_HAP_LOGD(
+				"rate_temperature_scaler clipped to %d",
+				rate_temperature_scaler);
+		}
+
 		pop->cal_rate_temp_scaler = (uint32_t)rate_temperature_scaler;
 		palgo->cal_comp.silicon_temp_degc = silicon_temp_degc;
 	}
@@ -90,13 +105,35 @@ void vl53lb_hip_refl_est_calc_reflectance(
 	struct  vl53lb_hip_refl_est_cal  *pcal = &(palgo->cal_comp);
 	struct  vl53lb_hip_refl_est_op   *pop  = &(palgo->op);
 
-	int32_t  cal_distance_mm = pcal->distance_mm;
+	uint32_t cal_distance_mm = pcal->distance_mm;
+	uint32_t max_tgt_dist_mm = (uint32_t)VL53LB_DEF__HIP_RANGE_MM__MAX;
+	uint32_t max_cal_dist_mm = (uint32_t)VL53LB_DEF__REFL_EST_CAL_DISTANCE_MM__MAX;
+	uint32_t tgt_rate = 0U;
+	uint64_t tgt_rate_x_dist_sq = 0U;
+	uint64_t cal_rate_x_dist_sq = 0U;
+	uint64_t tgt_refl_pc = 0U;
 
 	uint32_t tgt_dist_mm = (tgt_distance_mm > 3) ? (uint32_t)tgt_distance_mm : 4U;
 	uint32_t cal_dist_mm = (cal_distance_mm > 3) ? (uint32_t)cal_distance_mm : 4U;
 
-	uint64_t tgt_rate_x_dist_sq = (uint64_t)tgt_rate_mcps_per_spad_uncomp;
-	uint64_t cal_rate_x_dist_sq = (uint64_t)pcal->rate_mcps_per_spad;
+	if (tgt_dist_mm > max_tgt_dist_mm) {
+		tgt_dist_mm = max_tgt_dist_mm;
+		VL53LB_HAP_LOGD(
+			"tgt_dist_mm clipped to %u", tgt_dist_mm);
+	}
+	if (cal_dist_mm > max_cal_dist_mm) {
+		cal_dist_mm = max_cal_dist_mm;
+		VL53LB_HAP_LOGD(
+			"cal_dist_mm clipped to %u", cal_dist_mm);
+	}
+
+	tgt_rate =
+		(tgt_rate_mcps_per_spad_uncomp > VL53LB_DEF__HIP_24B_RATE_MCPS__MAX) ?
+		VL53LB_DEF__HIP_24B_RATE_MCPS__MAX :
+		tgt_rate_mcps_per_spad_uncomp;
+
+	tgt_rate_x_dist_sq = (uint64_t)tgt_rate;
+	cal_rate_x_dist_sq = (uint64_t)pcal->rate_mcps_per_spad;
 
 	tgt_rate_x_dist_sq *= (uint64_t)tgt_dist_mm;
 	tgt_rate_x_dist_sq *= (uint64_t)tgt_dist_mm;
@@ -116,9 +153,15 @@ void vl53lb_hip_refl_est_calc_reflectance(
 	pop->target_reflectance_pc = 0U;
 
 	if (cal_rate_x_dist_sq > 0U) {
-		pop->target_reflectance_pc =
-			(uint32_t)VL53LB_DIV_64D64_64(
+		tgt_refl_pc =
+			VL53LB_DIV_64D64_64(
 				tgt_rate_x_dist_sq,
 				cal_rate_x_dist_sq);
+
+		if (tgt_refl_pc > (uint64_t)VL53LB_DEF__TARGET_REFLECTANCE_PC__MAX) {
+			tgt_refl_pc = (uint64_t)VL53LB_DEF__TARGET_REFLECTANCE_PC__MAX;
+		}
+
+		pop->target_reflectance_pc = (uint32_t)tgt_refl_pc;
 	}
 }

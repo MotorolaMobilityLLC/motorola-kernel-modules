@@ -30,7 +30,7 @@
 #include "platform.h"
 #include "vl53lb_module.h"
 
-#define VL53LB_DRIVER_VERSION "1.1.6"
+#define VL53LB_DRIVER_VERSION "1.2.0"
 #define VL53LB_DEVICE_ID 0x53334C42
 #define VL53LB_POLLING_MARGIN_MS 1
 #define VL53LB_RANGE_RATE_MIN_HZ 1
@@ -62,6 +62,7 @@ static u32 vl53lb_get_enabled(struct vl53lb_drvdata *drvdata);
  */
 static ssize_t sensor_uid_show(struct device *dev, struct device_attribute *attr, char *buf)
 {
+	(void)attr;
 	struct vl53lb_drvdata *drvdata = dev_get_drvdata(dev);
 
 	if (!drvdata) {
@@ -83,6 +84,7 @@ static DEVICE_ATTR_RO(sensor_uid);
  */
 static ssize_t polling_time_show(struct device *dev, struct device_attribute *attr, char *buf)
 {
+	(void)attr;
 	u32 polling_time;
 	struct vl53lb_drvdata *drvdata = dev_get_drvdata(dev);
 
@@ -111,6 +113,7 @@ static ssize_t polling_time_show(struct device *dev, struct device_attribute *at
 static ssize_t polling_time_store(struct device *dev, struct device_attribute *attr,
 				  const char *buf, size_t count)
 {
+	(void)attr;
 	struct vl53lb_drvdata *drvdata = dev_get_drvdata(dev);
 	int ret;
 	u32 val;
@@ -149,6 +152,7 @@ static DEVICE_ATTR_RW(polling_time);
  */
 static ssize_t enable_ps_sensor_show(struct device *dev, struct device_attribute *attr, char *buf)
 {
+	(void)attr;
 	struct vl53lb_drvdata *drvdata = dev_get_drvdata(dev);
 	u32 enabled;
 
@@ -175,6 +179,7 @@ static ssize_t enable_ps_sensor_show(struct device *dev, struct device_attribute
 static ssize_t enable_ps_sensor_store(struct device *dev, struct device_attribute *attr,
 				      const char *buf, size_t count)
 {
+	(void)attr;
 	struct vl53lb_drvdata *drvdata = dev_get_drvdata(dev);
 	u32 val;
 	long ret;
@@ -211,6 +216,7 @@ static DEVICE_ATTR_RW(enable_ps_sensor);
  */
 static ssize_t range_mode_show(struct device *dev, struct device_attribute *attr, char *buf)
 {
+	(void)attr;
 	struct vl53lb_drvdata *drvdata = dev_get_drvdata(dev);
 	u8 mode;
 
@@ -238,6 +244,7 @@ static ssize_t range_mode_show(struct device *dev, struct device_attribute *attr
 static ssize_t range_mode_store(struct device *dev, struct device_attribute *attr, const char *buf,
 				size_t count)
 {
+	(void)attr;
 	struct vl53lb_drvdata *drvdata = dev_get_drvdata(dev);
 	u32 val;
 	long ret;
@@ -277,6 +284,7 @@ static DEVICE_ATTR_RW(range_mode);
  */
 static ssize_t distance_mode_show(struct device *dev, struct device_attribute *attr, char *buf)
 {
+	(void)attr;
 	struct vl53lb_drvdata *drvdata = dev_get_drvdata(dev);
 	u8 mode;
 
@@ -304,6 +312,7 @@ static ssize_t distance_mode_show(struct device *dev, struct device_attribute *a
 static ssize_t distance_mode_store(struct device *dev, struct device_attribute *attr,
 				   const char *buf, size_t count)
 {
+	(void)attr;
 	struct vl53lb_drvdata *drvdata = dev_get_drvdata(dev);
 	u32 val;
 	long ret;
@@ -343,6 +352,7 @@ static DEVICE_ATTR_RW(distance_mode);
  */
 static ssize_t range_timing_show(struct device *dev, struct device_attribute *attr, char *buf)
 {
+	(void)attr;
 	struct vl53lb_drvdata *drvdata = dev_get_drvdata(dev);
 	u32 range_rate_hz;
 	u32 integration_time_us;
@@ -372,6 +382,7 @@ static ssize_t range_timing_show(struct device *dev, struct device_attribute *at
 static ssize_t range_timing_store(struct device *dev, struct device_attribute *attr,
 				  const char *buf, size_t count)
 {
+	(void)attr;
 	struct vl53lb_drvdata *drvdata = dev_get_drvdata(dev);
 	u32 range_rate_hz;
 	u32 integration_time_us;
@@ -417,6 +428,7 @@ static DEVICE_ATTR_RW(range_timing);
  */
 static ssize_t set_delay_ms_show(struct device *dev, struct device_attribute *attr, char *buf)
 {
+	(void)attr;
 	struct vl53lb_drvdata *drvdata = dev_get_drvdata(dev);
 	u32 delay_ms;
 
@@ -447,6 +459,7 @@ static ssize_t set_delay_ms_show(struct device *dev, struct device_attribute *at
 static ssize_t set_delay_ms_store(struct device *dev, struct device_attribute *attr,
 				  const char *buf, size_t count)
 {
+	(void)attr;
 	struct vl53lb_drvdata *drvdata = dev_get_drvdata(dev);
 	u32 val;
 	long ret;
@@ -490,6 +503,8 @@ static DEVICE_ATTR_RW(set_delay_ms);
 static ssize_t do_flush_store(struct device *dev, struct device_attribute *attr, const char *buf,
 			      size_t count)
 {
+	(void)attr;
+	(void)buf;
 	struct vl53lb_drvdata *drvdata = dev_get_drvdata(dev);
 
 	if (!drvdata) {
@@ -519,6 +534,7 @@ static DEVICE_ATTR_WO(do_flush);
 static ssize_t init_store(struct device *dev, struct device_attribute *attr, const char *buf,
 			  size_t count)
 {
+	(void)attr;
 	struct vl53lb_drvdata *drvdata = dev_get_drvdata(dev);
 	u32 val;
 	long ret;
@@ -554,6 +570,7 @@ static DEVICE_ATTR_WO(init);
  */
 static ssize_t suspend_power_show(struct device *dev, struct device_attribute *attr, char *buf)
 {
+	(void)attr;
 	struct vl53lb_drvdata *drvdata = dev_get_drvdata(dev);
 	u32 suspend_power;
 
@@ -586,6 +603,7 @@ static ssize_t suspend_power_show(struct device *dev, struct device_attribute *a
 static ssize_t suspend_power_store(struct device *dev, struct device_attribute *attr,
 				   const char *buf, size_t count)
 {
+	(void)attr;
 	struct vl53lb_drvdata *drvdata = dev_get_drvdata(dev);
 	u32 val;
 	long ret;
@@ -634,6 +652,7 @@ static DEVICE_ATTR_RW(suspend_power);
  */
 static ssize_t debug_show(struct device *dev, struct device_attribute *attr, char *buf)
 {
+	(void)attr;
 	struct vl53lb_drvdata *drvdata = dev_get_drvdata(dev);
 	u32 debug;
 
@@ -667,6 +686,7 @@ static ssize_t debug_show(struct device *dev, struct device_attribute *attr, cha
 static ssize_t debug_store(struct device *dev, struct device_attribute *attr, const char *buf,
 			   size_t count)
 {
+	(void)attr;
 	struct vl53lb_drvdata *drvdata = dev_get_drvdata(dev);
 	u32 val;
 	long ret;
@@ -725,6 +745,7 @@ static DEVICE_ATTR_RW(debug);
 static ssize_t sensor_test_version_show(struct device *dev, struct device_attribute *attr,
 					char *buf)
 {
+	(void)attr;
 	struct vl53lb_drvdata *drvdata = dev_get_drvdata(dev);
 
 	if (!drvdata) {
@@ -768,6 +789,8 @@ static ssize_t vl53lb_read_xtalk_data(struct file *filp, struct kobject *kobj,
 				      const struct bin_attribute *attr, char *buf, loff_t off,
 				      size_t count)
 {
+	(void)filp;
+	(void)attr;
 	int i;
 	struct device *dev = container_of(kobj, struct device, kobj);
 	struct vl53lb_drvdata *drvdata = dev_get_drvdata(dev);
@@ -816,6 +839,8 @@ static ssize_t vl53lb_write_xtalk_data(struct file *filp, struct kobject *kobj,
 				       const struct bin_attribute *attr, char *buf, loff_t off,
 				       size_t count)
 {
+	(void)filp;
+	(void)attr;
 	struct device *dev = container_of(kobj, struct device, kobj);
 	struct vl53lb_drvdata *drvdata = dev_get_drvdata(dev);
 	long ret;
@@ -1254,8 +1279,9 @@ static long vl53lb_stop(struct vl53lb_drvdata *drvdata)
  */
 static long vl53lb_set_enable(struct vl53lb_drvdata *drvdata, u32 enable)
 {
-	long ret;
+	long ret = 0;
 	enum vl53lb_state sensor_state = STOP_STATE;
+	bool drop_pm_ref = false;
 
 	if (enable) {
 		ret = pm_runtime_resume_and_get(&drvdata->client->dev);
@@ -1271,13 +1297,22 @@ static long vl53lb_set_enable(struct vl53lb_drvdata *drvdata, u32 enable)
 	else {
 		sensor_state = drvdata->sensor_state;
 		if (enable) {
-			ret = vl53lb_handle_resume_reinit(drvdata);
-			if (!ret)
-				ret = vl53lb_start(drvdata);
+			if (sensor_state == RANGING_STATE) {
+				vl53lb_info(drvdata, "%s: already start ranging\n", __func__);
+				drop_pm_ref = true;
+			} else {
+				ret = vl53lb_handle_resume_reinit(drvdata);
+				if (!ret)
+					ret = vl53lb_start(drvdata);
+			}
 		} else
 			ret = vl53lb_stop(drvdata);
 	}
 	mutex_unlock(&drvdata->lock);
+
+	if (enable && drop_pm_ref)
+		pm_runtime_put_noidle(&drvdata->client->dev);
+
 	if (ret) {
 		vl53lb_err(drvdata, "%s: failed to set enable=%u, ret=%ld\n", __func__, enable,
 			   ret);
@@ -1853,6 +1888,14 @@ out_xtalk_cali:
 		int32_t distance_mode;
 
 		mutex_lock(&drvdata->lock);
+		if (drvdata->sensor_state != RANGING_STATE ||
+		    drvdata->dev.range_config.distance_mode > VL53LB_DISTANCE_MODE__LONG) {
+			vl53lb_err(drvdata, "%s: invalid sensor state(%u) or distance mode(%u)\n",
+				   __func__, drvdata->sensor_state,
+				   drvdata->dev.range_config.distance_mode);
+			mutex_unlock(&drvdata->lock);
+			return -EINVAL;
+		}
 		distance_mode = drvdata->dev.range_config.distance_mode;
 		memcpy(adaptive_buf, drvdata->dev.adaptive_buf[distance_mode],
 		       VL53LB_DEF__HIP2_ADAPTIVE_BUFFER_SIZE);
@@ -1900,10 +1943,11 @@ static long vl53lb_compat_ioctl(struct file *file, unsigned int cmd, unsigned lo
  */
 static ssize_t vl53lb_read_raw_data(struct file *file, char __user *buf, size_t count, loff_t *ppos)
 {
-	(void)ppos;
 	struct vl53lb_drvdata *drvdata;
 	struct vl53lb_debug_sample sample = { 0 };
 	size_t size = 0;
+
+	(void)ppos;
 
 	if (!file || !file->private_data)
 		return -ENODEV;
@@ -2146,6 +2190,7 @@ static void vl53lb_work_handler(struct work_struct *work)
  */
 static irqreturn_t vl53lb_intr_handler(int irq, void *dev_id)
 {
+	(void)irq;
 	struct vl53lb_drvdata *drvdata = (struct vl53lb_drvdata *)dev_id;
 
 	if (READ_ONCE(drvdata->sensor_state) == RANGING_STATE && !READ_ONCE(drvdata->polling_time))
@@ -2157,8 +2202,8 @@ static irqreturn_t vl53lb_intr_handler(int irq, void *dev_id)
  * vl53lb_quiesce() - Stop ranging and cancel pending work.
  * @drvdata: Driver private data.
  *
- * Stops ranging if active and cancels any pending delayed work. This is typically
- * called during suspend or before driver removal to ensure the sensor is in a quiescent state.
+ * Stops ranging if active and cancels pending delayed work. Callers must disable
+ * runtime PM first; this function also releases the active ranging PM reference.
  *
  * Returns: 0 on success, negative errno on failure.
  */
@@ -2173,6 +2218,8 @@ static int vl53lb_quiesce(struct vl53lb_drvdata *drvdata)
 		ret = vl53lb_stop(drvdata);
 	mutex_unlock(&drvdata->lock);
 	cancel_delayed_work_sync(&drvdata->dwork);
+	if (sensor_state == RANGING_STATE)
+		pm_runtime_put_noidle(&drvdata->client->dev);
 	if (ret)
 		vl53lb_warn(drvdata, "%s: vl53lb_stop failed: %d\n", __func__, ret);
 	complete_all(&drvdata->completion);
@@ -2197,7 +2244,7 @@ static int vl53lb_parse_dt(struct device *dev, struct vl53lb_drvdata *drvdata)
 	if (of_find_property(dev->of_node, "dev_num", NULL)) {
 		of_property_read_s32(dev->of_node, "dev_num", &drvdata->dev_num);
 		dev_info(dev, "dev_num = %d\n", drvdata->dev_num);
-		snprintf(drvdata->devname, sizeof(drvdata->devname), "vl53lb%d", drvdata->dev_num);
+		snprintf(drvdata->devname, sizeof(drvdata->devname), "vl53lb-%d", drvdata->dev_num);
 	} else {
 		drvdata->dev_num = -1;
 		strscpy(drvdata->devname, "vl53lb", sizeof(drvdata->devname));
@@ -2371,6 +2418,9 @@ static int vl53lb_i2c_probe(struct i2c_client *client, const struct i2c_device_i
 static int vl53lb_i2c_probe(struct i2c_client *client)
 #endif
 {
+#if KERNEL_VERSION(6, 3, 0) > LINUX_VERSION_CODE
+	(void)id;
+#endif
 	int ret;
 	VL53LB_Error status;
 	struct vl53lb_drvdata *drvdata;
@@ -2473,6 +2523,7 @@ static void vl53lb_i2c_remove(struct i2c_client *client)
 		pm_runtime_get_noresume(&client->dev);
 		pm_runtime_disable(&client->dev);
 		vl53lb_quiesce(drvdata);
+		pm_runtime_put_noidle(&client->dev);
 		misc_deregister(&drvdata->misc);
 		if (drvdata->gpio_xshut)
 			gpiod_set_value_cansleep(drvdata->gpio_xshut, 0);
@@ -2641,6 +2692,7 @@ static void vl53lb_shutdown(struct i2c_client *client)
 	pm_runtime_get_noresume(&client->dev);
 	pm_runtime_disable(&client->dev);
 	vl53lb_quiesce(drvdata);
+	pm_runtime_put_noidle(&client->dev);
 	if (drvdata->gpio_xshut)
 		gpiod_set_value_cansleep(drvdata->gpio_xshut, 0);
 }
@@ -2657,11 +2709,7 @@ static const struct i2c_device_id vl53lb_i2c_id[] = {
 };
 MODULE_DEVICE_TABLE(i2c, vl53lb_i2c_id);
 
-/**
- * vl53lb_i2c_driver - I2C driver structure for VL53LB.
- *
- * Registers probe/remove callbacks, OF match table and power management ops.
- */
+/* I2C driver descriptor for the VL53LB sensor. */
 static struct i2c_driver vl53lb_i2c_driver = {
 	.driver = {
 			.name = "vl53lb",

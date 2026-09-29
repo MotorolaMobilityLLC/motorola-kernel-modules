@@ -106,7 +106,7 @@ int32_t vl53lb_hip_double_reflection_filter_main(
 
 	if (no_of_targets < 2U) {
 		VL53LB_HAP_LOGD(
-			"Not enough valid targets to run filter: %d\n",
+			"Not enough valid targets to run filter: %u\n",
 			no_of_targets);
 		return status;
 	}

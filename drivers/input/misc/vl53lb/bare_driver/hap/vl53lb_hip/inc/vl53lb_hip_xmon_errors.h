@@ -10,8 +10,8 @@
 *
 *******************************************************************************/
 
-#ifndef __VL53LB_HIP_XMON_ERRORS_H__
-#define __VL53LB_HIP_XMON_ERRORS_H__
+#ifndef VL53LB_HIP_XMON_ERRORS_H_
+#define VL53LB_HIP_XMON_ERRORS_H_
 
 #include "vl53lb_hap_common_errors.h"
 #include "vl53lb_hap_types.h"
@@ -37,6 +37,8 @@ extern "C" {
 	((uint8_t) 5U)
 #define VL53LB_HIP_XMON_FUNC_ID__FLAG \
 	((uint8_t) 6U)
+#define VL53LB_HIP_XMON_ERROR_CHANGE_MAX_SAMPLES_INVALID \
+	((uint8_t) 128U)
 
 #ifdef __cplusplus
 }

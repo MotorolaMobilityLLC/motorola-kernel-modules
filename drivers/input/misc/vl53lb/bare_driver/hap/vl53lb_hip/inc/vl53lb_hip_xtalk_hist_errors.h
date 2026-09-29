@@ -10,8 +10,8 @@
 *
 *******************************************************************************/
 
-#ifndef __VL53LB_HIP_XTALK_HIST_ERRORS_H__
-#define __VL53LB_HIP_XTALK_HIST_ERRORS_H__
+#ifndef VL53LB_HIP_XTALK_HIST_ERRORS_H_
+#define VL53LB_HIP_XTALK_HIST_ERRORS_H_
 
 #include "vl53lb_hap_common_errors.h"
 #include "vl53lb_hap_types.h"
@@ -35,6 +35,8 @@ extern "C" {
 	((uint8_t) 4U)
 #define VL53LB_HIP_XTALK_HIST_FUNC_ID__MAIN \
 	((uint8_t) 5U)
+#define VL53LB_HIP_XTALK_HIST_ERROR_XTALK_FRAC_BITS_INVALID \
+	((uint8_t) 128U)
 
 #ifdef __cplusplus
 }

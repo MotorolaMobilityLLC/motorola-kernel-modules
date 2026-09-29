@@ -10,8 +10,8 @@
 *
 *******************************************************************************/
 
-#ifndef __VL53LB_MATHS_FUNCS_H__
-#define __VL53LB_MATHS_FUNCS_H__
+#ifndef VL53LB_MATHS_FUNCS_H
+#define VL53LB_MATHS_FUNCS_H
 
 #ifdef __cplusplus
 extern "C" {
@@ -24,6 +24,8 @@ extern "C" {
 int32_t vl53lb_maths_get_version(struct vl53lb_version *pversion);
 
 uint32_t vl53lb_maths_leading_zero_count(uint32_t u32_value);
+
+uint32_t vl53lb_maths_abs_value(int32_t s32_value);
 
 uint32_t vl53lb_maths_mult_32x32_32(
 	uint32_t   a0,

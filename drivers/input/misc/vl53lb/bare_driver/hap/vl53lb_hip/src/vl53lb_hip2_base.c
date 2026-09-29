@@ -64,7 +64,13 @@ int32_t vl53lb_hip2_start_rng_init(
 		status =
 			vl53lb_hip_xtalk_shape_decode(
 				pdevice,
+				&(palgo->xshape),
 				&(palgo->shape));
+		if (status < VL53LB_HIP2_NO_ERROR) {
+			VL53LB_HAP_LOGD(
+				"vl53lb_hip_xtalk_shape_decode() failed\n");
+			return status;
+		}
 	} else {
 		memset(
 			&(palgo->shape),
@@ -204,6 +210,17 @@ int32_t vl53lb_hip2_base(
 
 	hist__type = phist->channel.hist__type;
 	cal_select = pdevice->results.cfg_meta.cal_select;
+
+	if (cal_select >= VL53LB_DEF__CAL_OFFSET__DATA_SETS) {
+		VL53LB_HAP_LOGD(
+			"cal_select out of range\n");
+		status = vl53lb_hap_error_handler(
+			(uint8_t)VL53LB_HIST_PIPE_GEN2_ID,
+			(uint8_t)VL53LB_HIP2_FUNC_ID__BASE,
+			(uint8_t)VL53LB_HAP_INVALID_CAL_SELECT,
+			(uint8_t)1U);
+		return status;
+	}
 
 	pcommon->rate_fractional_bits = pcfg->rate_fractional_bits;
 
@@ -490,10 +507,9 @@ int32_t vl53lb_hip2_base(
 					&(pwork->corr));
 		}
 
-	} while ((status ==
-		(VL53LB_HIP2_NO_ERROR) &&
+	} while ((status == VL53LB_HIP2_NO_ERROR) &&
 		(peak_status != 0U) &&
-		(target_status != VL53LB_TARGET_STATUS__VALID_PILE_UP)));
+		(target_status != VL53LB_TARGET_STATUS__VALID_PILE_UP));
 
 	if (hist__type == VL53LB_HIST_TYPE__RTN_ARRAY) {
 		status =

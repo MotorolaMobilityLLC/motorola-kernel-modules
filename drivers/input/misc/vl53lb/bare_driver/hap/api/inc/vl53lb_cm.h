@@ -10,8 +10,8 @@
 *
 *******************************************************************************/
 
-#ifndef __VL53LB_CM_H__
-#define __VL53LB_CM_H__
+#ifndef VL53LB_CM_H_
+#define VL53LB_CM_H_
 
 #include "vl53lb_cm_structs.h"
 #include "vl53lb_hap_common_maps.h"
@@ -25,10 +25,10 @@ uint32_t vl53lb_decode_config(
 	struct vl53lb_hap_device_cfg *pcfg, const struct vl53lb_cm_dev *palgo);
 
 uint32_t vl53lb_encode_config(
-	struct vl53lb_hap_device_cfg *pcfg, struct vl53lb_cm_dev *palgo);
+	const struct vl53lb_hap_device_cfg *pcfg, struct vl53lb_cm_dev *palgo);
 
 uint32_t vl53lb_encode_xtalk(
-	struct vl53lb_hap_device_cfg *pcfg, struct vl53lb_cm_dev *palgo);
+	const struct vl53lb_hap_device_cfg *pcfg, struct vl53lb_cm_dev *palgo);
 
 uint32_t vl53lb_decode_xtalk(
 	struct vl53lb_hap_device_cfg *pcfg, const struct vl53lb_cm_dev *palgo);

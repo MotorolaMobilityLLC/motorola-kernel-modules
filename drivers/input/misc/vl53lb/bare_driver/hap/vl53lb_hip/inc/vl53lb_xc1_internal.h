@@ -22,17 +22,7 @@
 extern "C" {
 #endif
 
-void vl53lb_xc1_set_ip_defaults(
-	struct  vl53lb_xc1_ip_t  *pip);
-
-void vl53lb_xc1_set_cfg_defaults(
-	struct  vl53lb_xc1_cfg_t  *pcfg);
-
 void vl53lb_xc1_clear(
-	struct  vl53lb_xc1_algo           *palgo);
-
-int32_t vl53lb_xc1_check_input(
-	struct  vl53lb_hap_algo_input      *pdevice,
 	struct  vl53lb_xc1_algo           *palgo);
 
 void vl53lb_xc1_update_monitor_samples(
@@ -43,6 +33,10 @@ void vl53lb_xc1_update_monitor_samples(
 int32_t vl53lb_xc1_calc_monitor_stats(
 	struct  vl53lb_xc1_mon_samples_t *pdata,
 	struct  vl53lb_xc1_mon_char_t    *pstats);
+
+uint32_t vl53lb_xc1_distance_mode(
+	uint8_t   histo_bin_width,
+	uint16_t  req_pll_freq_mhz);
 
 void vl53lb_xc1_calc_timing(
 	struct  vl53lb_hap_device_results  *pdevice_res,

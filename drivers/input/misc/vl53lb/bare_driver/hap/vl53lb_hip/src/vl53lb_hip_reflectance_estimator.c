@@ -19,6 +19,7 @@
 
 #include "vl53lb_hip_maths_defs.h"
 #include "vl53lb_hip_maths.h"
+#include "vl53lb_hip_refl_est_defs.h"
 #include "vl53lb_hip_refl_est_errors.h"
 #include "vl53lb_hip_refl_est_version.h"
 #include "vl53lb_hip_refl_est_internal.h"
@@ -66,7 +67,11 @@ int32_t vl53lb_hip_reflectance_estimator_set_defaults(
 
 	palgo->cfg.rate_ctrl_temp_comp_en = 1U;
 
-	palgo->ip.coverglass_transmission =  4096U;
+	status =
+		vl53lb_hip_reflectance_estimator_set_input(
+			4096U,
+
+			palgo);
 
 	return status;
 }
@@ -87,7 +92,8 @@ int32_t vl53lb_hip_reflectance_estimator_set_input(
 		return status;
 	}
 
-	if (coverglass_transmission == 0U) {
+	if ((coverglass_transmission == 0U) ||
+		(coverglass_transmission > 4096U)) {
 		status = vl53lb_hap_error_handler(
 			VL53LB_HIP_ALGO_REFLECTANCE_EST_ID,
 			VL53LB_HIP_REFL_EST_FUNC_ID__SET_INPUT,
@@ -108,7 +114,11 @@ int32_t vl53lb_hip_reflectance_estimator_start_rng_init(
 
 	int32_t status = VL53LB_HAP_NO_ERR;
 	uint32_t cal_select = 0U;
+	int32_t  cal_distance_mm = 0;
 	uint32_t cal_reflect_pc = 0U;
+	uint32_t cal_rate_frac_bits = 0U;
+	uint32_t cal_rate_mcps_per_spad = 0U;
+	uint32_t down_shift = 0U;
 
 	struct vl53lb_hap_calibration_offset *pcal = NULL;
 
@@ -142,19 +152,59 @@ int32_t vl53lb_hip_reflectance_estimator_start_rng_init(
 		return status;
 	}
 
-	palgo->cal.distance_mm = (int32_t)pcal->distance_mm;
+	cal_rate_frac_bits = (uint32_t)pcal->rate_fractional_bits[cal_select];
+
+	if ((cal_rate_frac_bits < 12U) ||
+		(cal_rate_frac_bits > 20U)) {
+		status = vl53lb_hap_error_handler(
+			VL53LB_HIP_ALGO_REFLECTANCE_EST_ID,
+			VL53LB_HIP_REFL_EST_FUNC_ID__START_RNG_INIT,
+			(uint8_t)VL53LB_HAP_INVALID_DEVICE_CAL_PARM,
+			(uint8_t)4);
+		return status;
+	}
+
+	cal_distance_mm = (int32_t)pcal->distance_mm;
+
+	if (cal_distance_mm < 0) {
+		cal_distance_mm = 0;
+		VL53LB_HAP_LOGD(
+			"cal_distance_mm clipped to %d", cal_distance_mm);
+	} else if (cal_distance_mm > VL53LB_DEF__REFL_EST_CAL_DISTANCE_MM__MAX) {
+		cal_distance_mm = VL53LB_DEF__REFL_EST_CAL_DISTANCE_MM__MAX;
+		VL53LB_HAP_LOGD(
+			"cal_distance_mm clipped to %d", cal_distance_mm);
+	}
+	palgo->cal.distance_mm = (uint32_t)cal_distance_mm;
 
 	cal_reflect_pc = (uint32_t)pcal->reflectance_pc;
 	cal_reflect_pc += (1U << 1U);
 
 	cal_reflect_pc >>= 2U;
 
+	if (cal_reflect_pc > VL53LB_DEF__REFL_EST_CAL_REFLECTANCE_PC__MAX) {
+		cal_reflect_pc = VL53LB_DEF__REFL_EST_CAL_REFLECTANCE_PC__MAX;
+		VL53LB_HAP_LOGD(
+			"cal_reflect_pc clipped to %u", cal_reflect_pc);
+	}
+
 	palgo->cal.reflectance_pc = cal_reflect_pc;
 
-	palgo->cal.rate_mcps_per_spad =
-		(uint32_t)pcal->rate_mcps_per_spad[cal_select];
-	palgo->cal.rate_fractional_bits =
-		(uint32_t)pcal->rate_fractional_bits[cal_select];
+	cal_rate_mcps_per_spad = pcal->rate_mcps_per_spad[cal_select];
+
+	if (cal_rate_frac_bits > VL53LB_DEF__REFL_EST_CAL_RATE_FRAC_BITS) {
+		down_shift = cal_rate_frac_bits - VL53LB_DEF__REFL_EST_CAL_RATE_FRAC_BITS;
+		cal_rate_mcps_per_spad >>= down_shift;
+	}
+
+	if (cal_rate_mcps_per_spad > VL53LB_DEF__REFL_EST_CAL_RATE_MCPS_PER_SPAD__MAX) {
+		cal_rate_mcps_per_spad = VL53LB_DEF__REFL_EST_CAL_RATE_MCPS_PER_SPAD__MAX;
+		VL53LB_HAP_LOGD(
+			"cal_rate_mcps_per_spad clipped to %u", cal_rate_mcps_per_spad);
+	}
+	palgo->cal.rate_mcps_per_spad = (uint32_t)cal_rate_mcps_per_spad;
+
+	palgo->cal.rate_fractional_bits = VL53LB_DEF__REFL_EST_CAL_RATE_FRAC_BITS;
 	palgo->cal.silicon_temp_degc =
 		(int32_t)pcal->silicon_temp_degc[cal_select];
 
@@ -196,12 +246,43 @@ int32_t vl53lb_hip_reflectance_estimator_main(
 		return status;
 	}
 
-	if (palgo->ip.coverglass_transmission == 0U) {
+	if ((palgo->cfg.rate_temp_gain_corr_factor < -4096) ||
+		(palgo->cfg.rate_temp_gain_corr_factor >  4096)) {
 		status = vl53lb_hap_error_handler(
 			VL53LB_HIP_ALGO_REFLECTANCE_EST_ID,
 			VL53LB_HIP_REFL_EST_FUNC_ID__MAIN,
 			(uint8_t)VL53LB_HAP_INVALID_ALGO_INPUT_PARM,
 			(uint8_t)4);
+		return status;
+	}
+
+	if ((palgo->ip.coverglass_transmission == 0U) ||
+		(palgo->ip.coverglass_transmission > 4096U)) {
+		status = vl53lb_hap_error_handler(
+			VL53LB_HIP_ALGO_REFLECTANCE_EST_ID,
+			VL53LB_HIP_REFL_EST_FUNC_ID__MAIN,
+			(uint8_t)VL53LB_HAP_INVALID_ALGO_INPUT_PARM,
+			(uint8_t)5);
+		return status;
+	}
+
+	if ((palgo->cal.rate_fractional_bits < 12U) ||
+		(palgo->cal.rate_fractional_bits > 20U)) {
+		status = vl53lb_hap_error_handler(
+			VL53LB_HIP_ALGO_REFLECTANCE_EST_ID,
+			VL53LB_HIP_REFL_EST_FUNC_ID__MAIN,
+			(uint8_t)VL53LB_HAP_INVALID_DEVICE_CAL_PARM,
+			(uint8_t)6);
+		return status;
+	}
+
+	if ((pdevice->results.rng_common.rate_fractional_bits < 12U) ||
+		(pdevice->results.rng_common.rate_fractional_bits > 20U)) {
+		status = vl53lb_hap_error_handler(
+			VL53LB_HIP_ALGO_REFLECTANCE_EST_ID,
+			VL53LB_HIP_REFL_EST_FUNC_ID__MAIN,
+			(uint8_t)VL53LB_HAP_INVALID_DEVICE_RESULTS_PARM,
+			(uint8_t)7);
 		return status;
 	}
 

@@ -10,16 +10,16 @@
 *
 *******************************************************************************/
 
-#ifndef __VL53LB_HAP_COMMON_VERSION_H__
-#define __VL53LB_HAP_COMMON_VERSION_H__
+#ifndef VL53LB_HAP_COMMON_VERSION_H_
+#define VL53LB_HAP_COMMON_VERSION_H_
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
 #define VL53LB_HAP_COMMON_DATATYPE_MAJOR	((uint32_t) 2)
-#define VL53LB_HAP_COMMON_DATATYPE_MINOR	((uint32_t) 6)
-#define VL53LB_HAP_COMMON_DATATYPE_BUILD	((uint32_t) 0)
+#define VL53LB_HAP_COMMON_DATATYPE_MINOR	((uint32_t) 9)
+#define VL53LB_HAP_COMMON_DATATYPE_BUILD	((uint32_t) 1)
 #define VL53LB_HAP_COMMON_DATATYPE_REVISION	((uint32_t) 0)
 
 #ifdef __cplusplus

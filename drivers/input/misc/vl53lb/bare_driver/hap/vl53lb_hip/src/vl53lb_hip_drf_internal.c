@@ -38,7 +38,7 @@ void vl53lb_hip_drf_target_check(
 	if ((prng0->median_range_mm < (int32_t)pcfg->drf_range_mm_thresh_lower) ||
 		(prng0->median_range_mm > (int32_t)pcfg->drf_range_mm_thresh_upper)) {
 		VL53LB_HAP_LOGD(
-			"Skipping: Target0 range is outwidth valid range for detection");
+			"Skipping: Target0 range is outside valid range for detection");
 		return;
 	}
 
@@ -49,15 +49,22 @@ void vl53lb_hip_drf_target_check(
 		return;
 	}
 
-	if (prng0->median_range_mm > prng1->median_range_mm) {
+	if ((prng0->median_range_mm <= 0) ||
+		(prng1->median_range_mm <= 0)) {
 		VL53LB_HAP_LOGD(
-			"Skipping: Target1 median range is greater than Target0 median range");
+			"Skipping: Target0 or Target1 median range is less than or equal to 0");
 		return;
 	}
 
-	if (ptgt1->events.sig_events > ptgt0->events.sig_events) {
+	if (prng1->median_range_mm <= prng0->median_range_mm) {
 		VL53LB_HAP_LOGD(
-			"Skipping: Target1 signal events is greater than Target0 signal events");
+			"Skipping: Target1 median range is less than or equal to Target0 median range");
+		return;
+	}
+
+	if (ptgt1->events.sig_events >= ptgt0->events.sig_events) {
+		VL53LB_HAP_LOGD(
+			"Skipping: Target1 signal events is greater than or equal to Target0 signal events");
 		return;
 	}
 
@@ -91,6 +98,4 @@ void vl53lb_hip_drf_target_check(
 		pdata->status = 1U;
 		prng1->target_status = VL53LB_TARGET_STATUS__INVALID_DBL_REFLECTION_FAIL;
 	}
-
-	return;
 }

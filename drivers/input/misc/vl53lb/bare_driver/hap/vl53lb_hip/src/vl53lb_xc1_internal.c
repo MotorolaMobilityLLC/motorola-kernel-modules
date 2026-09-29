@@ -26,50 +26,6 @@
 #include "vl53lb_xc1_internal.h"
 #include "vl53lb_hap_platform_log.h"
 
-void vl53lb_xc1_set_ip_defaults(
-	struct  vl53lb_xc1_ip_t  *pip)
-{
-
-	pip->cal__distance_mm = 2400;
-
-	pip->cal__reflectance_pc = 1408U;
-}
-
-void vl53lb_xc1_set_cfg_defaults(
-	struct  vl53lb_xc1_cfg_t  *pcfg)
-{
-
-	pcfg->cfg__mode = VL53LB_XTALK_CAL_MODE__RATE_AND_SHAPE;
-
-	pcfg->cfg__min_valid_stream_count = 2U;
-
-	pcfg->cfg__tol_median_range_mm = 200;
-
-	pcfg->cfg__min_valid_cal_samples = 32U;
-
-	pcfg->cfg__min_valid_mon_samples = 16U;
-
-	pcfg->cfg__rate_window_end_offset = 3U;
-
-	pcfg->cfg__rate_fractional_bits = 14U;
-
-	pcfg->cfg__rate_scaler = 6144U;
-
-	pcfg->cfg__rate_margin_mcps_per_spad = 0U;
-
-	pcfg->cfg__rate_max_mcps_per_spad = 4096U;
-
-	pcfg->cfg__rate_min_mcps_per_spad = 163U;
-
-	pcfg->cfg__leaky_windows_mm[0] = 1600U;
-	pcfg->cfg__leaky_windows_mm[1] = 3200U;
-
-	pcfg->cfg__shape_lut_size = 6U;
-
-	pcfg->cfg__shape_median_bin = 4U;
-
-}
-
 void vl53lb_xc1_clear(
 	struct  vl53lb_xc1_algo           *palgo)
 {
@@ -124,109 +80,15 @@ void vl53lb_xc1_clear(
 	palgo->status.rng_mm             = 0;
 }
 
-int32_t vl53lb_xc1_check_input(
-	struct  vl53lb_hap_algo_input      *pdevice,
-	struct  vl53lb_xc1_algo           *palgo)
-{
-	int32_t  status = VL53LB_XC1_NO_ERROR;
-
-	struct  vl53lb_hap_hist_meta_data    *phist_meta = NULL;
-	struct  vl53lb_hap_rng_channel_data  *prtn_chan = NULL;
-	struct  vl53lb_xc1_ip_t              *palgo_ip   = NULL;
-	struct  vl53lb_xc1_cfg_t             *palgo_cfg  = NULL;
-
-	if (pdevice == NULL) {
-		status = vl53lb_hap_error_handler(
-			(uint8_t)VL53LB_XTALK_CAL_GEN1_ID,
-			(uint8_t)VL53LB_XC1_FUNC_ID__CHECK_INPUT,
-			VL53LB_HAP_NULL_PTR,
-			1U);
-		return status;
-	}
-
-	if (palgo == NULL) {
-		status = vl53lb_hap_error_handler(
-			(uint8_t)VL53LB_XTALK_CAL_GEN1_ID,
-			(uint8_t)VL53LB_XC1_FUNC_ID__CHECK_INPUT,
-			VL53LB_HAP_NULL_PTR,
-			2U);
-		return status;
-	}
-
-	phist_meta = &(pdevice->results.hist_meta);
-
-	if (phist_meta->bin_width_mm < 1U) {
-		status = vl53lb_hap_error_handler(
-			(uint8_t)VL53LB_XTALK_CAL_GEN1_ID,
-			(uint8_t)VL53LB_XC1_FUNC_ID__CHECK_INPUT,
-			VL53LB_HAP_ERROR_BIN_WIDTH_MM_IS_ZERO,
-			3U);
-		return status;
-	}
-
-	if (phist_meta->bin_duration_us < 1U) {
-		status = vl53lb_hap_error_handler(
-			(uint8_t)VL53LB_XTALK_CAL_GEN1_ID,
-			(uint8_t)VL53LB_XC1_FUNC_ID__CHECK_INPUT,
-			VL53LB_HAP_ERROR_BIN_DURATION_US_IS_ZERO,
-			4U);
-		return status;
-	}
-
-	if (phist_meta->amb_events_per_bin_scaler < 1U) {
-		status = vl53lb_hap_error_handler(
-			(uint8_t)VL53LB_XTALK_CAL_GEN1_ID,
-			(uint8_t)VL53LB_XC1_FUNC_ID__CHECK_INPUT,
-			VL53LB_HAP_ERROR_AMB_EVENTS_PER_BIN_SCALER_IS_ZERO,
-			5U);
-		return status;
-	}
-
-	prtn_chan = &(pdevice->results.rtn_channel);
-
-	if (prtn_chan->effective_spad_count < 1U) {
-		status = vl53lb_hap_error_handler(
-			(uint8_t)VL53LB_XTALK_CAL_GEN1_ID,
-			(uint8_t)VL53LB_XC1_FUNC_ID__CHECK_INPUT,
-			VL53LB_HAP_ERROR_RTN_EFFECTIVE_SPADS_IS_ZERO,
-			6U);
-		return status;
-	}
-
-	palgo_cfg = &(palgo->cfg);
-
-	if ((palgo_cfg->cfg__mode == 0U) ||
-	    (palgo_cfg->cfg__mode > VL53LB_XTALK_CAL_MODE__RATE_AND_SHAPE)) {
-		status = vl53lb_hap_error_handler(
-			(uint8_t)VL53LB_XTALK_CAL_GEN1_ID,
-			(uint8_t)VL53LB_XC1_FUNC_ID__CHECK_INPUT,
-			VL53LB_HAP_INVALID_ALGO_INPUT_PARM,
-			7U);
-		return status;
-	}
-
-	palgo_ip = &(palgo->ip);
-
-	if (palgo_ip->cal__distance_mm < 1) {
-		status = vl53lb_hap_error_handler(
-			(uint8_t)VL53LB_XTALK_CAL_GEN1_ID,
-			(uint8_t)VL53LB_XC1_FUNC_ID__CHECK_INPUT,
-			VL53LB_HAP_INVALID_ALGO_INPUT_PARM,
-			8U);
-	}
-
-	return status;
-}
-
 void vl53lb_xc1_update_monitor_samples(
-	uint32_t                            cal_select,
+	uint32_t                            distance_mode,
 	struct  vl53lb_hap_rng_xtalk_data  *pxmon,
 	struct  vl53lb_xc1_mon_samples_t   *pdata)
 {
 
 	uint32_t idx = 0U;
 
-	pdata->cal_select = cal_select;
+	pdata->distance_mode = distance_mode;
 	pdata->xtalk_mon_fractional_bits = pxmon->xtalk_rate_fractional_bits;
 
 	if (pxmon->xtalk_monitor_location !=
@@ -288,7 +150,7 @@ int32_t vl53lb_xc1_calc_monitor_stats(
 		return status;
 	}
 
-	pstats->cal_select    = pdata->cal_select;
+	pstats->distance_mode = pdata->distance_mode;
 	pstats->no_of_samples = no_of_samples;
 	pstats->xtalk_mon_fractional_bits = pdata->xtalk_mon_fractional_bits;
 
@@ -353,6 +215,45 @@ int32_t vl53lb_xc1_calc_monitor_stats(
 	return status;
 }
 
+uint32_t vl53lb_xc1_distance_mode(
+	uint8_t   histo_bin_width,
+	uint16_t  req_pll_freq_mhz)
+{
+
+	static const uint32_t mode_list[VL53LB_DEF__XC1_DISTANCE_MODE_SIZE] = {
+		VL53LB_DISTANCE_MODE__EXTENDED,
+
+		VL53LB_DISTANCE_MODE__LONG,
+
+		VL53LB_DISTANCE_MODE__MEDIUM,
+
+		VL53LB_DISTANCE_MODE__INVALID,
+
+		VL53LB_DISTANCE_MODE__SHORT,
+
+	};
+
+	uint32_t idx = (uint32_t)req_pll_freq_mhz;
+
+	if (histo_bin_width > 2U) {
+		VL53LB_HAP_LOGD(
+			"Invalid histo_bin_width, returning invalid distance-mode");
+		return VL53LB_DISTANCE_MODE__INVALID;
+	}
+
+	idx += (1U << 13U);
+
+	idx >>= (14U + (uint32_t)histo_bin_width);
+
+	if (idx >= VL53LB_DEF__XC1_DISTANCE_MODE_SIZE) {
+		VL53LB_HAP_LOGD(
+			"Index out of range, returning invalid distance-mode");
+		return VL53LB_DISTANCE_MODE__INVALID;
+	}
+
+	return mode_list[idx];
+}
+
 void vl53lb_xc1_calc_timing(
 	struct  vl53lb_hap_device_results  *pdevice_res,
 	struct  vl53lb_hap_device_cfg      *pdevice_cfg,
@@ -368,7 +269,10 @@ void vl53lb_xc1_calc_timing(
 	ptiming->tactive_pclks <<= pcfg->histo_bin_width;
 	ptiming->hist_no_of_bins =
 		ptiming->tactive_pclks * ptiming->effective_bins_per_pclk;
-	ptiming->cal_select      = (uint32_t)pdevice_cfg->timing.cal_select;
+
+	ptiming->distance_mode = vl53lb_xc1_distance_mode(
+		pcfg->histo_bin_width,
+		pdevice_cfg->pll_freq.req_pll_freq_mhz);
 
 	ptiming->bin_width_mm    = (uint32_t)pmeta->bin_width_mm;
 	ptiming->bin_duration_us = pmeta->bin_duration_us;
@@ -420,6 +324,7 @@ int32_t vl53lb_xc1_is_range_valid(
 		is_valid = 0;
 		pstatus->rng_status =
 			VL53LB_XTALK_RNG_STATUS__MEDIAN_RANGE_SNR_FAIL;
+		return is_valid;
 	}
 
 	if (prng->median_range_mm < pip->cal__distance_mm) {
@@ -459,7 +364,7 @@ void vl53lb_xc1_update_range_sums(
 	struct vl53lb_hap_rng_channel_data *prtn_chan = &(pdevice->rtn_channel);
 	struct vl53lb_hap_target_range_data *prtn_rng  =
 		&(pdevice->rtn_targets.targets[0].range);
-	struct vl53lb_hap_rng_channel_data *pref_chan = &(pdevice->rtn_channel);
+	struct vl53lb_hap_rng_channel_data *pref_chan = &(pdevice->ref_channel);
 	struct vl53lb_hap_target_range_data *pref_rng  =
 		&(pdevice->ref_target.range);
 
@@ -767,7 +672,7 @@ int32_t vl53lb_xc1_calc_rate_char(
 		return status;
 	}
 
-	pchar->cal_select = ptiming->cal_select;
+	pchar->distance_mode = ptiming->distance_mode;
 
 	up_shift = pcfg->cfg__rate_fractional_bits + 1U;
 	pchar->xtalk_rate_mcps =
@@ -800,24 +705,18 @@ void vl53lb_xc1_calc_rate_cal(
 
 	struct vl53lb_xc1_cfg_t          *pcfg  = &(palgo->cfg);
 	struct vl53lb_xc1_rate_char_t    *prate = &(palgo->xr_char);
-
 	struct vl53lb_hap_hist_pipe_cal_xtalk_rate  *pcal  = &(palgo->xr_cal);
 
-	 xtalk_rate =
+	xtalk_rate =
 		VL53LB_MUL_32X32_32(
 			pcfg->cfg__rate_max_mcps_per_spad,
 			pcfg->cfg__rate_scaler,
 			12U);
 
+	if (xtalk_rate > VL53LB_DEF__HIP_24B_RATE_MCPS__MAX) {
+		xtalk_rate = VL53LB_DEF__HIP_24B_RATE_MCPS__MAX;
+	}
 	pcal->mcps_per_spad_max = xtalk_rate;
-
-	 xtalk_rate =
-		VL53LB_MUL_32X32_32(
-			prate->xtalk_rate_mcps_per_spad,
-			pcfg->cfg__rate_scaler,
-			12U);
-
-	pcal->mcps_per_spad_min = xtalk_rate;
 
 	xtalk_rate =
 		VL53LB_MUL_32X32_32(
@@ -825,8 +724,17 @@ void vl53lb_xc1_calc_rate_cal(
 			pcfg->cfg__rate_scaler,
 			12U);
 
+	if (xtalk_rate > VL53LB_DEF__HIP_24B_RATE_MCPS__MAX) {
+		xtalk_rate = VL53LB_DEF__HIP_24B_RATE_MCPS__MAX;
+	}
+
 	xtalk_rate += pcfg->cfg__rate_margin_mcps_per_spad;
 
+	if (xtalk_rate > VL53LB_DEF__HIP_24B_RATE_MCPS__MAX) {
+		xtalk_rate = VL53LB_DEF__HIP_24B_RATE_MCPS__MAX;
+	}
+
+	pcal->mcps_per_spad_min     = xtalk_rate;
 	pcal->mcps_per_spad_default = xtalk_rate;
 
 	pcal->mcps_frac_bits    = (uint8_t)prate->xtalk_rate_fractional_bits;
@@ -1088,9 +996,17 @@ void vl53lb_xc1_calc_xtalk_leaky_windows(
 	pwindow->xtalk_leaky1_window_bins[1] = 92U;
 
 	for (i = 0U; i < VL53LB_DEF__XC1_SHAPE_WINDOWS_SIZE; i++) {
+
 		bin  = (uint32_t)pcfg->cfg__leaky_windows_mm[i] << 7U;
 		bin /= (uint32_t)pshape->shape_bin_width_mm;
 		bin += (uint32_t)pcfg->cfg__shape_median_bin;
+
+		if (bin >= VL53LB_DEF__XC1_MAX_SHAPE_MAX_BINS) {
+			VL53LB_HAP_LOGD(
+				"Clipped leaky window bin to %u\n",
+				VL53LB_DEF__XC1_MAX_SHAPE_MAX_BINS - 1U);
+			bin = VL53LB_DEF__XC1_MAX_SHAPE_MAX_BINS - 1U;
+		}
 
 		if (i > 0) {
 			pwindow->xtalk_leaky1_window_bins[0] = bin;

@@ -63,14 +63,20 @@ union vl53lb_sram_raw_u {
     };
 };
 
-static vl53lb_error_t CalcResultPacketAddresses(vl53lb_configuration_t *p_dev, uint8_t result_packet_enables,
-                                                uint8_t hist_copy_en);
+static vl53lb_error_t CalcResultPacketAddresses(uint8_t result_packet_enables, uint8_t hist_copy_en,
+                                                uint16_t *p_lowest_addr, uint16_t *p_highest_addr);
 
 static vl53lb_error_t nvm_subset_read(vl53lb_configuration_t *p_dev, uint8_t *p_data, uint8_t start_addr,
                                       uint8_t words_to_read, uint16_t bytes_to_copy);
 
 static vl53lb_error_t _select_results(vl53lb_configuration_t *p_dev, vl53lb_range_packet_t *p_range_packet,
                                       uint16_t *p_size);
+
+static inline uint64_t vl53lb_decode_uint64(const uint8_t *p_buff) {
+    return ((uint64_t)p_buff[7] << 56) | ((uint64_t)p_buff[6] << 48) | ((uint64_t)p_buff[5] << 40) |
+           ((uint64_t)p_buff[4] << 32) | ((uint64_t)p_buff[3] << 24) | ((uint64_t)p_buff[2] << 16) |
+           ((uint64_t)p_buff[1] << 8) | ((uint64_t)p_buff[0]);
+}
 
 static inline uint32_t vl53lb_decode_uint32(const uint8_t *p_buff) {
     return ((uint32_t)p_buff[3] << 24) | ((uint32_t)p_buff[2] << 16) | ((uint32_t)p_buff[1] << 8) |
@@ -123,6 +129,7 @@ vl53lb_error_t vl53lb_is_alive(vl53lb_configuration_t *p_dev, uint8_t *p_is_aliv
     _LOG_FUNCTION_START("");
 
     if ((p_dev != NULL) && (p_is_alive != NULL)) {
+        *p_is_alive = 0;
         status = vl53lb_read8(p_dev, GO2HOST_STATUS__DEVICE_BOOT_STATUS, &status_byte);
         if ((status == VL53LB_ERROR_NONE) && ((status_byte & 0x01U) == 0x01U)) {
             *p_is_alive = 1;
@@ -218,7 +225,7 @@ vl53lb_error_t vl53lb_get_sensor_uid(vl53lb_configuration_t *p_dev, uint64_t *p_
             vl53lb_llutils_exit_host_accessmode(p_dev);
         }
         if (status == VL53LB_ERROR_NONE) {
-            memcpy(p_sensor_uid, p_dev->data.cfg.die_data, sizeof(uint64_t));
+            *p_sensor_uid = vl53lb_decode_uint64(p_dev->data.cfg.die_data);
         }
     }
 
@@ -230,6 +237,7 @@ vl53lb_error_t vl53lb_get_sensor_uid(vl53lb_configuration_t *p_dev, uint64_t *p_
 vl53lb_error_t vl53lb_get_test_version(vl53lb_configuration_t *p_dev, uint32_t *p_test_version) {
 #define NVM_ADDRESS_TEST_VERSION 123U
     vl53lb_error_t status = VL53LB_ERROR_NONE;
+    uint8_t nvm_data[4];
 
     _LOG_FUNCTION_START("");
 
@@ -248,7 +256,10 @@ vl53lb_error_t vl53lb_get_test_version(vl53lb_configuration_t *p_dev, uint32_t *
             status = vl53lb_write8(p_dev, GO1_NVM_CTRL__READ_WRITE, 0x01);
         }
         if (status == VL53LB_ERROR_NONE) {
-            status = nvm_subset_read(p_dev, (uint8_t *)p_test_version, NVM_ADDRESS_TEST_VERSION, 1, 4);
+            status = nvm_subset_read(p_dev, nvm_data, NVM_ADDRESS_TEST_VERSION, 1, 4);
+        }
+        if (status == VL53LB_ERROR_NONE) {
+            *p_test_version = vl53lb_decode_uint32(nvm_data);
         }
         vl53lb_llutils_nvm_power_down(p_dev);
         vl53lb_llutils_disable_fast_osc(p_dev);
@@ -363,18 +374,19 @@ vl53lb_error_t vl53lb_load_config(vl53lb_configuration_t *p_dev, uint8_t *p_conf
 #define RATE_FRACT_OFFSET      (GO2CFG_HIST_PIPE_CFG__RATE_FRACTIONAL_BITS - GO2CFG_MCU__DEBUG_MODES)
     vl53lb_error_t status = VL53LB_ERROR_NONE;
     uint8_t spare = 0;
+    uint8_t result_packet_enables = 0;
+    uint8_t hist_copy_en = 0;
+    uint16_t highest_address = 0;
+    uint16_t lowest_address = 0;
 
     _LOG_FUNCTION_START("");
 
     if ((p_dev == NULL) || (p_config == NULL) || (size_config != CONFIG_BUFFER_MAX_SIZE)) {
         status = VL53LB_ERROR_INVALID_ARGUMENT;
     } else {
-        p_dev->data.cfg.ranging_mode = p_config[RNG_MODE_OFFSET];
-        p_dev->data.cfg.ranging_it = p_config[UI__REPORT_MODE_OFFSET];
-        p_dev->data.cfg.result_packet_enables = p_config[RPE_OFFSET];
-        p_dev->data.cfg.hist_copy_en = p_config[HCE_OFFSET];
-        p_dev->data.cfg.hist_pipe_rate_fractional_bits = p_config[RATE_FRACT_OFFSET];
-        status = CalcResultPacketAddresses(p_dev, p_dev->data.cfg.result_packet_enables, p_dev->data.cfg.hist_copy_en);
+        result_packet_enables = p_config[RPE_OFFSET];
+        hist_copy_en = p_config[HCE_OFFSET];
+        status = CalcResultPacketAddresses(result_packet_enables, hist_copy_en, &lowest_address, &highest_address);
         if (status == VL53LB_ERROR_NONE) {
             status = vl53lb_llutils_enter_host_accessmode(p_dev);
             if (status == VL53LB_ERROR_NONE) {
@@ -385,7 +397,7 @@ vl53lb_error_t vl53lb_load_config(vl53lb_configuration_t *p_dev, uint8_t *p_conf
             }
 
             if (status == VL53LB_ERROR_NONE) {
-                status = vl53lb_write16(p_dev, GO2HOST_UI__RESULT_END_ADDR, p_dev->data.cfg.highest_address);
+                status = vl53lb_write16(p_dev, GO2HOST_UI__RESULT_END_ADDR, highest_address);
             }
 
             if (status == VL53LB_ERROR_NONE) {
@@ -394,6 +406,16 @@ vl53lb_error_t vl53lb_load_config(vl53lb_configuration_t *p_dev, uint8_t *p_conf
                 if (status == VL53LB_ERROR_NONE) {
                     status = vl53lb_write8(p_dev, GO2CFG__SPARE_0, spare);
                 }
+            }
+
+            if (status == VL53LB_ERROR_NONE) {
+                p_dev->data.cfg.ranging_mode = p_config[RNG_MODE_OFFSET];
+                p_dev->data.cfg.ranging_it = p_config[UI__REPORT_MODE_OFFSET];
+                p_dev->data.cfg.result_packet_enables = result_packet_enables;
+                p_dev->data.cfg.hist_copy_en = hist_copy_en;
+                p_dev->data.cfg.hist_pipe_rate_fractional_bits = p_config[RATE_FRACT_OFFSET];
+                p_dev->data.cfg.highest_address = highest_address;
+                p_dev->data.cfg.lowest_address = lowest_address;
             }
 
             vl53lb_llutils_disable_fast_osc(p_dev);
@@ -432,8 +454,6 @@ vl53lb_error_t vl53lb_set_ranging_mode(vl53lb_configuration_t *p_dev, uint8_t ra
         }
 
         if (status == VL53LB_ERROR_NONE) {
-            p_dev->data.cfg.ranging_mode = ranging_mode;
-            p_dev->data.cfg.start_stop_gpio_not_reg = start_stop_gpio_not_reg;
             status = vl53lb_llutils_enter_host_accessmode(p_dev);
             if (status == VL53LB_ERROR_NONE) {
                 status = vl53lb_llutils_enable_fast_osc(p_dev);
@@ -443,6 +463,10 @@ vl53lb_error_t vl53lb_set_ranging_mode(vl53lb_configuration_t *p_dev, uint8_t ra
             }
             vl53lb_llutils_disable_fast_osc(p_dev);
             vl53lb_llutils_exit_host_accessmode(p_dev);
+            if (status == VL53LB_ERROR_NONE) {
+                p_dev->data.cfg.ranging_mode = ranging_mode;
+                p_dev->data.cfg.start_stop_gpio_not_reg = start_stop_gpio_not_reg;
+            }
         }
     }
     _LOG_FUNCTION_END(status);
@@ -469,7 +493,7 @@ vl53lb_error_t vl53lb_get_ranging_mode(vl53lb_configuration_t *p_dev, uint8_t *p
         }
         vl53lb_llutils_disable_fast_osc(p_dev);
         vl53lb_llutils_exit_host_accessmode(p_dev);
-        if (*p_ranging_mode != p_dev->data.cfg.ranging_mode) {
+        if ((status == VL53LB_ERROR_NONE) && (*p_ranging_mode != p_dev->data.cfg.ranging_mode)) {
             status = VL53LB_ERROR_HOST_NOT_SYNC;
         }
     }
@@ -494,9 +518,6 @@ vl53lb_error_t vl53lb_set_timings(vl53lb_configuration_t *p_dev, uint32_t integr
     } else if (tdither_max > MAX_TDITHER_MAX) {
         status = VL53LB_ERROR_INVALID_ARGUMENT;
     } else {
-        p_dev->data.cfg.integration_time_us = integration_time_us;
-        p_dev->data.cfg.ranging_frequency_hz = ranging_frequency_hz;
-        p_dev->data.cfg.tdither_max = tdither_max;
         status = vl53lb_llutils_enter_host_accessmode(p_dev);
         if (status == VL53LB_ERROR_NONE) {
             status = vl53lb_llutils_enable_fast_osc(p_dev);
@@ -512,6 +533,11 @@ vl53lb_error_t vl53lb_set_timings(vl53lb_configuration_t *p_dev, uint32_t integr
         }
         vl53lb_llutils_disable_fast_osc(p_dev);
         vl53lb_llutils_exit_host_accessmode(p_dev);
+        if (status == VL53LB_ERROR_NONE) {
+            p_dev->data.cfg.integration_time_us = integration_time_us;
+            p_dev->data.cfg.ranging_frequency_hz = ranging_frequency_hz;
+            p_dev->data.cfg.tdither_max = tdither_max;
+        }
     }
 
     _LOG_FUNCTION_END(status);
@@ -544,9 +570,11 @@ vl53lb_error_t vl53lb_get_timings(vl53lb_configuration_t *p_dev, uint32_t *p_int
         }
         vl53lb_llutils_disable_fast_osc(p_dev);
         vl53lb_llutils_exit_host_accessmode(p_dev);
-        p_dev->data.cfg.integration_time_us = *p_integration_time_us;
-        p_dev->data.cfg.ranging_frequency_hz = *p_ranging_frequency_hz;
-        p_dev->data.cfg.tdither_max = *p_tdither_max;
+        if (status == VL53LB_ERROR_NONE) {
+            p_dev->data.cfg.integration_time_us = *p_integration_time_us;
+            p_dev->data.cfg.ranging_frequency_hz = *p_ranging_frequency_hz;
+            p_dev->data.cfg.tdither_max = *p_tdither_max;
+        }
     }
 
     _LOG_FUNCTION_END(status);
@@ -706,6 +734,8 @@ vl53lb_error_t vl53lb_start_ranging(vl53lb_configuration_t *p_dev) {
 vl53lb_error_t vl53lb_stop_ranging(vl53lb_configuration_t *p_dev) {
     vl53lb_error_t status = VL53LB_ERROR_NONE;
     uint8_t val8;
+    uint8_t mcu_active;
+    uint8_t status_error_flag;
     uint8_t loops = 0;
     uint16_t Value;
     uint8_t data_status;
@@ -732,34 +762,46 @@ vl53lb_error_t vl53lb_stop_ranging(vl53lb_configuration_t *p_dev) {
                 status = vl53lb_write8(p_dev, GO2HOST_INT__RANGE_START_STOP, 0x1);
             }
         }
+        if (status != VL53LB_ERROR_NONE) {
+            _LOG_TRACE_PRINT("\nStop command failed status %d\n\n", status);
+        }
         if (status == VL53LB_ERROR_NONE) {
             loops = 0;
             do {
                 status = vl53lb_read8(p_dev, GO2HOST_STATUS__SYSTEM_STATUS, &val8);
                 if (status != VL53LB_ERROR_NONE) {
                     vl53lb_wait_us(p_dev, 1350);
-                    loops++;
                 }
+                loops++;
             } while ((status != VL53LB_ERROR_NONE) && (loops < 5U));
             if (status != VL53LB_ERROR_NONE) {
                 status = VL53LB_ERROR_STOP_RANGING_FAILED;
-                _LOG_TRACE_PRINT("\nStop Ranging failed\n\n");
+                _LOG_TRACE_PRINT("\nStop Ranging failed to read system status register\n\n");
             } else {
-                if ((val8 & 2U) == 2U) {
-                    loops = 0;
-                    do {
-                        status = vl53lb_read16(p_dev, p_dev->data.cfg.highest_address, &Value);
-                        vl53lb_wait_us(p_dev, 100);
-                        if (status == VL53LB_ERROR_NONE) {
+                mcu_active = (val8 & 2U);
+                if (mcu_active == 2U) {
+                    status = vl53lb_read16(p_dev, p_dev->data.cfg.highest_address, &Value);
+                    vl53lb_wait_us(p_dev, 100);
+                    if (status == VL53LB_ERROR_NONE) {
+                        loops = 0;
+                        do {
                             status = vl53lb_read8(p_dev, GO2HOST_STATUS__SYSTEM_STATUS, &val8);
+                            if (status != VL53LB_ERROR_NONE) {
+                                vl53lb_wait_us(p_dev, 100);
+                            } else {
+                                mcu_active = (val8 & 2U);
+                            }
+                            loops++;
+                        } while ((mcu_active == 2U) && (loops < 5U));
+                        if (mcu_active == 2U) {
+                            _LOG_TRACE_PRINT("\nStatus register indicates device is still active\n\n");
+                            status = VL53LB_ERROR_NEED_FOR_XSHUT_RESET;
+                        } else {
+                            device_has_stopped = true;
                         }
-                        vl53lb_wait_us(p_dev, 100);
-                        loops++;
-                    } while (((val8 & 2U) == 2U) && (loops < 5U));
-                    if ((val8 & 2U) == 2U) {
-                        status = VL53LB_ERROR_NEED_FOR_XSHUT_RESET;
                     } else {
-                        device_has_stopped = true;
+                        _LOG_TRACE_PRINT("\nStop Ranging failed to read end of result packet\n\n");
+                        status = VL53LB_ERROR_STOP_RANGING_FAILED;
                     }
                 } else {
                     device_has_stopped = true;
@@ -767,14 +809,23 @@ vl53lb_error_t vl53lb_stop_ranging(vl53lb_configuration_t *p_dev) {
                 if (device_has_stopped) {
                     status = vl53lb_read8(p_dev, GO1RSLRO_RNG_META_DATA__STATUS, &data_status);
                     if (status == VL53LB_ERROR_NONE) {
-                        if ((data_status & 2U) == 2U) {
+                        status_error_flag = (data_status & 2U);
+                        if (status_error_flag == 2U) {
+                            _LOG_TRACE_PRINT(
+                                "\nError bit set in result packet, need for error clearing by cycling retention\n\n");
                             status = VL53LB_ERROR_NEED_CYCLE_RETENTION;
                         } else {
                             status = vl53lb_read16(p_dev, p_dev->data.cfg.highest_address, &Value);
                             if (status == VL53LB_ERROR_NONE) {
                                 p_dev->data.cfg.is_running = 0;
+                            } else {
+                                _LOG_TRACE_PRINT("\nStop Ranging failed to read end of result packet, last step\n\n");
+                                status = VL53LB_ERROR_STOP_RANGING_FAILED;
                             }
                         }
+                    } else {
+                        _LOG_TRACE_PRINT("\nStop Ranging failed to read packet error bits\n\n");
+                        status = VL53LB_ERROR_STOP_RANGING_FAILED;
                     }
                 }
             }
@@ -1177,7 +1228,8 @@ vl53lb_error_t vl53lb_get_range_packet(vl53lb_configuration_t *p_dev, vl53lb_ran
 
     if ((p_dev == NULL) || (p_range_packet == NULL) || (p_size == NULL)) {
         status = VL53LB_ERROR_INVALID_ARGUMENT;
-        _LOG_TRACE_PRINT("\nInvalid argument: p_dev or p_range_packet or p_size is NULL\n\n");
+        _LOG_TRACE_PRINT("\nInvalid argument: p_dev %x or p_range_packet %x or p_size %x is NULL\n\n", (uint32_t)p_dev,
+                         (uint32_t)p_range_packet, (uint32_t)p_size);
     } else {
         *p_size = 0;
         status = vl53lb_read(p_dev, GO1HISTRM_INT_MAP__SPARE_0, (uint8_t *)(p_dev->data.u.read_buffer),
@@ -1193,7 +1245,10 @@ vl53lb_error_t vl53lb_get_range_packet(vl53lb_configuration_t *p_dev, vl53lb_ran
             }
             size = high - low;
             size++;
-            if (size <= RAW_RANGING_MAX_SIZE) {
+            if (size > RAW_RANGING_MAX_SIZE) {
+                status = VL53LB_ERROR_INVALID_ARGUMENT;
+                _LOG_TRACE_PRINT("\nInvalid configuration: size %d exceeds RAW_RANGING_MAX_SIZE\n\n", size);
+            } else {
                 status = _select_results(p_dev, p_range_packet, p_size);
                 if (status == VL53LB_ERROR_NONE) {
                     if (high != p_dev->data.cfg.highest_address) {
@@ -1205,7 +1260,7 @@ vl53lb_error_t vl53lb_get_range_packet(vl53lb_configuration_t *p_dev, vl53lb_ran
                 }
             }
         } else {
-            status = VL53LB_ERROR_INVALID_ARGUMENT;
+            _LOG_TRACE_PRINT("\\nError reading range packet status=%d\\n\\n", status);
         }
     }
 
@@ -1214,8 +1269,8 @@ vl53lb_error_t vl53lb_get_range_packet(vl53lb_configuration_t *p_dev, vl53lb_ran
     return status;
 }
 
-static vl53lb_error_t CalcResultPacketAddresses(vl53lb_configuration_t *p_dev, uint8_t result_packet_enables,
-                                                uint8_t hist_copy_en) {
+static vl53lb_error_t CalcResultPacketAddresses(uint8_t result_packet_enables, uint8_t hist_copy_en,
+                                                uint16_t *p_lowest_addr, uint16_t *p_highest_addr) {
 #define check_copy_ref_intensity_map_data_en(byte) (bitcheck(byte, 0))
 #define check_copy_ref_histogram_bin_data_en(byte) (bitcheck(byte, 1))
 #define check_copy_rtn_intensity_map_data_en(byte) (bitcheck(byte, 2))
@@ -1317,8 +1372,8 @@ static vl53lb_error_t CalcResultPacketAddresses(vl53lb_configuration_t *p_dev, u
     if (highest_addr < lowest_addr) {
         status = VL53LB_ERROR_INVALID_ARGUMENT;
     } else {
-        p_dev->data.cfg.lowest_address = lowest_addr;
-        p_dev->data.cfg.highest_address = highest_addr;
+        *p_lowest_addr = lowest_addr;
+        *p_highest_addr = highest_addr;
     }
 
     return status;
@@ -1352,7 +1407,7 @@ vl53lb_error_t vl53lb_run_ir_sequence(vl53lb_configuration_t *p_dev, uint16_t in
     }
     *p_last = index;
     buffer = p_dev->data.u.ir_buffer;
-    if (index > (IR_BUFFER_MAX_SIZE - 3U)) {
+    if (index > (IR_BUFFER_MAX_SIZE - 4U)) {
         return VL53LB_ERROR_INVALID_ARGUMENT;
     }
     pulse_width = buffer[index++];
@@ -1401,7 +1456,9 @@ vl53lb_error_t vl53lb_run_ir_sequence(vl53lb_configuration_t *p_dev, uint16_t in
         actual_delay = buffer[index++];
     }
 
-    if ((status != VL53LB_ERROR_NONE) || (index == IR_BUFFER_MAX_SIZE)) {
+    if (status != VL53LB_ERROR_NONE) {
+        vl53lb_write_gpio(p_dev, 2, 1);
+    } else if (actual_delay != IR_END_OF_SEQUENCE) {
         status = VL53LB_ERROR_INVALID_ARGUMENT;
         vl53lb_write_gpio(p_dev, 2, 1);
     }
@@ -1463,16 +1520,20 @@ vl53lb_error_t vl53lb_read_nvm_values(vl53lb_configuration_t *p_dev, uint8_t *p_
                                       uint16_t bytes_to_copy) {
 
     vl53lb_error_t status = VL53LB_ERROR_NONE;
+    uint16_t nvm_words_asked;
     uint8_t words_to_read;
 
     _LOG_FUNCTION_START("");
 
-    words_to_read = (uint8_t)((bytes_to_copy + 3U) / 4U);
-    if ((p_dev == NULL) || (p_data == NULL) || ((start_addr + words_to_read) > 128U) || (bytes_to_copy == 0U)) {
+    if ((p_dev == NULL) || (p_data == NULL) || (bytes_to_copy == 0U) || (bytes_to_copy > (128U * 4U)) ||
+        ((uint32_t)start_addr + (((uint32_t)bytes_to_copy + 3U) / 4U) > 128U)) {
         status = VL53LB_ERROR_INVALID_ARGUMENT;
         _LOG_TRACE_PRINT(
             "\nInvalid argument: p_dev or p_data is start_addr & bytes_to_copy combination is invalid\n\n");
     } else {
+        nvm_words_asked = bytes_to_copy + 3U;
+        nvm_words_asked /= 4U;
+        words_to_read = (uint8_t)nvm_words_asked;
         status = vl53lb_llutils_enter_host_accessmode(p_dev);
         if (status == VL53LB_ERROR_NONE) {
             status = vl53lb_llutils_enable_fast_osc(p_dev);
@@ -1602,16 +1663,28 @@ vl53lb_error_t vl53lb_set_detection_thresholds(vl53lb_configuration_t *p_dev, vl
         }
 
         if (status == VL53LB_ERROR_NONE) {
-            vl53lb_write8(p_dev, GO2CFG_NOTIFICATION__MODE, p_thresholds->notification_mode);
-            vl53lb_write8(p_dev, GO2CFG_THRESHOLD__MODE, mode);
-            vl53lb_write16(p_dev, GO2CFG_THRESHOLD__DISTANCE_UPPER, p_thresholds->threshold_distance_upper);
-            vl53lb_write16(p_dev, GO2CFG_THRESHOLD__DISTANCE_LOWER, p_thresholds->threshold_distance_lower);
-            vl53lb_write32(p_dev, GO2CFG_THRESHOLD__PK_RATE_UPPER,
-                           p_thresholds->threshold_pk_rate_upper & MAX_PEAK_RATE_THRESHOLD);
-            vl53lb_write32(p_dev, GO2CFG_THRESHOLD__PK_RATE_LOWER,
-                           p_thresholds->threshold_pk_rate_lower & MAX_PEAK_RATE_THRESHOLD);
-            vl53lb_write16(p_dev, GO2CFG_THRESHOLD__SNR_CONFIDENCE_THRESHOLD,
-                           p_thresholds->threshold_snr_confidence_threshold);
+            status = vl53lb_write8(p_dev, GO2CFG_NOTIFICATION__MODE, p_thresholds->notification_mode);
+        }
+        if (status == VL53LB_ERROR_NONE) {
+            status = vl53lb_write8(p_dev, GO2CFG_THRESHOLD__MODE, mode);
+        }
+        if (status == VL53LB_ERROR_NONE) {
+            status = vl53lb_write16(p_dev, GO2CFG_THRESHOLD__DISTANCE_UPPER, p_thresholds->threshold_distance_upper);
+        }
+        if (status == VL53LB_ERROR_NONE) {
+            status = vl53lb_write16(p_dev, GO2CFG_THRESHOLD__DISTANCE_LOWER, p_thresholds->threshold_distance_lower);
+        }
+        if (status == VL53LB_ERROR_NONE) {
+            status = vl53lb_write32(p_dev, GO2CFG_THRESHOLD__PK_RATE_UPPER,
+                                    p_thresholds->threshold_pk_rate_upper & MAX_PEAK_RATE_THRESHOLD);
+        }
+        if (status == VL53LB_ERROR_NONE) {
+            status = vl53lb_write32(p_dev, GO2CFG_THRESHOLD__PK_RATE_LOWER,
+                                    p_thresholds->threshold_pk_rate_lower & MAX_PEAK_RATE_THRESHOLD);
+        }
+        if (status == VL53LB_ERROR_NONE) {
+            status = vl53lb_write16(p_dev, GO2CFG_THRESHOLD__SNR_CONFIDENCE_THRESHOLD,
+                                    p_thresholds->threshold_snr_confidence_threshold);
         }
 
         vl53lb_llutils_disable_fast_osc(p_dev);
@@ -1639,16 +1712,30 @@ vl53lb_error_t vl53lb_get_detection_thresholds(vl53lb_configuration_t *p_dev, vl
         }
 
         if (status == VL53LB_ERROR_NONE) {
-            vl53lb_read8(p_dev, GO2CFG_NOTIFICATION__MODE, &(p_thresholds->notification_mode));
-            vl53lb_read8(p_dev, GO2CFG_THRESHOLD__MODE, &mode);
-            vl53lb_read16(p_dev, GO2CFG_THRESHOLD__DISTANCE_UPPER, &(p_thresholds->threshold_distance_upper));
-            vl53lb_read16(p_dev, GO2CFG_THRESHOLD__DISTANCE_LOWER, &(p_thresholds->threshold_distance_lower));
-            vl53lb_read32(p_dev, GO2CFG_THRESHOLD__PK_RATE_UPPER, &pk_rate);
+            status = vl53lb_read8(p_dev, GO2CFG_NOTIFICATION__MODE, &(p_thresholds->notification_mode));
+        }
+        if (status == VL53LB_ERROR_NONE) {
+            status = vl53lb_read8(p_dev, GO2CFG_THRESHOLD__MODE, &mode);
+        }
+        if (status == VL53LB_ERROR_NONE) {
+            status = vl53lb_read16(p_dev, GO2CFG_THRESHOLD__DISTANCE_UPPER, &(p_thresholds->threshold_distance_upper));
+        }
+        if (status == VL53LB_ERROR_NONE) {
+            status = vl53lb_read16(p_dev, GO2CFG_THRESHOLD__DISTANCE_LOWER, &(p_thresholds->threshold_distance_lower));
+        }
+        if (status == VL53LB_ERROR_NONE) {
+            status = vl53lb_read32(p_dev, GO2CFG_THRESHOLD__PK_RATE_UPPER, &pk_rate);
             p_thresholds->threshold_pk_rate_upper = pk_rate & MAX_PEAK_RATE_THRESHOLD;
-            vl53lb_read32(p_dev, GO2CFG_THRESHOLD__PK_RATE_LOWER, &pk_rate);
+        }
+        if (status == VL53LB_ERROR_NONE) {
+            status = vl53lb_read32(p_dev, GO2CFG_THRESHOLD__PK_RATE_LOWER, &pk_rate);
             p_thresholds->threshold_pk_rate_lower = pk_rate & MAX_PEAK_RATE_THRESHOLD;
-            vl53lb_read16(p_dev, GO2CFG_THRESHOLD__SNR_CONFIDENCE_THRESHOLD,
-                          &(p_thresholds->threshold_snr_confidence_threshold));
+        }
+        if (status == VL53LB_ERROR_NONE) {
+            status = vl53lb_read16(p_dev, GO2CFG_THRESHOLD__SNR_CONFIDENCE_THRESHOLD,
+                                   &(p_thresholds->threshold_snr_confidence_threshold));
+        }
+        if (status == VL53LB_ERROR_NONE) {
             p_thresholds->threshold_distance_mode = (mode & 0x07U);
             p_thresholds->threshold_pk_rate_mode = ((mode >> 3) & 0x07U);
             p_thresholds->threshold_no_distance = (mode >> 6) & 0x01U;

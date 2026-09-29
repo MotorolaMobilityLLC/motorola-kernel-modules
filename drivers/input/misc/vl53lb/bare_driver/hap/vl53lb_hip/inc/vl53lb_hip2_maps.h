@@ -10,13 +10,14 @@
 *
 *******************************************************************************/
 
-#ifndef __VL53LB_HIP2_MAPS_H__
-#define __VL53LB_HIP2_MAPS_H__
+#ifndef VL53LB_HIP2_MAPS_H_
+#define VL53LB_HIP2_MAPS_H_
 
 #include "vl53lb_hap_types.h"
 #include "vl53lb_hap_common_structs.h"
 #include "vl53lb_hap_common_maps.h"
 #include "vl53lb_hip2_structs.h"
+#include "vl53lb_hip_xshape_maps.h"
 #include "vl53lb_hip_xtalk_hist_maps.h"
 #include "vl53lb_hip_xmon_maps.h"
 #include "vl53lb_hip_corr1_maps.h"
@@ -33,6 +34,7 @@ struct vl53lb_hip2_algo {
 	struct vl53lb_hip2_cfg_data             cfg;
 	struct vl53lb_hip2_ip_data              ip;
 	struct vl53lb_hap_xtalk_shape_data      shape;
+	struct vl53lb_hip_xshape_algo           xshape;
 	struct vl53lb_hip_xmon_algo             xmon;
 	struct vl53lb_hip_corr1_algo            corr;
 	struct vl53lb_hip_pw_hist_algo          pw_hist;

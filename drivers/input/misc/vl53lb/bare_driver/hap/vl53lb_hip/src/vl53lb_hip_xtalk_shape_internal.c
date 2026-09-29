@@ -18,7 +18,32 @@
 #include "vl53lb_maths.h"
 #include "vl53lb_hip_maths_defs.h"
 #include "vl53lb_hip_xtalk_shape_internal.h"
-#include "vl53lb_hip_xtalk_shape_errors.h"
+#include "vl53lb_hip_xshape_errors.h"
+
+void vl53lb_hip_xtalk_shape_set_lut(
+	struct  vl53lb_hap_hist_pipe_cal_xtalk_shape  *plut,
+	struct  vl53lb_hip_xshape_algo                *palgo)
+{
+
+	uint32_t i = 0U;
+	uint32_t tmp32u = 0U;
+
+	memcpy(
+		&(palgo->lut_applied),
+		plut,
+		sizeof(struct vl53lb_hap_hist_pipe_cal_xtalk_shape));
+
+	for (i = 0U; i < VL53LB_DEF__SHAPE_LEAKY_INIT_SIZE; i++) {
+		tmp32u =
+			VL53LB_MUL_32X32_32(
+				(uint32_t)plut->leaky_init[i],
+				palgo->cfg.leaky_init_scale_factor[i],
+				12U);
+
+		palgo->lut_applied.leaky_init[i] =
+			(tmp32u > 0xFFFFU) ? (uint16_t)0xFFFFU : (uint16_t)tmp32u;
+	}
+}
 
 void vl53lb_hip_xtalk_shape_clear(
 	const uint32_t                        median_bin,

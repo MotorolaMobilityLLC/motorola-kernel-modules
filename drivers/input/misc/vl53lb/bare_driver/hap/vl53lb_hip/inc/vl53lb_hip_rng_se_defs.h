@@ -10,8 +10,8 @@
 *
 *******************************************************************************/
 
-#ifndef __VL53LB_HIP_RNG_SE_DEFS_H__
-#define __VL53LB_HIP_RNG_SE_DEFS_H__
+#ifndef VL53LB_HIP_RNG_SE_DEFS_H_
+#define VL53LB_HIP_RNG_SE_DEFS_H_
 
 #include "vl53lb_hap_types.h"
 
@@ -30,10 +30,28 @@ extern "C" {
 #define VL53LB_DEF__RNG_SIGMA_COEFF__ROUND \
 	((uint32_t) 2048U)
 #define VL53LB_DEF__RNG_SIGMA_COEFF__MIN \
-	((uint32_t) 0U)
+	((uint32_t) 1U)
 #define VL53LB_DEF__RNG_SIGMA_COEFF__MAX \
 	((uint32_t) 65535U)
-#define VL53LB_DEF__RNG_SIGMA_EVENTS__MAX \
+#define VL53LB_DEF__RNG_SE_INPUT_EVENTS__INTEGER_BITS \
+	((uint32_t) 28U)
+#define VL53LB_DEF__RNG_SE_INPUT_EVENTS__FRAC_BITS \
+	((uint32_t) 0U)
+#define VL53LB_DEF__RNG_SE_INPUT_EVENTS__SZ_BITS \
+	((uint32_t) 28U)
+#define VL53LB_DEF__RNG_SE_INPUT_EVENTS__MIN \
+	((uint32_t) 0U)
+#define VL53LB_DEF__RNG_SE_INPUT_EVENTS__MAX \
+	((uint32_t) 268435455U)
+#define VL53LB_DEF__RNG_SE_INTERNAL_EVENTS__INTEGER_BITS \
+	((uint32_t) 27U)
+#define VL53LB_DEF__RNG_SE_INTERNAL_EVENTS__FRAC_BITS \
+	((uint32_t) 0U)
+#define VL53LB_DEF__RNG_SE_INTERNAL_EVENTS__SZ_BITS \
+	((uint32_t) 27U)
+#define VL53LB_DEF__RNG_SE_INTERNAL_EVENTS__MIN \
+	((uint32_t) 0U)
+#define VL53LB_DEF__RNG_SE_INTERNAL_EVENTS__MAX \
 	((uint32_t) 134217727U)
 #define VL53LB_DEF__RNG_SIGMA_MM__INTEGER_BITS \
 	((uint32_t) 10U)

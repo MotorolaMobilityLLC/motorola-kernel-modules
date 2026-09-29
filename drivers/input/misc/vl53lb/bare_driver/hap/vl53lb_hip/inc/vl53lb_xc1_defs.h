@@ -10,15 +10,34 @@
 *
 *******************************************************************************/
 
-#ifndef __VL53LB_XC1_DEFS_H__
-#define __VL53LB_XC1_DEFS_H__
+#ifndef VL53LB_XC1_DEFS_H_
+#define VL53LB_XC1_DEFS_H_
 
 #include "vl53lb_hap_types.h"
+#include "vl53lb_hap_common_defs.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
+#define VL53LB_DEF__XC1_DISTANCE_MODE_SIZE \
+	((uint32_t) 5U)
+#define VL53LB_DEF__XC1_CFG_RATE_FRAC_BITS__MIN \
+	((uint32_t) 12U)
+#define VL53LB_DEF__XC1_CFG_RATE_FRAC_BITS__MAX \
+	((uint32_t) 20U)
+#define VL53LB_DEF__XC1_CFG_RATE_SCALER__MIN \
+	((uint32_t) 1U)
+#define VL53LB_DEF__XC1_CFG_RATE_SCALER__MAX \
+	((uint32_t) 8192U)
+#define VL53LB_DEF__XC1_CFG_SHAPE_LUT_SIZE__MIN \
+	((uint32_t) 1U)
+#define VL53LB_DEF__XC1_CFG_SHAPE_LUT_SIZE__MAX \
+	((uint32_t) VL53LB_DEF__SHAPE_LUT_SIZE)
+#define VL53LB_DEF__XC1_CFG_SHAPE_MEDIAN_BIN__MIN \
+	((uint32_t) 0U)
+#define VL53LB_DEF__XC1_CFG_SHAPE_MEDIAN_BIN__MAX \
+	((uint32_t) VL53LB_DEF__SHAPE_LUT_SIZE - 1U)
 #define VL53LB_DEF__XC1_MAX_SAMPLES \
 	((uint32_t) 128U)
 #define VL53LB_DEF__XC1_MAX_SHAPE_MAX_BINS \

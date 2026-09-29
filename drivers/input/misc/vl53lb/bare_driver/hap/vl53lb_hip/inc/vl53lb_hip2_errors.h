@@ -10,8 +10,8 @@
 *
 *******************************************************************************/
 
-#ifndef __VL53LB_HIP2_ERRORS_H__
-#define __VL53LB_HIP2_ERRORS_H__
+#ifndef VL53LB_HIP2_ERRORS_H_
+#define VL53LB_HIP2_ERRORS_H_
 
 #include "vl53lb_hap_common_errors.h"
 #include "vl53lb_hap_types.h"

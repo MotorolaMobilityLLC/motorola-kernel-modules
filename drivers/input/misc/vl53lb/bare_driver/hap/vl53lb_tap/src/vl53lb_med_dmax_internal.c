@@ -49,7 +49,6 @@ int32_t vl53lb_dmax_calc_dss_effective_spad_count(
 {
 
 	int32_t  status = VL53LB_MED_DMAX_NO_ERROR;
-	uint64_t tmp64u = 0U;
 	uint32_t  error = 0U;
 
 	if (pip->target_reflectance_pc > 0U) {
@@ -75,9 +74,11 @@ int32_t vl53lb_dmax_calc_dss_effective_spad_count(
 			pip->dcr_rate_fractional_bits,
 			20U);
 
-	tmp64u = VL53LB_MUL_32X32_64(pint->aligned_amb_mcps_per_spad,
-				     pint->amb_reflectance_ratio);
-	pint->scaled_amb_mcps_per_spad = (uint32_t)(tmp64u >> 12U);
+	pint->scaled_amb_mcps_per_spad =
+	vl53lb_maths_mult_32x32_32(
+		pint->aligned_amb_mcps_per_spad,
+		pint->amb_reflectance_ratio,
+		12U);
 
 	switch (palgo_cfg->dmax_amb_mode_sel) {
 	case VL53LB_DMAX_AMB_MODE_SEL__FMT_DARK:
@@ -90,11 +91,14 @@ int32_t vl53lb_dmax_calc_dss_effective_spad_count(
 	case VL53LB_DMAX_AMB_MODE_SEL__HOST:
 		pint->total_mcps_per_spad = pint->aligned_amb_mcps_per_spad;
 		break;
-	default:
-
+	case VL53LB_DMAX_AMB_MODE_SEL__SYSTEM_MODEL:
 		pint->total_mcps_per_spad = pint->scaled_amb_mcps_per_spad;
 		pint->total_mcps_per_spad += pint->aligned_dcr_mcps_per_spad;
 		break;
+	default:
+		VL53LB_HAP_LOGD(
+			"Invalid amb mode selection\n");
+		return VL53LB_MED_DMAX_INVALID_AMB_MODE;
 	}
 
 	pint->total_mcps_per_spad >>= 4U;
@@ -257,7 +261,7 @@ void vl53lb_dmax_calc_wrap_dmax_mm(
 	if (pop->wrap_dmax_mm > VL53LB_DEF__WRAP_DMAX_MM__MAX) {
 		pop->wrap_dmax_mm = VL53LB_DEF__WRAP_DMAX_MM__MAX;
 		VL53LB_HAP_LOGD(
-			"Invalid wrap_dmax_mm %u > max %u\n",
+			"Clipping wrap_dmax_mm %u > max %u\n",
 			pop->wrap_dmax_mm,
 			VL53LB_DEF__WRAP_DMAX_MM__MAX);
 	}
@@ -288,7 +292,8 @@ int32_t vl53lb_dmax_calc_amb_rate_mcps_per_spad(
 				&(pffp->tmp0),
 				&(pffp->tmp1),
 				&(prate->amb_rate_mcps));
-		if (status < VL53LB_MED_DMAX_NO_ERROR) {
+
+		if (status != VL53LB_MED_DMAX_NO_ERROR) {
 			status = vl53lb_hap_error_handler(
 			(uint8_t)VL53LB_MEDIAN_DMAX_ID,
 			(uint8_t)VL53LB_MED_DMAX_FUNC_ID__CALC_AMB_RATE,
@@ -307,7 +312,7 @@ int32_t vl53lb_dmax_calc_amb_rate_mcps_per_spad(
 				&(prate->amb_rate_mcps),
 				&(pffp->tmp2),
 				&(prate->amb_rate_mcps_per_spad));
-		if (status < VL53LB_MED_DMAX_NO_ERROR) {
+		if (status != VL53LB_MED_DMAX_NO_ERROR) {
 			status = vl53lb_hap_error_handler(
 			(uint8_t)VL53LB_MEDIAN_DMAX_ID,
 			(uint8_t)VL53LB_MED_DMAX_FUNC_ID__CALC_AMB_RATE,
@@ -399,7 +404,7 @@ int32_t vl53lb_dmax_calc_sig_events_scaler(
 			&(pffp->tmp0),
 			&(pffp->tmp1),
 			&(pint->sig_rate_scaler));
-	if (status < VL53LB_MED_DMAX_NO_ERROR) {
+	if (status != VL53LB_MED_DMAX_NO_ERROR) {
 		status = vl53lb_hap_error_handler(
 			(uint8_t)VL53LB_MEDIAN_DMAX_ID,
 			(uint8_t)VL53LB_MED_DMAX_FUNC_ID__SIG_EVENTS_SCALER,
@@ -417,7 +422,8 @@ int32_t vl53lb_dmax_calc_sig_events_scaler(
 			&(pint->sig_rate_scaler),
 			&(pffp->tmp2),
 			&(pint->sig_events_scaler));
-	if (status < VL53LB_MED_DMAX_NO_ERROR) {
+
+	if (status != VL53LB_MED_DMAX_NO_ERROR) {
 		status = vl53lb_hap_error_handler(
 			(uint8_t)VL53LB_MEDIAN_DMAX_ID,
 			(uint8_t)VL53LB_MED_DMAX_FUNC_ID__SIG_EVENTS_SCALER,
@@ -438,7 +444,7 @@ int32_t vl53lb_dmax_calc_sig_events_1m(
 				&(pint->cal_rate_mcps_per_spad),
 				&(pint->sig_events_scaler),
 				&(pevents->sig_events_1m));
-	if (status < VL53LB_MED_DMAX_NO_ERROR) {
+	if (status != VL53LB_MED_DMAX_NO_ERROR) {
 		VL53LB_HAP_LOGD("Error %d\n", status);
 		status = vl53lb_hap_error_handler(
 				(uint8_t)VL53LB_MEDIAN_DMAX_ID,
@@ -478,7 +484,7 @@ int32_t vl53lb_dmax_calc_amb_events_scaler(
 				&(pffp->tmp0),
 				&(pffp->tmp1),
 				&(pint->amb_rate_scaler));
-		if (status < VL53LB_MED_DMAX_NO_ERROR) {
+		if (status != VL53LB_MED_DMAX_NO_ERROR) {
 			status = vl53lb_hap_error_handler(
 				(uint8_t)VL53LB_MEDIAN_DMAX_ID,
 				(uint8_t)VL53LB_MED_DMAX_FUNC_ID__AMB_EVENTS_SCALER,
@@ -510,7 +516,7 @@ int32_t vl53lb_dmax_calc_amb_events_scaler(
 			&(pint->amb_rate_scaler),
 			&(pffp->tmp3),
 			&(pint->amb_events_scaler));
-	if (status < VL53LB_MED_DMAX_NO_ERROR) {
+	if (status != VL53LB_MED_DMAX_NO_ERROR) {
 		status = vl53lb_hap_error_handler(
 			(uint8_t)VL53LB_MEDIAN_DMAX_ID,
 			(uint8_t)VL53LB_MED_DMAX_FUNC_ID__AMB_EVENTS_SCALER,
@@ -536,7 +542,7 @@ int32_t vl53lb_dmax_calc_amb_events(
 			&(pint->amb_events_scaler),
 			&(prate->amb_rate_mcps_per_spad),
 			&(pevents->amb_events));
-	if (status < VL53LB_MED_DMAX_NO_ERROR) {
+	if (status != VL53LB_MED_DMAX_NO_ERROR) {
 		VL53LB_HAP_LOGD(
 			"Error %d\n", status);
 		status = vl53lb_hap_error_handler(
@@ -576,7 +582,7 @@ int32_t vl53lb_dmax_calc_dcr_events_scaler(
 				&(pffp->tmp0),
 				&(pffp->tmp1),
 				&(pffp->tmp2));
-		if (status < VL53LB_MED_DMAX_NO_ERROR) {
+		if (status != VL53LB_MED_DMAX_NO_ERROR) {
 			VL53LB_HAP_LOGD(
 				"Error %d\n", status);
 			status = vl53lb_hap_error_handler(
@@ -629,7 +635,7 @@ int32_t vl53lb_dmax_calc_dcr_events(
 			&(pffp->tmp0),
 			&(pevents->dcr_events));
 
-	if (status < VL53LB_MED_DMAX_NO_ERROR) {
+	if (status != VL53LB_MED_DMAX_NO_ERROR) {
 		VL53LB_HAP_LOGD(
 			"Error %d\n", status);
 		status = vl53lb_hap_error_handler(
@@ -661,7 +667,7 @@ int32_t vl53lb_dmax_calc_amb_dmax_mm(
 			&(pffp->tmp0),
 			&(pffp->tmp0),
 			&(pint->dmax_snr_sq));
-	if (status < VL53LB_MED_DMAX_NO_ERROR) {
+	if (status != VL53LB_MED_DMAX_NO_ERROR) {
 		VL53LB_HAP_LOGD("Error %d\n", status);
 		status = vl53lb_hap_error_handler(
 				(uint8_t)VL53LB_MEDIAN_DMAX_ID,
@@ -675,7 +681,7 @@ int32_t vl53lb_dmax_calc_amb_dmax_mm(
 			&(pint->dmax_snr_sq),
 			&(pint->dmax_snr_sq),
 			&(pint->dmax_snr_sq_sq));
-	if (status < VL53LB_MED_DMAX_NO_ERROR) {
+	if (status != VL53LB_MED_DMAX_NO_ERROR) {
 		VL53LB_HAP_LOGD("Error %d\n", status);
 		status = vl53lb_hap_error_handler(
 				(uint8_t)VL53LB_MEDIAN_DMAX_ID,
@@ -691,7 +697,7 @@ int32_t vl53lb_dmax_calc_amb_dmax_mm(
 			&(pffp->tmp1),
 			&(pevents->sig_events_1m),
 			&(pint->dmax_numerator));
-	if (status < VL53LB_MED_DMAX_NO_ERROR) {
+	if (status != VL53LB_MED_DMAX_NO_ERROR) {
 		VL53LB_HAP_LOGD("Error %d\n", status);
 		status = vl53lb_hap_error_handler(
 				(uint8_t)VL53LB_MEDIAN_DMAX_ID,
@@ -705,7 +711,7 @@ int32_t vl53lb_dmax_calc_amb_dmax_mm(
 			&(pevents->amb_events),
 			&(pevents->dcr_events),
 			&(pint->dmax_demominator_sq));
-	if (status < VL53LB_MED_DMAX_NO_ERROR) {
+	if (status != VL53LB_MED_DMAX_NO_ERROR) {
 		VL53LB_HAP_LOGD("Error %d\n", status);
 		status = vl53lb_hap_error_handler(
 				(uint8_t)VL53LB_MEDIAN_DMAX_ID,
@@ -719,7 +725,7 @@ int32_t vl53lb_dmax_calc_amb_dmax_mm(
 			&(pint->dmax_snr_sq),
 			&(pint->dmax_demominator_sq),
 			&(pint->dmax_demominator_sq));
-	if (status < VL53LB_MED_DMAX_NO_ERROR) {
+	if (status != VL53LB_MED_DMAX_NO_ERROR) {
 		VL53LB_HAP_LOGD("Error %d\n", status);
 		status = vl53lb_hap_error_handler(
 				(uint8_t)VL53LB_MEDIAN_DMAX_ID,
@@ -735,7 +741,7 @@ int32_t vl53lb_dmax_calc_amb_dmax_mm(
 			&(pint->dmax_demominator_sq),
 			&(pffp->tmp2),
 			&(pint->dmax_demominator_sq));
-	if (status < VL53LB_MED_DMAX_NO_ERROR) {
+	if (status != VL53LB_MED_DMAX_NO_ERROR) {
 		VL53LB_HAP_LOGD("Error %d\n", status);
 		status = vl53lb_hap_error_handler(
 				(uint8_t)VL53LB_MEDIAN_DMAX_ID,
@@ -749,7 +755,7 @@ int32_t vl53lb_dmax_calc_amb_dmax_mm(
 			&(pint->dmax_snr_sq_sq),
 			&(pint->dmax_demominator_sq),
 			&(pint->dmax_demominator_sq));
-	if (status < VL53LB_MED_DMAX_NO_ERROR) {
+	if (status != VL53LB_MED_DMAX_NO_ERROR) {
 		VL53LB_HAP_LOGD("Error %d\n", status);
 		status = vl53lb_hap_error_handler(
 				(uint8_t)VL53LB_MEDIAN_DMAX_ID,
@@ -767,7 +773,7 @@ int32_t vl53lb_dmax_calc_amb_dmax_mm(
 			&(pint->dmax_snr_sq),
 			&(pint->dmax_demominator),
 			&(pint->dmax_demominator));
-	if (status < VL53LB_MED_DMAX_NO_ERROR) {
+	if (status != VL53LB_MED_DMAX_NO_ERROR) {
 		VL53LB_HAP_LOGD("Error %d\n", status);
 		status = vl53lb_hap_error_handler(
 				(uint8_t)VL53LB_MEDIAN_DMAX_ID,
@@ -777,11 +783,11 @@ int32_t vl53lb_dmax_calc_amb_dmax_mm(
 		return status;
 	}
 
-	status = vl53lb_maths_ffp_div_u32(
+	 status = vl53lb_maths_ffp_div_u32(
 			&(pint->dmax_numerator),
 			&(pint->dmax_demominator),
 			&(pint->dmax_amb_dmax_sq));
-	if (status < VL53LB_MED_DMAX_NO_ERROR) {
+	if (status != VL53LB_MED_DMAX_NO_ERROR) {
 		VL53LB_HAP_LOGD("Error %d\n", status);
 		status = vl53lb_hap_error_handler(
 				(uint8_t)VL53LB_MEDIAN_DMAX_ID,
@@ -804,7 +810,7 @@ int32_t vl53lb_dmax_calc_amb_dmax_mm(
 			&(pint->dmax_amb_dmax),
 			&(pffp->tmp3),
 			&(pop->ffp_amb_dmax_mm));
-	if (status < VL53LB_MED_DMAX_NO_ERROR) {
+	if (status != VL53LB_MED_DMAX_NO_ERROR) {
 		VL53LB_HAP_LOGD("Error %d\n", status);
 		status = vl53lb_hap_error_handler(
 				(uint8_t)VL53LB_MEDIAN_DMAX_ID,

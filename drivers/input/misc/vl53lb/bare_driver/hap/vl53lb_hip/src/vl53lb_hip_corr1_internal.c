@@ -69,7 +69,17 @@ void vl53lb_hip_corr1_init_coeffs(
 
 	for (i = 0U; i < VL53LB_DEF__CORR_FILTER_COEFFS_SIZE; i++) {
 		coeff = (uint32_t)pcfg->corr_filter_coeffs_data[i];
-		pfilter->coeffs_data[i] = ((coeff + 32U) >> 6U);
+		coeff = (coeff + 32U) >> 6U;
+
+		if (coeff > VL53LB_DEF__HIP_CORR1_FILTER_COEFF_MAX) {
+			coeff = VL53LB_DEF__HIP_CORR1_FILTER_COEFF_MAX;
+			VL53LB_HAP_LOGD(
+				"Filter coeff %u clipped to max %u\n",
+				i,
+				VL53LB_DEF__HIP_CORR1_FILTER_COEFF_MAX);
+		}
+
+		pfilter->coeffs_data[i] = (uint8_t)coeff;
 	}
 
 	if (pcfg->corr_filter_coeffs_size < 1U) {

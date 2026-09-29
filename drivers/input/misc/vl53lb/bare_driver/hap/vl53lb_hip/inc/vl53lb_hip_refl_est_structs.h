@@ -10,8 +10,8 @@
 *
 *******************************************************************************/
 
-#ifndef __VL53LB_HIP_REFL_EST_STRUCTS_H__
-#define __VL53LB_HIP_REFL_EST_STRUCTS_H__
+#ifndef VL53LB_HIP_REFL_EST_STRUCTS_H_
+#define VL53LB_HIP_REFL_EST_STRUCTS_H_
 
 #include "vl53lb_hap_types.h"
 #include "vl53lb_hap_common_defs.h"
@@ -35,7 +35,7 @@ struct vl53lb_hip_refl_est_ip {
 
 struct vl53lb_hip_refl_est_cal {
 
-	int32_t    distance_mm;
+	uint32_t   distance_mm;
 
 	uint32_t   reflectance_pc;
 

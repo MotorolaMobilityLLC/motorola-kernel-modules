@@ -19,55 +19,8 @@
 #include "vl53lb_maths.h"
 #include "vl53lb_hip_maths_defs.h"
 #include "vl53lb_hip_maths.h"
+#include "vl53lb_hip_xtalk_hist_defs.h"
 #include "vl53lb_hip_xtalk_hist_internal.h"
-
-void vl53lb_hip_xtalk_hist_adaptive_rate(
-	struct  vl53lb_hap_hist_pipe_cfg             *pcfg,
-	struct  vl53lb_hap_hist_pipe_cal_xtalk_rate  *pcal,
-	struct  vl53lb_hap_rng_xtalk_data            *prate)
-{
-
-	prate->xtalk_adaptive_mcps_per_spad = 0U;
-	prate->xtalk_adaptive_use_default   = 1U;
-
-	if ((prate->xtalk_monitor_location !=
-		VL53LB_DEF__HIP_INVALID_BIN_LOCATION) &&
-		(pcfg->xtalk_corr_mode.src_select ==
-			VL53LB_HIP_XTALK_CORR_SRC_SEL__ADAPTIVE)) {
-
-		prate->xtalk_adaptive_mcps_per_spad =
-			VL53LB_MUL_32X32_32(
-				prate->xtalk_monitor_mcps_per_spad,
-				(uint32_t)pcfg->xtalk_adaptive_scaler,
-				12U);
-
-		prate->xtalk_adaptive_use_default = 0U;
-
-		if (prate->xtalk_adaptive_mcps_per_spad <
-						pcal->mcps_per_spad_min) {
-			prate->xtalk_adaptive_use_default = 1U;
-			VL53LB_HAP_LOGD(
-				"Xtalk adaptive rate below min\n");
-		}
-		if (prate->xtalk_adaptive_mcps_per_spad >
-						pcal->mcps_per_spad_max) {
-			prate->xtalk_adaptive_use_default = 1U;
-			VL53LB_HAP_LOGD(
-				"Xtalk adaptive rate above max\n");
-		}
-
-		if (prate->xtalk_adaptive_use_default == 0U) {
-			prate->xtalk_adaptive_mcps_per_spad =
-				VL53LB_MUL_32X32_32(
-					prate->xtalk_adaptive_mcps_per_spad,
-					(uint32_t)pcfg->xtalk_margin_scaler,
-					12U);
-			VL53LB_HAP_LOGD(
-				"Xtalk adaptive rate used: %u Mcps/SPAD\n",
-				prate->xtalk_adaptive_mcps_per_spad);
-		}
-	}
-}
 
 uint32_t vl53lb_hip_xtalk_hist_events_per_bin(
 	uint16_t  effective_spad_count,
@@ -186,14 +139,20 @@ void vl53lb_hip_xtalk_hist_median_phase(
 {
 
 	uint32_t tmp32u0 = 0U;
+	int32_t  tmp32s0 = 0;
 
-	if (cal_offset_median_range_mm < 0) {
-		pdata->xtalk_offset_mag = (uint32_t)-cal_offset_median_range_mm;
-		pdata->xtalk_offset_neg = 1U;
-	} else {
-		pdata->xtalk_offset_mag = (uint32_t)cal_offset_median_range_mm;
-		pdata->xtalk_offset_neg = 0U;
-	}
+	tmp32s0 =
+		(cal_offset_median_range_mm < VL53LB_DEF__HIP_XHIST__OFFSET_RANGE_MM__MIN) ?
+		 VL53LB_DEF__HIP_XHIST__OFFSET_RANGE_MM__MIN :
+		 cal_offset_median_range_mm;
+
+	tmp32s0 =
+		(tmp32s0 > VL53LB_DEF__HIP_XHIST__OFFSET_RANGE_MM__MAX) ?
+		VL53LB_DEF__HIP_XHIST__OFFSET_RANGE_MM__MAX :
+		tmp32s0;
+
+	pdata->xtalk_offset_mag = (tmp32s0 < 0) ? (uint32_t)(-tmp32s0) : (uint32_t)tmp32s0;
+	pdata->xtalk_offset_neg = (tmp32s0 < 0) ? 1U : 0U;
 
 	tmp32u0 = pdata->xtalk_offset_mag << 17U;
 	pdata->xtalk_offset_phase =

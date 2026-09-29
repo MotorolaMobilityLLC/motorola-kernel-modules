@@ -130,9 +130,9 @@ int example_dump_data(vl53lb_ctx_t *ctx)
 	if (!ctx)
 		return -1;
 
-	DBG_LOG("Please run the command to enable debugging first.\n\n");
-	DBG_LOG("echo \"1\" | sudo tee "
-		"/sys/devices/platform/soc/fe804000.i2c/i2c-1/1-0029/input/input4/debug\n\n");
+	rc = vl53lb_set_debug(ctx, 1);
+	if (rc)
+		return -1;
 
 	for (;;) {
 		DBG_LOG("Waiting for starting ranging...\n\n");

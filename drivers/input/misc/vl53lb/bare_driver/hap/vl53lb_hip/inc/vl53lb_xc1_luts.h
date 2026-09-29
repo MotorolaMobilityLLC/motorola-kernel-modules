@@ -10,8 +10,8 @@
 *
 *******************************************************************************/
 
-#ifndef __VL53LB_XC1_LUTS_H__
-#define __VL53LB_XC1_LUTS_H__
+#ifndef VL53LB_XC1_LUTS_H_
+#define VL53LB_XC1_LUTS_H_
 
 #include "vl53lb_hap_types.h"
 

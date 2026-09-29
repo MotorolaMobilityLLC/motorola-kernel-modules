@@ -16,12 +16,13 @@
 #include "vl53lb_hip_xtalk_corr_errors.h"
 #include "vl53lb_hip_xtalk_corr_version.h"
 #include "vl53lb_hip_xtalk_correction.h"
+#include "vl53lb_hap_platform_log.h"
 
 int32_t vl53lb_hip_xtalk_correction_get_version(
 		struct vl53lb_version   *pversion)
 {
 
-	int32_t status = VL53LB_HAP_NO_ERR;
+	int32_t status = VL53LB_HIP_XTALK_CORR_NO_ERROR;
 
 	if (pversion == NULL) {
 		status = vl53lb_hap_error_handler(
@@ -47,7 +48,7 @@ int32_t vl53lb_hip_xtalk_correction_main(
 	struct  vl53lb_hap_hist_data      *phist_op)
 {
 
-	int32_t status = VL53LB_HAP_NO_ERR;
+	int32_t status = VL53LB_HIP_XTALK_CORR_NO_ERROR;
 
 	uint32_t b          = 0U;
 	uint32_t no_of_bins = 0U;
@@ -110,13 +111,19 @@ int32_t vl53lb_hip_xtalk_correction_main(
 
 		if (no_of_bins > VL53LB_DEF__HIP_HIST_MAX_BINS) {
 			no_of_bins = VL53LB_DEF__HIP_HIST_MAX_BINS;
+			VL53LB_HAP_LOGD(
+				"no_of_bins truncated to %d\n",
+				VL53LB_DEF__HIP_HIST_MAX_BINS);
 		}
 
 		if (no_of_bins > hist_no_of_bins) {
 			no_of_bins = hist_no_of_bins;
+			VL53LB_HAP_LOGD(
+				"no_of_bins truncated to hist_no_of_bins %d\n",
+				hist_no_of_bins);
 		}
 
-		for (b = 0U ; b < no_of_bins; b++) {
+		for (b = 0U; b < no_of_bins; b++) {
 
 			hist_bin_events = phist_ip->events.hist__bin_events[b];
 			xtalk_bin_events = pxtalk->events.hist__bin_events[b];

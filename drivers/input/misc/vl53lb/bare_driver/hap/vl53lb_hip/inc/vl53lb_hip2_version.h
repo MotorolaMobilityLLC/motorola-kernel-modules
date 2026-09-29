@@ -20,7 +20,7 @@ extern "C" {
 #endif
 
 #define VL53LB_HIP2_DEF__VERSION__MAJOR     ((uint32_t) 1)
-#define VL53LB_HIP2_DEF__VERSION__MINOR     ((uint32_t) 5)
+#define VL53LB_HIP2_DEF__VERSION__MINOR     ((uint32_t) 7)
 #define VL53LB_HIP2_DEF__VERSION__BUILD     ((uint32_t) 0)
 #define VL53LB_HIP2_DEF__VERSION__REVISION  ((uint32_t) 0)
 

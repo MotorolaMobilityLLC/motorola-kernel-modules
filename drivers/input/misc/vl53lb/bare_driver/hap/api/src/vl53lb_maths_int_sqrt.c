@@ -54,7 +54,7 @@ uint64_t vl53lb_integer_sqrt_64(const uint64_t num)
 	while (bit > remaining) {
 		bit >>= 2U;
 		VL53LB_HAP_LOGD(
-			"bit %lu > num %lu, shifting bit down\n", bit, remaining);
+			"bit %llu > num %llu, shifting bit down\n", bit, remaining);
 	}
 
 	while (bit != 0U) {
@@ -62,12 +62,12 @@ uint64_t vl53lb_integer_sqrt_64(const uint64_t num)
 			remaining -= (res + bit);
 			res = (res >> 1U) + bit;
 			VL53LB_HAP_LOGD(
-				"num %lu >= res %lu + bit %lu, updating res\n",
+				"num %llu >= res %llu + bit %llu, updating res\n",
 				remaining, res, bit);
 		} else {
 			res >>= 1U;
 			VL53LB_HAP_LOGD(
-				"num %lu < res %lu + bit %lu, shifting res down\n",
+				"num %llu < res %llu + bit %llu, shifting res down\n",
 				remaining, res, bit);
 		}
 		bit >>= 2U;

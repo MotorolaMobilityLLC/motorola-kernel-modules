@@ -114,6 +114,14 @@ int32_t vl53lb_median_system_dmax(
 	pdevice_cal = &(pdevice->cal);
 	pcal_offset = &(pdevice_cal->cal_offset);
 	timing__cal_select = (uint32_t)pdevice_cfg->timing.cal_select;
+	if (timing__cal_select >= VL53LB_DEF__CAL_OFFSET__DATA_SETS)
+	{
+		return vl53lb_hap_error_handler(
+			(uint8_t)VL53LB_MEDIAN_DMAX_ID,
+			(uint8_t)VL53LB_MED_DMAX_FUNC_ID__MAIN,
+			(uint8_t)VL53LB_HAP_INVALID_CAL_SELECT,
+			(uint8_t)0);
+	}
 
 	vl53lb_dmax_calc_wrap_dmax_mm(
 		pdevice_cfg,
@@ -127,7 +135,7 @@ int32_t vl53lb_median_system_dmax(
 			&(palgo->cfg),
 			&(palgo->ffp_tmp),
 			&(palgo->amb_rate));
-	if (status < VL53LB_MED_DMAX_NO_ERROR) {
+	if (status != VL53LB_MED_DMAX_NO_ERROR) {
 		VL53LB_HAP_LOGD(
 			"vl53lb_dmax_calc_amb_rate_mcps_per_spad failed\n");
 		return status;
@@ -141,7 +149,7 @@ int32_t vl53lb_median_system_dmax(
 			&(palgo->amb_rate),
 			&(palgo->dss_int),
 			&(palgo->dss_op));
-	if (status < VL53LB_MED_DMAX_NO_ERROR) {
+	if (status != VL53LB_MED_DMAX_NO_ERROR) {
 		VL53LB_HAP_LOGD(
 			"vl53lb_dmax_calc_dss_effective_spad_count failed\n");
 		return status;
@@ -158,7 +166,7 @@ int32_t vl53lb_median_system_dmax(
 			&(palgo->ffp_tmp),
 			&(palgo->dss_op),
 			&(palgo->amb_int));
-	if (status < VL53LB_MED_DMAX_NO_ERROR) {
+	if (status != VL53LB_MED_DMAX_NO_ERROR) {
 		VL53LB_HAP_LOGD(
 			"vl53lb_dmax_calc_sig_events_scaler failed\n");
 		return status;
@@ -172,7 +180,7 @@ int32_t vl53lb_median_system_dmax(
 	status =  vl53lb_dmax_calc_sig_events_1m(
 			&(palgo->amb_int),
 			&(palgo->events));
-	if (status < VL53LB_MED_DMAX_NO_ERROR) {
+	if (status != VL53LB_MED_DMAX_NO_ERROR) {
 		VL53LB_HAP_LOGD(
 			"vl53lb_dmax_calc_sig_events_1m failed\n");
 		return status;
@@ -185,7 +193,7 @@ int32_t vl53lb_median_system_dmax(
 			&(palgo->dss_op),
 			&(palgo->ffp_tmp),
 			&(palgo->amb_int));
-	if (status < VL53LB_MED_DMAX_NO_ERROR) {
+	if (status != VL53LB_MED_DMAX_NO_ERROR) {
 		VL53LB_HAP_LOGD(
 			"vl53lb_dmax_calc_amb_events_scaler failed\n");
 		return status;
@@ -196,7 +204,7 @@ int32_t vl53lb_median_system_dmax(
 			&(palgo->amb_int),
 			&(palgo->ffp_tmp),
 			&(palgo->events));
-	if (status < VL53LB_MED_DMAX_NO_ERROR) {
+	if (status != VL53LB_MED_DMAX_NO_ERROR) {
 		VL53LB_HAP_LOGD(
 			"vl53lb_dmax_calc_amb_events failed\n");
 		return status;
@@ -208,7 +216,7 @@ int32_t vl53lb_median_system_dmax(
 			&(palgo->dss_op),
 			&(palgo->ffp_tmp),
 			&(palgo->amb_int));
-	if (status < VL53LB_MED_DMAX_NO_ERROR) {
+	if (status != VL53LB_MED_DMAX_NO_ERROR) {
 		VL53LB_HAP_LOGD(
 			"vl53lb_dmax_calc_dcr_events_scaler failed\n");
 		return status;
@@ -221,7 +229,7 @@ int32_t vl53lb_median_system_dmax(
 			&(palgo->amb_int),
 			&(palgo->ffp_tmp),
 			&(palgo->events));
-	if (status < VL53LB_MED_DMAX_NO_ERROR) {
+	if (status != VL53LB_MED_DMAX_NO_ERROR) {
 		VL53LB_HAP_LOGD(
 			"vl53lb_dmax_calc_dcr_events failed\n");
 		return status;
@@ -235,7 +243,7 @@ int32_t vl53lb_median_system_dmax(
 			&(palgo->ffp_tmp),
 			&(palgo->amb_int),
 			&(palgo->op));
-	if (status < VL53LB_MED_DMAX_NO_ERROR) {
+	if (status != VL53LB_MED_DMAX_NO_ERROR) {
 		VL53LB_HAP_LOGD(
 			"vl53lb_dmax_calc_amb_dmax_mm failed\n");
 		return status;

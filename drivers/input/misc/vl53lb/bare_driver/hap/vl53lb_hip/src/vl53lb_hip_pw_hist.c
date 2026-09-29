@@ -142,6 +142,16 @@ int32_t vl53lb_hip_pw_hist_main(
 		return status;
 	}
 
+	if ((pcfg->pw_hist_filter_half_width < 2U) ||
+		(pcfg->pw_hist_filter_half_width > 5U)) {
+		status = vl53lb_hap_error_handler(
+			VL53LB_HIP_ALGO_PW_HIST_ID,
+			VL53LB_HIP_PW_HIST_FUNC_ID__MAIN,
+			(uint8_t)VL53LB_HIP_PW_HIST_ERROR_FILTER_HALF_WIDTH_INVALID,
+			(uint8_t)10);
+		return status;
+	}
+
 	vl53lb_hip_pw_hist_init_input(
 		pcfg,
 		phist,

@@ -79,6 +79,12 @@ void vl53lb_hip_xmon_calc_xmon_rate_datum(
 		(rate_scaler > 0U) ?
 		(VL53LB_DIV_64D64_64(rate_datum, rate_scaler)) : 0U;
 
+	if (rate_datum > VL53LB_DEF__HIP_24B_RATE_MCPS__MAX) {
+		rate_datum = VL53LB_DEF__HIP_24B_RATE_MCPS__MAX;
+		VL53LB_HAP_LOGD(
+			"Rate datum above max, clamped to max\n");
+	}
+
 	pip->xmon_rate_datum = (uint32_t)rate_datum;
 	pip->xmon_status_init_en = 1U;
 }

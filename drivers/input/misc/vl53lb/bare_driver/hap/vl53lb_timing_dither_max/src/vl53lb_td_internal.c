@@ -44,6 +44,9 @@ int32_t vl53lb_td_check_input(
 	const struct  vl53lb_hap_vcsel_timing         *pvcsel_timing = NULL;
 	const struct  vl53lb_hap_calibration_offset   *pcal_offset   = NULL;
 	const struct  vl53lb_hap_calibration_dss      *pcal_dss      = NULL;
+	const struct  vl53lb_hap_req_pll_freq         *pfreq         = NULL;
+	const struct  vl53lb_hap_hist_pipe_cfg        *phist_cfg     = NULL;
+	const struct  vl53lb_td_cfg_t                 *palgo_cfg     = NULL;
 
 	if (pdevice == NULL) {
 		status = vl53lb_hap_error_handler(
@@ -65,26 +68,88 @@ int32_t vl53lb_td_check_input(
 		return status;
 	}
 
+	palgo_cfg = &(palgo->cfg);
+
+	if (palgo_cfg->td_max_zero_phase > 4095U) {
+		status = vl53lb_hap_error_handler(
+			(uint8_t)VL53LB_TIMING_DITHER_ID,
+			(uint8_t)VL53LB_TD_FUNC_ID__CHECK_INPUT,
+			(uint8_t)VL53LB_TD_INVALID_ALGO_CFG_PARM,
+			(uint8_t)0U);
+		VL53LB_HAP_LOGD("invalid td_max_zero_phase %u\n",
+			(uint32_t)palgo_cfg->td_max_zero_phase);
+		return status;
+	}
+
+	if (palgo_cfg->td_noise_sigma_multiplier > 255U) {
+		status = vl53lb_hap_error_handler(
+			(uint8_t)VL53LB_TIMING_DITHER_ID,
+			(uint8_t)VL53LB_TD_FUNC_ID__CHECK_INPUT,
+			(uint8_t)VL53LB_TD_INVALID_ALGO_CFG_PARM,
+			(uint8_t)1U);
+		VL53LB_HAP_LOGD("invalid td_noise_sigma_multiplier %u\n",
+			(uint32_t)palgo_cfg->td_noise_sigma_multiplier);
+		return status;
+	}
+
+	if (palgo_cfg->td_amb_correction_factor > 8191U) {
+		status = vl53lb_hap_error_handler(
+			(uint8_t)VL53LB_TIMING_DITHER_ID,
+			(uint8_t)VL53LB_TD_FUNC_ID__CHECK_INPUT,
+			(uint8_t)VL53LB_TD_INVALID_ALGO_CFG_PARM,
+			(uint8_t)2U);
+		VL53LB_HAP_LOGD("invalid td_amb_correction_factor %u\n",
+			(uint32_t)palgo_cfg->td_amb_correction_factor);
+		return status;
+	}
+
+	if ((palgo_cfg->td_snr_safety_margin_factor < 1U) ||
+		(palgo_cfg->td_snr_safety_margin_factor > 8191U)) {
+		status = vl53lb_hap_error_handler(
+			(uint8_t)VL53LB_TIMING_DITHER_ID,
+			(uint8_t)VL53LB_TD_FUNC_ID__CHECK_INPUT,
+			(uint8_t)VL53LB_TD_INVALID_ALGO_CFG_PARM,
+			(uint8_t)3U);
+		VL53LB_HAP_LOGD("invalid td_snr_safety_margin_factor %u\n",
+			(uint32_t)palgo_cfg->td_snr_safety_margin_factor);
+		return status;
+	}
+
+	if ((palgo_cfg->td_wrap_reflectance_pc < 1U) ||
+			(palgo_cfg->td_wrap_reflectance_pc > 100U)) {
+		status = vl53lb_hap_error_handler(
+			(uint8_t)VL53LB_TIMING_DITHER_ID,
+			(uint8_t)VL53LB_TD_FUNC_ID__CHECK_INPUT,
+			(uint8_t)VL53LB_TD_INVALID_ALGO_CFG_PARM,
+			(uint8_t)4U);
+		VL53LB_HAP_LOGD("invalid td_wrap_reflectance_pc %u\n",
+			(uint32_t)palgo_cfg->td_wrap_reflectance_pc);
+		return status;
+	}
+
 	pvcsel_timing = &(pdevice->cfg.vcsel_timing);
 
-	if (pvcsel_timing->tactive < 1U) {
+	if ((pvcsel_timing->tactive < 7U) ||
+			(pvcsel_timing->tactive > 15U)) {
 		status = vl53lb_hap_error_handler(
 			(uint8_t)VL53LB_TIMING_DITHER_ID,
 			(uint8_t)VL53LB_TD_FUNC_ID__CHECK_INPUT,
 			(uint8_t)VL53LB_TD_INVALID_DEVICE_CFG_PARM,
 			(uint8_t)0U);
-		VL53LB_HAP_LOGD("invalid tactive %d\n", pvcsel_timing->tactive);
+		VL53LB_HAP_LOGD("invalid tactive %u\n",
+			(uint32_t)pvcsel_timing->tactive);
 		return status;
 	}
 
-	if (pvcsel_timing->ambient_window < 1U) {
+	if ((pvcsel_timing->ambient_window < 1U) ||
+			(pvcsel_timing->ambient_window > 88U)) {
 		status = vl53lb_hap_error_handler(
 			(uint8_t)VL53LB_TIMING_DITHER_ID,
 			(uint8_t)VL53LB_TD_FUNC_ID__CHECK_INPUT,
 			(uint8_t)VL53LB_TD_INVALID_DEVICE_CFG_PARM,
 			(uint8_t)1U);
-		VL53LB_HAP_LOGD("invalid ambient_window %d\n",
-				pvcsel_timing->ambient_window);
+		VL53LB_HAP_LOGD("invalid ambient_window %u\n",
+			(uint32_t)pvcsel_timing->ambient_window);
 		return status;
 	}
 
@@ -95,8 +160,42 @@ int32_t vl53lb_td_check_input(
 			(uint8_t)VL53LB_TD_FUNC_ID__CHECK_INPUT,
 			(uint8_t)VL53LB_TD_INVALID_DEVICE_CFG_PARM,
 			(uint8_t)2U);
-		VL53LB_HAP_LOGD("invalid pulse_width %d\n",
-				pvcsel_timing->pulse_width);
+		VL53LB_HAP_LOGD("invalid pulse_width %u\n",
+			(uint32_t)pvcsel_timing->pulse_width);
+		return status;
+	}
+
+	if (pvcsel_timing->histo_bin_width > 1U) {
+		status = vl53lb_hap_error_handler(
+			(uint8_t)VL53LB_TIMING_DITHER_ID,
+			(uint8_t)VL53LB_TD_FUNC_ID__CHECK_INPUT,
+			(uint8_t)VL53LB_TD_INVALID_DEVICE_CFG_PARM,
+			(uint8_t)3U);
+		VL53LB_HAP_LOGD("invalid histo_bin_width %u\n",
+			(uint32_t)pvcsel_timing->histo_bin_width);
+		return status;
+	}
+
+	if ((pvcsel_timing->ranging_window_multiple < 3U) ||
+			(pvcsel_timing->ranging_window_multiple > 7U)) {
+		status = vl53lb_hap_error_handler(
+			(uint8_t)VL53LB_TIMING_DITHER_ID,
+			(uint8_t)VL53LB_TD_FUNC_ID__CHECK_INPUT,
+			(uint8_t)VL53LB_TD_INVALID_DEVICE_CFG_PARM,
+			(uint8_t)4U);
+		VL53LB_HAP_LOGD("invalid ranging_window_multiple %u\n",
+			(uint32_t)pvcsel_timing->ranging_window_multiple);
+		return status;
+	}
+
+	if (pvcsel_timing->tamb_deadtime > 8U) {
+		status = vl53lb_hap_error_handler(
+			(uint8_t)VL53LB_TIMING_DITHER_ID,
+			(uint8_t)VL53LB_TD_FUNC_ID__CHECK_INPUT,
+			(uint8_t)VL53LB_TD_INVALID_DEVICE_CFG_PARM,
+			(uint8_t)5U);
+		VL53LB_HAP_LOGD("invalid tamb_deadtime %u\n",
+			(uint32_t)pvcsel_timing->tamb_deadtime);
 		return status;
 	}
 
@@ -107,18 +206,48 @@ int32_t vl53lb_td_check_input(
 			(uint8_t)VL53LB_TIMING_DITHER_ID,
 			(uint8_t)VL53LB_TD_FUNC_ID__CHECK_INPUT,
 			(uint8_t)VL53LB_TD_INVALID_DEVICE_CFG_PARM,
-			(uint8_t)3U);
-		VL53LB_HAP_LOGD("invalid cal_select %d\n", ptiming->cal_select);
+			(uint8_t)6U);
+		VL53LB_HAP_LOGD("invalid cal_select %u\n",
+			(uint32_t)ptiming->cal_select);
 		return status;
 	}
 
-	if (timing__req_tint_us < 10U) {
+	if ((timing__req_tint_us < 100U) ||
+			(timing__req_tint_us > 1000000U)) {
 		status = vl53lb_hap_error_handler(
 			(uint8_t)VL53LB_TIMING_DITHER_ID,
 			(uint8_t)VL53LB_TD_FUNC_ID__CHECK_INPUT,
 			(uint8_t)VL53LB_TD_INVALID_DEVICE_CFG_PARM,
-			(uint8_t)4U);
-		VL53LB_HAP_LOGD("invalid req_tint %d\n", timing__req_tint_us);
+			(uint8_t)7U);
+		VL53LB_HAP_LOGD("invalid req_tint %u\n",
+			(uint32_t)timing__req_tint_us);
+		return status;
+	}
+
+	pfreq = &(pdevice->cfg.pll_freq);
+	if ((pfreq->req_pll_freq_mhz < 20000U) ||
+			(pfreq->req_pll_freq_mhz > 64000U)) {
+		status = vl53lb_hap_error_handler(
+			(uint8_t)VL53LB_TIMING_DITHER_ID,
+			(uint8_t)VL53LB_TD_FUNC_ID__CHECK_INPUT,
+			(uint8_t)VL53LB_TD_INVALID_DEVICE_CFG_PARM,
+			(uint8_t)8U);
+		VL53LB_HAP_LOGD("invalid req_pll_freq_mhz %u\n",
+			(uint32_t)pfreq->req_pll_freq_mhz);
+		return status;
+	}
+
+	phist_cfg = &(pdevice->cfg.hist_pipe_cfg);
+
+	if ((phist_cfg->corr_snr_thresh < 1U) ||
+			(phist_cfg->corr_snr_thresh > 2047U)) {
+		status = vl53lb_hap_error_handler(
+			(uint8_t)VL53LB_TIMING_DITHER_ID,
+			(uint8_t)VL53LB_TD_FUNC_ID__CHECK_INPUT,
+			(uint8_t)VL53LB_TD_INVALID_DEVICE_CFG_PARM,
+			(uint8_t)9U);
+		VL53LB_HAP_LOGD("invalid corr_snr_thresh %u\n",
+			(uint32_t)phist_cfg->corr_snr_thresh);
 		return status;
 	}
 
@@ -131,7 +260,7 @@ int32_t vl53lb_td_check_input(
 			(uint8_t)VL53LB_TD_INVALID_DEVICE_CAL_PARM,
 			(uint8_t)0U);
 		VL53LB_HAP_LOGD("invalid distance_mm %d\n",
-				pcal_offset->distance_mm);
+			(int32_t)pcal_offset->distance_mm);
 		return status;
 	}
 
@@ -141,8 +270,21 @@ int32_t vl53lb_td_check_input(
 			(uint8_t)VL53LB_TD_FUNC_ID__CHECK_INPUT,
 			(uint8_t)VL53LB_TD_INVALID_DEVICE_CAL_PARM,
 			(uint8_t)1U);
-		VL53LB_HAP_LOGD("invalid reflectance_pc %d\n",
-				pcal_offset->reflectance_pc);
+		VL53LB_HAP_LOGD("invalid reflectance_pc %u\n",
+			(uint32_t)pcal_offset->reflectance_pc);
+		return status;
+	}
+
+	if ((pcal_offset->rate_fractional_bits[ptiming->cal_select] < 12U) ||
+			(pcal_offset->rate_fractional_bits[ptiming->cal_select] > 20U)) {
+		status = vl53lb_hap_error_handler(
+			(uint8_t)VL53LB_TIMING_DITHER_ID,
+			(uint8_t)VL53LB_TD_FUNC_ID__CHECK_INPUT,
+			(uint8_t)VL53LB_TD_INVALID_DEVICE_CAL_PARM,
+			(uint8_t)1U);
+		VL53LB_HAP_LOGD("invalid rate_fractional_bits %u\n",
+			(uint32_t)pcal_offset->rate_fractional_bits[
+				ptiming->cal_select]);
 		return status;
 	}
 
@@ -154,8 +296,8 @@ int32_t vl53lb_td_check_input(
 			(uint8_t)VL53LB_TD_FUNC_ID__CHECK_INPUT,
 			(uint8_t)VL53LB_TD_INVALID_DEVICE_CAL_PARM,
 			(uint8_t)2U);
-		VL53LB_HAP_LOGD("invalid dss_max_light_effective_spads %d\n",
-				pcal_dss->dss_max_light_effective_spads);
+		VL53LB_HAP_LOGD("invalid dss_max_light_effective_spads %u\n",
+			(uint32_t)pcal_dss->dss_max_light_effective_spads);
 		return status;
 	}
 
@@ -214,11 +356,13 @@ void vl53lb_td_calc_bin_width_mm(
 			15U);
 }
 
-void vl53lb_td_calc_wrap_distance(
+int32_t vl53lb_td_calc_wrap_distance(
 	const struct  vl53lb_td_cfg_t      *palgo_cfg,
 	const struct  vl53lb_td_timing_t   *ptiming,
 	struct  vl53lb_td_distance_t *pdistance)
 {
+
+	int32_t status = VL53LB_TD_NO_ERROR;
 
 	pdistance->wrap_around_phase = ptiming->hist_no_of_bins << 4U;
 	if (pdistance->wrap_around_phase > palgo_cfg->td_max_zero_phase) {
@@ -226,13 +370,24 @@ void vl53lb_td_calc_wrap_distance(
 		VL53LB_HAP_LOGD("wrap_around_phase exceeded max zero phase\n");
 	} else {
 		pdistance->wrap_around_phase = 0U;
-		VL53LB_HAP_LOGD("wrap_around_phase within max zero phase\n");
+
+		status = VL53LB_TD_INVALID_ALGO_INPUT_PARM;
+
+		status = vl53lb_hap_error_handler(
+			(uint8_t)VL53LB_TIMING_DITHER_ID,
+			(uint8_t)VL53LB_TD_FUNC_ID__CALC_WRAP_DISTANCE,
+			(uint8_t)status,
+			(uint8_t)0);
+			VL53LB_HAP_LOGD("wrap_around_phase within max zero phase\n");
+		return status;
 	}
 
 	pdistance->wrap_around_distance_mm =
 			(pdistance->wrap_around_phase * ptiming->bin_width_mm);
 	pdistance->wrap_around_distance_mm += ((uint32_t)1U << 10U);
 	pdistance->wrap_around_distance_mm >>= 11U;
+
+	return status;
 }
 
 void vl53lb_td_calc_cal_rate_scaler(
@@ -287,7 +442,6 @@ int32_t vl53lb_td_calc_sig_events_scaler(
 {
 
 	int32_t status = VL53LB_TD_NO_ERROR;
-
 	vl53lb_maths_ffp_set_u32(
 		pint->cal_rate_scaler,
 		25U,
@@ -302,7 +456,7 @@ int32_t vl53lb_td_calc_sig_events_scaler(
 		&(pffp->tmp0),
 		&(pffp->tmp1),
 		&(pint->sig_events_scaler));
-	if (status < VL53LB_TD_NO_ERROR) {
+	if (status != VL53LB_TD_NO_ERROR) {
 		status = vl53lb_hap_error_handler(
 			(uint8_t)VL53LB_TIMING_DITHER_ID,
 			(uint8_t)VL53LB_TD_FUNC_ID__CALC_SIG_EVENTS_SCALER,
@@ -324,7 +478,7 @@ int32_t vl53lb_td_calc_sig_events_scaler(
 		&(pffp->tmp0),
 		&(pint->sig_events_scaler),
 		&(pint->sig_events_scaler));
-	if (status < VL53LB_TD_NO_ERROR) {
+	if (status != VL53LB_TD_NO_ERROR) {
 		status = vl53lb_hap_error_handler(
 			(uint8_t)VL53LB_TIMING_DITHER_ID,
 			(uint8_t)VL53LB_TD_FUNC_ID__CALC_SIG_EVENTS_SCALER,
@@ -346,7 +500,7 @@ int32_t vl53lb_td_calc_sig_events_scaler(
 		&(pffp->tmp0),
 		&(pint->sig_events_scaler),
 		&(pint->sig_events_scaler));
-	if (status < VL53LB_TD_NO_ERROR) {
+	if (status != VL53LB_TD_NO_ERROR) {
 		status = vl53lb_hap_error_handler(
 			(uint8_t)VL53LB_TIMING_DITHER_ID,
 			(uint8_t)VL53LB_TD_FUNC_ID__CALC_SIG_EVENTS_SCALER,
@@ -368,7 +522,7 @@ int32_t vl53lb_td_calc_sig_events_scaler(
 		&(pffp->tmp0),
 		&(pint->sig_events_scaler),
 		&(pint->sig_events_scaler));
-	if (status < VL53LB_TD_NO_ERROR) {
+	if (status != VL53LB_TD_NO_ERROR) {
 		status = vl53lb_hap_error_handler(
 			(uint8_t)VL53LB_TIMING_DITHER_ID,
 			(uint8_t)VL53LB_TD_FUNC_ID__CALC_SIG_EVENTS_SCALER,
@@ -392,7 +546,8 @@ int32_t vl53lb_td_set_cal_rate(
 	int32_t status = VL53LB_TD_NO_ERROR;
 
 	if (timing__cal_select > 2U) {
-		VL53LB_HAP_LOGD("Invalid parm value: %d\n", timing__cal_select);
+		VL53LB_HAP_LOGD("Invalid parm value: %u\n",
+			(uint32_t)timing__cal_select);
 		status = vl53lb_hap_error_handler(
 			(uint8_t)VL53LB_TIMING_DITHER_ID,
 			(uint8_t)VL53LB_TD_FUNC_ID__SET_CAL_RATE,
@@ -420,7 +575,7 @@ int32_t vl53lb_td_calc_sig_events(
 			&(pint->cal_rate_mcps_per_spad),
 			&(pint->sig_events_scaler),
 			&(pevents->sig_events));
-	if (status < VL53LB_TD_NO_ERROR) {
+	if (status != VL53LB_TD_NO_ERROR) {
 		status = vl53lb_hap_error_handler(
 			(uint8_t)VL53LB_TIMING_DITHER_ID,
 			(uint8_t)VL53LB_TD_FUNC_ID__CALC_SIG_EVENTS_1M,
@@ -442,7 +597,7 @@ int32_t vl53lb_td_calc_sig_events(
 	return status;
 }
 
-int32_t vl53lb_td_calc_tidther_max(
+int32_t vl53lb_td_calc_tdither_max(
 	const struct  vl53lb_hap_device_cfg   *pdevice_cfg,
 	struct  vl53lb_td_cfg_t         *palgo_cfg,
 	const struct  vl53lb_td_timing_t      *ptiming,
@@ -467,7 +622,7 @@ int32_t vl53lb_td_calc_tidther_max(
 			&(pffp_tmp->tmp0),
 			&(pevents->sig_noise),
 			&(pffp_tmp->tmp1));
-	if (status < VL53LB_TD_NO_ERROR) {
+	if (status != VL53LB_TD_NO_ERROR) {
 		status = vl53lb_hap_error_handler(
 			(uint8_t)VL53LB_TIMING_DITHER_ID,
 			(uint8_t)VL53LB_TD_FUNC_ID__CALC_TDITHER_MAX,
@@ -487,7 +642,7 @@ int32_t vl53lb_td_calc_tidther_max(
 			&(pevents->sig_events),
 			&(pffp_tmp->tmp1),
 			&(ptd_tmp->dither_tmp0));
-	if (status < VL53LB_TD_NO_ERROR) {
+	if (status != VL53LB_TD_NO_ERROR) {
 		status = vl53lb_hap_error_handler(
 			(uint8_t)VL53LB_TIMING_DITHER_ID,
 			(uint8_t)VL53LB_TD_FUNC_ID__CALC_TDITHER_MAX,
@@ -518,7 +673,7 @@ int32_t vl53lb_td_calc_tidther_max(
 			&(ptd_tmp->dither_tmp0),
 			&(ptd_tmp->dither_tmp1),
 			&(ptd_tmp->dither_tmp2));
-	if (status < VL53LB_TD_NO_ERROR) {
+	if (status != VL53LB_TD_NO_ERROR) {
 		status = vl53lb_hap_error_handler(
 			(uint8_t)VL53LB_TIMING_DITHER_ID,
 			(uint8_t)VL53LB_TD_FUNC_ID__CALC_TDITHER_MAX,
@@ -546,7 +701,7 @@ int32_t vl53lb_td_calc_tidther_max(
 			&(pffp_tmp->tmp0),
 			&(ptd_tmp->dither_tmp2),
 			&(ptd_tmp->dither_tmp3));
-	if (status < VL53LB_TD_NO_ERROR) {
+	if (status != VL53LB_TD_NO_ERROR) {
 		status = vl53lb_hap_error_handler(
 			(uint8_t)VL53LB_TIMING_DITHER_ID,
 			(uint8_t)VL53LB_TD_FUNC_ID__CALC_TDITHER_MAX,
@@ -573,7 +728,7 @@ int32_t vl53lb_td_calc_tidther_max(
 			&(pffp_tmp->tmp0),
 			&(ptd_tmp->dither_tmp3),
 			&(pffp_tmp->tmp1));
-	if (status < VL53LB_TD_NO_ERROR) {
+	if (status != VL53LB_TD_NO_ERROR) {
 		status = vl53lb_hap_error_handler(
 			(uint8_t)VL53LB_TIMING_DITHER_ID,
 			(uint8_t)VL53LB_TD_FUNC_ID__CALC_TDITHER_MAX,
@@ -599,13 +754,15 @@ int32_t vl53lb_td_calc_tidther_max(
 	if (tmp32u0 < ptd_tmp->dither_tmp4.u32_value) {
 		tmp32u0 = ptd_tmp->dither_tmp4.u32_value - tmp32u0;
 		VL53LB_HAP_LOGD(
-			"dither_tmp4: %d > hist_no_of_bins: %d\n",
-			ptd_tmp->dither_tmp4.u32_value, tmp32u0);
+			"dither_tmp4: %u > hist_no_of_bins: %u\n",
+			(uint32_t)ptd_tmp->dither_tmp4.u32_value,
+			(uint32_t)tmp32u0);
 	} else {
 		tmp32u0 = 0U;
 		VL53LB_HAP_LOGD(
-			"dither_tmp4: %d <= hist_no_of_bins: %d\n",
-			ptd_tmp->dither_tmp4.u32_value, tmp32u0);
+			"dither_tmp4: %u <= hist_no_of_bins: %u\n",
+			(uint32_t)ptd_tmp->dither_tmp4.u32_value,
+			(uint32_t)tmp32u0);
 	}
 
 	tmp32u0 <<= 5U;
@@ -626,9 +783,9 @@ int32_t vl53lb_td_calc_tidther_max(
 	if (pop->no_of_dither_steps > 0U) {
 		pop->vcsel_timing__tdither_max = pop->no_of_dither_steps - 1U;
 		VL53LB_HAP_LOGD(
-			"no_of_dither_steps: %d, vcsel_timing__tdither_max: %d\n",
-			pop->no_of_dither_steps,
-			pop->vcsel_timing__tdither_max);
+			"no_of_dither_steps: %u, vcsel_timing__tdither_max: %u\n",
+			(uint32_t)pop->no_of_dither_steps,
+			(uint32_t)pop->vcsel_timing__tdither_max);
 	}
 
 	pop->tdither_max_clipped_flag  = 0U;

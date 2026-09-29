@@ -21,10 +21,11 @@
 extern "C" {
 #endif
 
-int32_t vl53lb_confidence_target_filter_find_rhs_max(
+uint32_t vl53lb_confidence_target_filter_find_rhs_max(
 	const uint32_t *phist,
 	const int32_t rhs,
-	const uint32_t search);
+	const uint32_t search,
+	const int32_t no_of_bins);
 
 #ifdef __cplusplus
 }

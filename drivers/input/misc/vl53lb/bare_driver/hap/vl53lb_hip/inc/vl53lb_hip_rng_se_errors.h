@@ -10,8 +10,8 @@
 *
 *******************************************************************************/
 
-#ifndef __VL53LB_HIP_RNG_SE_ERRORS_H__
-#define __VL53LB_HIP_RNG_SE_ERRORS_H__
+#ifndef VL53LB_HIP_RNG_SE_ERRORS_H_
+#define VL53LB_HIP_RNG_SE_ERRORS_H_
 
 #include "vl53lb_hap_common_errors.h"
 #include "vl53lb_hap_types.h"
@@ -51,6 +51,8 @@ extern "C" {
 	((uint8_t) 12U)
 #define VL53LB_HIP_RNG_SE_FUNC_ID__RNG_SIGMA_EST_MM \
 	((uint8_t) 13U)
+#define VL53LB_HIP_RNG_SE_ERROR_RNG_SIGMA_COEFF_INVALID \
+	((uint8_t) 128U)
 
 #ifdef __cplusplus
 }

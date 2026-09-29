@@ -13,8 +13,8 @@
 *
 *******************************************************************************/
 
-#ifndef __VL53LB_HIP_PW_HIST_DEFS_H__
-#define __VL53LB_HIP_PW_HIST_DEFS_H__
+#ifndef VL53LB_HIP_PW_HIST_DEFS_H_
+#define VL53LB_HIP_PW_HIST_DEFS_H_
 
 #include "vl53lb_hap_types.h"
 #include "vl53lb_hap_common_defs.h"

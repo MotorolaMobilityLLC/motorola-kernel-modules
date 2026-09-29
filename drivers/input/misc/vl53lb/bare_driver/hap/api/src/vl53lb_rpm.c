@@ -96,10 +96,8 @@ uint32_t vl53lb_decode_range_packet(
 	presults->ref_hist.channel.hist__silicon_temp_degc =
 		presults->rng_meta.silicon_temperature_degc_end;
 
-	if (palgo->result_packet_enables.phase) {
-		VL53LB_HAP_LOGD("Decode vl53lb_hap_phase_data\n");
-		index += _decode_phase(&presults->phase, &pbuff[index]);
-	}
+	VL53LB_HAP_LOGD("Decode vl53lb_hap_phase_data\n");
+	index += _decode_phase(&presults->phase, &pbuff[index]);
 
 	return index;
 }
