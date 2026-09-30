@@ -3279,7 +3279,7 @@ static int goodix_thp_probe(struct platform_device *pdev)
         /* PM QoS */
 #ifdef CONFIG_TOUCHIRQ_UPDATE_QOS
 
-        if (!core_data->pm_qos_state) {
+        if (!core_data->pm_qos_state && !core_data->ts_dev->board_data.disable_pm_qos) {
                 core_data->pm_qos_value = PM_QOS_DEFAULT_VALUE;
                 ts_info(tdev->dev, "adding pm qos request: req=%px, value=%d, node.next=%px, node.prev=%px",
                         &core_data->pm_qos_req, core_data->pm_qos_value,

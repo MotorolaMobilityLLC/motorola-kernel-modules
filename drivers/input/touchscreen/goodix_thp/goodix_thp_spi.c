@@ -545,6 +545,11 @@ static int goodix_thp_parse_dt(struct device_node *node,
         if (board_data->stylus_interpolation_ctrl)
             ts_info(dev, "support goodix stylus interpolation mode");
 
+        board_data->disable_pm_qos = of_property_read_bool(node,
+                "goodix,disable-pm-qos");
+        if (board_data->disable_pm_qos)
+            ts_info(dev, "PM QoS is disabled via device tree");
+
         board_data->sample_ctrl = of_property_read_bool(node,
                 "goodix,sample-ctrl");
         if (board_data->sample_ctrl)

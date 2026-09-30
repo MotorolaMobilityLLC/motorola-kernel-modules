@@ -416,6 +416,7 @@ struct goodix_thp_board_data {
 #endif
         int resolution_boost;
         bool stylus_interpolation_ctrl;
+        bool disable_pm_qos;
         u8 sku_type;
 };
 
