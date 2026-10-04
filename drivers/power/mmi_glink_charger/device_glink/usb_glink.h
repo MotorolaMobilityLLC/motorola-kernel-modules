@@ -106,6 +106,11 @@ struct usb_glink_dev {
 	u32 num_src_thermal_levels;
 	struct thermal_cooling_device *src_cdev;
 
+	unsigned long typec_srcpwr_therm_state;
+	u32 *typec_srcpwr_thermal_levels;
+	u32 num_typec_srcpwr_thermal_levels;
+	struct thermal_cooling_device *typec_srcpwr_cdev;
+
 	u32 lpd_mitigate_mode;
 	struct power_supply *usb_psy;
 	struct power_supply *batt_psy;

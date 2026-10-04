@@ -629,6 +629,67 @@ static const struct thermal_cooling_device_ops usb_src_therm_ops = {
 	.set_cur_state = usb_src_therm_set_cur_state,
 };
 
+static int typec_srcpwr_therm_get_max_state(struct thermal_cooling_device *cdev,
+		unsigned long *state)
+{
+	struct usb_glink_dev *chip = cdev->devdata;
+
+	if (chip->num_typec_srcpwr_thermal_levels > 0)
+		*state = chip->num_typec_srcpwr_thermal_levels - 1;
+	else
+		*state = 0;
+	return 0;
+}
+
+static int typec_srcpwr_therm_get_cur_state(struct thermal_cooling_device *cdev,
+		unsigned long *state)
+{
+	struct usb_glink_dev *chip = cdev->devdata;
+
+	*state = chip->typec_srcpwr_therm_state;
+	return 0;
+}
+
+static int typec_srcpwr_therm_set_cur_state(struct thermal_cooling_device *cdev,
+		unsigned long state)
+{
+	int rc = 0;
+	u32 level = state;
+	u32 pdo = 0;
+	struct usb_glink_dev *chip = cdev->devdata;
+
+	if (chip->typec_srcpwr_therm_state == state)
+		return 0;
+
+	if (chip->num_typec_srcpwr_thermal_levels <= level) {
+		mmi_err(chip->mmi_chip, "Invalid typec srcpwr thermal level = %d\n", level);
+		return -EINVAL;
+	}
+
+	mmi_info(chip->mmi_chip, "typec srcpwr thermal state: %lu -> %lu, typec_partner=%d\n",
+			chip->typec_srcpwr_therm_state, state,
+			chip->usb_info.partner_type);
+
+	pdo = chip->typec_srcpwr_thermal_levels[level];
+
+	rc = qti_charger_set_property(OEM_PROP_TYPEC_SRCPWR_THERM_CONTROL,
+				&pdo, sizeof(pdo));
+	if (rc < 0) {
+		mmi_err(chip->mmi_chip, "Failed to limit typec srcpwr thermal\n");
+	} else {
+		mmi_warn(chip->mmi_chip, "typec srcpwr thermal limit: %d\n", level);
+		chip->typec_srcpwr_therm_state = level;
+	}
+
+	return rc;
+}
+
+static const struct thermal_cooling_device_ops typec_srcpwr_therm_ops = {
+	.get_max_state = typec_srcpwr_therm_get_max_state,
+	.get_cur_state = typec_srcpwr_therm_get_cur_state,
+	.set_cur_state = typec_srcpwr_therm_set_cur_state,
+};
+
 static int glink_usb_therm_init(struct usb_glink_dev *chip)
 {
 	u32 val, prev;
@@ -774,6 +835,54 @@ static int glink_usb_therm_init(struct usb_glink_dev *chip)
 			}
 		}
 	}
+
+	rc = of_property_count_elems_of_size(child, "typec-srcpwr-thermal-mitigation", sizeof(u32));
+	if (rc > 0) {
+		len = rc;
+		prev = UINT_MAX;
+		for (i = 0; i < len; i++) {
+			rc = of_property_read_u32_index(child, "typec-srcpwr-thermal-mitigation",
+				i, &val);
+			if (rc < 0)
+				break;
+
+			if (val > prev) {
+				mmi_err(chip->mmi_chip, "typec-srcpwr-thermal-levels should be in descending order\n");
+				break;
+			}
+			prev = val;
+		}
+
+		if (i == len) {
+			chip->typec_srcpwr_thermal_levels = devm_kcalloc(chip->mmi_chip->dev, len,
+					sizeof(*chip->typec_srcpwr_thermal_levels),
+					GFP_KERNEL);
+		}
+	}
+	if (chip->typec_srcpwr_thermal_levels) {
+		rc = of_property_read_u32_array(child, "typec-srcpwr-thermal-mitigation",
+					&chip->typec_srcpwr_thermal_levels[0], len);
+		if (rc < 0) {
+			mmi_err(chip->mmi_chip, "Error in reading typec-srcpwr-thermal-mitigation, rc=%d\n", rc);
+			devm_kfree(chip->mmi_chip->dev, chip->typec_srcpwr_thermal_levels);
+			chip->typec_srcpwr_thermal_levels = NULL;
+		} else {
+			chip->num_typec_srcpwr_thermal_levels = len;
+			chip->typec_srcpwr_cdev = thermal_of_cooling_device_register(
+					chip->mmi_chip->dev->of_node,
+					"typec_srcpwr_therm_cooler",
+					chip, &typec_srcpwr_therm_ops);
+			if (IS_ERR_OR_NULL(chip->typec_srcpwr_cdev)) {
+				chip->typec_srcpwr_cdev = NULL;
+				devm_kfree(chip->mmi_chip->dev, chip->typec_srcpwr_thermal_levels);
+				chip->typec_srcpwr_thermal_levels = NULL;
+				mmi_err(chip->mmi_chip, "typec_srcpwr_therm register failed, rc=%d\n", rc);
+			} else {
+				mmi_info(chip->mmi_chip, "typec_srcpwr_therm register success\n");
+			}
+		}
+	}
+
 	of_node_put(child);
 
 	return 0;
@@ -932,6 +1041,13 @@ static int glink_usb_deinit(struct usb_glink_dev *chip)
 		return -ENODEV;
 	}
 
+	if (chip->typec_srcpwr_cdev) {
+		thermal_cooling_device_unregister(chip->typec_srcpwr_cdev);
+		chip->typec_srcpwr_cdev = NULL;
+		chip->num_typec_srcpwr_thermal_levels = 0;
+		devm_kfree(chip->mmi_chip->dev, chip->typec_srcpwr_thermal_levels);
+		chip->typec_srcpwr_thermal_levels = NULL;
+	}
 	if (chip->src_cdev) {
 		thermal_cooling_device_unregister(chip->src_cdev);
 		chip->src_cdev = NULL;
