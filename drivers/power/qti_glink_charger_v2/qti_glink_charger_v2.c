@@ -179,11 +179,13 @@ struct qti_charger {
 	struct work_struct		notify_work;
 	struct oem_notify_ind_msg	notify_msg;
 	atomic_t			state;
+	u32				write_ret_code;
 
 
 	int demo_mode;
 	bool factory_mode;
 	bool factory_version;
+	bool charger_mode_unsupported;
 
 	struct usb_info			usb_info;
 	void				*ipc_log;
@@ -201,6 +203,7 @@ static int handle_oem_read_ack(struct qti_charger *chg, void *data, size_t len)
 		mmi_err(chg, "Incorrect received length %zu expected %lu\n", len,
 			sizeof(chg->rx_buf));
 		atomic_set(&chg->rx_valid, 0);
+		complete(&chg->read_ack);
 		return -EINVAL;
 	}
 
@@ -219,16 +222,19 @@ static int handle_oem_write_ack(struct qti_charger *chg, void *data, size_t len)
 	if (len != sizeof(*msg_ptr)) {
 		mmi_err(chg, "Incorrect received length %zu expected %lu\n", len,
 			sizeof(*msg_ptr));
+		chg->write_ret_code = -EINVAL;
+		complete(&chg->write_ack);
 		return -EINVAL;
 	}
 
 	msg_ptr = data;
+	chg->write_ret_code = msg_ptr->ret_code;
 	if (msg_ptr->ret_code) {
 		mmi_err(chg, "write ack, ret_code: %u\n", msg_ptr->ret_code);
-		return -EINVAL;
+	} else {
+		mmi_dbg(chg, "write ack\n");
 	}
 
-	mmi_dbg(chg, "write ack\n");
 	complete(&chg->write_ack);
 
 	return 0;
@@ -319,6 +325,7 @@ static int qti_charger_write(struct qti_charger *chg, u32 property,
 
 	mutex_lock(&chg->write_lock);
 	reinit_completion(&chg->write_ack);
+	chg->write_ret_code = 0;
 
 	mmi_dbg(chg, "Start data write for property: %u, len=%zu\n",
 		property, val_len);
@@ -336,6 +343,11 @@ static int qti_charger_write(struct qti_charger *chg, u32 property,
 	if (!rc) {
 		mmi_err(chg, "timed out on property: %u\n", property);
 		rc = -ETIMEDOUT;
+		goto out;
+	} else if (chg->write_ret_code) {
+		mmi_err(chg, "write ack failed with ret_code: %u on property: %u\n",
+			chg->write_ret_code, property);
+		rc = -EIO;
 		goto out;
 	} else {
 		rc = 0;
@@ -1254,12 +1266,15 @@ static int qti_charger_parameters_init(struct qti_charger *chg)
 		mmi_err(chg, "Fail to get sku type\n");
 	}
 	//set charger mode
-	value = mmi_is_charger_mode();
-	rc = qti_charger_write(chg, OEM_PROP_CHARGER_MODE,
-					&value,
-					sizeof(value));
-	if (rc) {
-		mmi_err(chg, "qti charger set charger mode failed, rc=%d\n", rc);
+	if (!chg->charger_mode_unsupported) {
+		value = mmi_is_charger_mode();
+		rc = qti_charger_write(chg, OEM_PROP_CHARGER_MODE,
+						&value,
+						sizeof(value));
+		if (rc) {
+			mmi_err(chg, "qti charger set charger mode failed, rc=%d\n", rc);
+			chg->charger_mode_unsupported = true;
+		}
 	}
 	//set HW revision
 	if ((rc = mmi_get_hw_revision(chg, &hw_rev)) == 0) {
