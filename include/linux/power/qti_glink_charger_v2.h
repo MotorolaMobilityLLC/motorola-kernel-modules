@@ -123,6 +123,7 @@ enum oem_property_type {
 	OEM_PROP_FORCE_DIS_WLS,
 #endif
 	OEM_PROP_CHARGER_MODE,
+	OEM_PROP_TYPEC_CID_CFG,
 	OEM_PROP_MAX,
 };
 

@@ -782,6 +782,7 @@ static int glink_usb_therm_init(struct usb_glink_dev *chip)
 static int glink_usb_lpd_init(struct usb_glink_dev *chip)
 {
 	int rc;
+	u32 cid_cfg = 0;
 	struct device_node *node = NULL;
 	struct device_node *child = NULL;
 	const char *temp_string;
@@ -827,6 +828,11 @@ static int glink_usb_lpd_init(struct usb_glink_dev *chip)
 	if (rc || chip->lpd_mitigate_mode != LPD_MITIGATE_DISABLE)
 		chip->lpd_mitigate_mode = LPD_MITIGATE_SNK;
 
+	rc = of_property_read_u32(child, "cid-cfg", &cid_cfg);
+        if (rc) {
+            cid_cfg = 0x05; //b[0]: CidSupported, b[1]: CidSwDetUsed, b[2-3]: CidMitigateRole, b[4-7]: reserved
+	}
+
 	of_node_put(child);
 
 	rc = qti_charger_set_property(OEM_PROP_LPD_MITIGATE_MODE,
@@ -836,7 +842,14 @@ static int glink_usb_lpd_init(struct usb_glink_dev *chip)
 		mmi_err(chip->mmi_chip, "Set lpd mitigate mode failed, rc=%d", rc);
 		return rc;
 	}
-	mmi_info(chip->mmi_chip, "Init lpd mitigate mode done");
+
+	rc = qti_charger_set_property(OEM_PROP_TYPEC_CID_CFG,
+				&cid_cfg,
+				sizeof(cid_cfg));
+	if (rc) {
+		mmi_err(chip->mmi_chip, "Set cid cfg failed, rc=%d", rc);
+	}
+	mmi_info(chip->mmi_chip, "Init lpd configuration done");
 
 	return 0;
 }
