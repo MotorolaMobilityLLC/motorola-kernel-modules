@@ -1275,6 +1275,7 @@ static int qti_charger_parameters_init(struct qti_charger *chg)
 			mmi_err(chg, "qti charger set charger mode failed, rc=%d\n", rc);
 			chg->charger_mode_unsupported = true;
 		}
+		mmi_err(chg, "Checking mmi charger mode is %d\n", value);
 	}
 	//set HW revision
 	if ((rc = mmi_get_hw_revision(chg, &hw_rev)) == 0) {
