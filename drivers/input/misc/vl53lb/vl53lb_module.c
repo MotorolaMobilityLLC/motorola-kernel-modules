@@ -2127,7 +2127,7 @@ static int vl53lb_data_process(struct vl53lb_drvdata *drvdata)
 	complete(&drvdata->completion);
 	vl53lb_on_newdata_event(drvdata);
 #ifdef MOT_DRV_TOF
-	vl53lb_info(drvdata, "%s: [%llu, %4u, %6u, %4u, %4u, %6u, %4u, %6u, %6u, %u]\n", __func__,
+	vl53lb_dbg(drvdata, "%s: [%llu, %4u, %6u, %4u, %4u, %6u, %4u, %6u, %6u, %u]\n", __func__,
 		   pdata->time_stamp_us, pdata->stream_count, pdata->ambient_rate_mcps_per_spad,
 		   pdata->rtn_rate_fractional_bits, pdata->spad_count, pdata->dmax,
 		   pdata->xtalk_change, pdata->xtalk_value, pdata->xtalk_monitor,
@@ -2140,7 +2140,7 @@ static int vl53lb_data_process(struct vl53lb_drvdata *drvdata)
 		   pdata->xtalk_change, pdata->xtalk_value, pdata->xtalk_monitor);
 #endif //MOT_DRV_TOF
 	for (i = 0; i < pdata->num_obj; i++) {
-		vl53lb_info(drvdata, "%s: [%4u, %4u, %4u, %4u, %4u, %4u, %6u, %6u, %6u]\n", __func__,
+		vl53lb_dbg(drvdata, "%s: [%4u, %4u, %4u, %4u, %4u, %4u, %6u, %6u, %6u]\n", __func__,
 			   pdata->num_obj, pdata->target[i].range_status,
 			   pdata->target[i].distance_mm, pdata->target[i].range_mm_min,
 			   pdata->target[i].range_mm_max, pdata->target[i].range_sigma_mm,
