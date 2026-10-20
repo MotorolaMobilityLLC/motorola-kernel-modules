@@ -34,6 +34,8 @@
 #include <linux/power_supply.h>
 #include <clocksource/arm_arch_timer.h>
 
+#include "wakeup_reason.h"
+
 #define STATE_MAX 60
 
 #define SLEEP_REC_COUNT 60
@@ -179,6 +181,8 @@ ssize_t sleep_state_show(struct kobject *kobj, struct kobj_attribute *attr, char
 
 static void record_sleep_stats(ktime_t sleep_time)
 {
+	bool qrtr_wakeup = false;
+
 #if IS_ENABLED(CONFIG_QCOM_STATS)
 	static uint64_t prev_duration[ARRAY_SIZE(subsystems)];
 	u64 accumulated;
@@ -221,8 +225,20 @@ static void record_sleep_stats(ktime_t sleep_time)
 	suspend_state[cur_idx].capacity = get_battery_property(POWER_SUPPLY_PROP_CAPACITY);
 	suspend_state[cur_idx].sleep_time = sleep_time / 1000;
 	suspend_state[cur_idx].wakeup_irq = pm_wakeup_irq();
+#if IS_ENABLED(CONFIG_QCOM_STATS)
+	/* Preserve the hardware-mapping priority: PM IRQ, QRTR, then WLAN IRQ. */
+	if (!suspend_state[cur_idx].wakeup_irq) {
+		suspend_state[cur_idx].wakeup_irq = get_qrtr_wakeup_source();
+		qrtr_wakeup = true;
+	}
+#endif
+	if (!suspend_state[cur_idx].wakeup_irq) {
+		suspend_state[cur_idx].wakeup_irq = monitor_wifi_wakeup_get_irq();
+		if (suspend_state[cur_idx].wakeup_irq)
+			qrtr_wakeup = false;
+	}
 	suspend_state[cur_idx].wakeup_uid = net_wakeup_uid;
-	if (suspend_state[cur_idx].wakeup_irq) {
+	if (suspend_state[cur_idx].wakeup_irq && !qrtr_wakeup) {
 		struct irq_desc *desc;
 		const char *name = "null";
 		desc = irq_to_desc(suspend_state[cur_idx].wakeup_irq);
@@ -235,10 +251,13 @@ static void record_sleep_stats(ktime_t sleep_time)
 	}
 #if IS_ENABLED(CONFIG_QCOM_STATS)
 	else {
-		suspend_state[cur_idx].wakeup_irq = get_qrtr_wakeup_source();
 		strscpy(suspend_state[cur_idx].wakeup_name, "qrtr", MAX_WAKEUP_NAME_SIZE);
 	}
 #endif
+	/* Use the same value and name stored in this sysmonitor row. */
+	monitor_wakeup_reason_publish(suspend_state[cur_idx].wakeup_irq,
+				     suspend_state[cur_idx].wakeup_name,
+				     qrtr_wakeup);
 	cur_idx++;
 }
 
@@ -250,14 +269,18 @@ static int sys_monitor_pm_event(struct notifier_block *notifier, unsigned long p
 
 	switch (pm_event) {
 	case PM_SUSPEND_PREPARE:
+		monitor_wakeup_reason_reset();
+		monitor_wifi_wakeup_prepare();
 		last_suspend_time = ktime_get_boottime();
 		atomic_set(&global_dump_first_pkg, 1);
 		net_wakeup_uid = 0;
 		break;
 	case PM_POST_SUSPEND:
+		monitor_wifi_wakeup_complete();
 		now = ktime_get_boottime();
 		delta = ktime_sub(now, last_suspend_time);
-		if (ktime_to_ms(delta) < 500)
+		/* Keep verified WLAN IRQs even when they abort suspend early. */
+		if (ktime_to_ms(delta) < 500 && !monitor_wifi_wakeup_get_irq())
 			break;
 		mutex_lock(&sleep_state_mutex);
 		record_sleep_stats(ktime_to_ms(delta));
@@ -382,9 +405,14 @@ int monitor_sleep_init(void)
 {
 	int ret = 0;
 
+	/* Optional: failure retains normal sysmonitor and legacy Android output. */
+	monitor_wakeup_reason_init();
+	monitor_wifi_wakeup_init();
 	ret = register_pm_notifier(&sys_monitor_notifier_func);
 	if (ret) {
 		pr_err("Failed to register power debug notifier\n");
+		monitor_wifi_wakeup_exit();
+		monitor_wakeup_reason_exit();
 		return ret;
 	}
 	
@@ -396,6 +424,8 @@ int monitor_sleep_init(void)
 void monitor_sleep_exit(void)
 {
 	unregister_pm_notifier(&sys_monitor_notifier_func);
+	monitor_wifi_wakeup_exit();
+	monitor_wakeup_reason_exit();
 	wakeup_netfilter_deinit();
 }
 

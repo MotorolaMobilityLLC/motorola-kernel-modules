@@ -10,6 +10,9 @@ moto_ddk_module(
         "wakelock_profiler.c",
         "uid_net_iface_stats.c",
         "suspend_marker.c",
+        "wakeup_reason.c",
+        "wakeup_reason.h",
+        "wifi_wakeup.c",
     ],
     deps_ext = [
         "//soc-repo:drivers/soc/qcom/smem",
